@@ -10,12 +10,13 @@
 | 本地 Markdown | 跳过 | 只需规范化 frontmatter 与链接 | 全部 |
 | 本地 Word / EPUB | 跳过 | pandoc → Markdown，再人工校对 | 全部 |
 | PDF | 跳过 | 先抽文本（`pdftotext -layout`），逐段校对 | 全部 + 重点抽查 |
+| 站外已有站点（仅做入口） | 不抓取 | 不转换 | 只校验链接可达 |
 
-无论来源，**产物的目录结构、frontmatter、登记方式、验收标准都一样**，见第 3–7 节。
+迁移类专题无论来源，**产物的目录结构、frontmatter、登记方式、验收标准都一样**，见第 3–7 节；站外专题只登记入口，不产出本地文件，见 2.1。
 
 ## 2. 产出物形态
 
-一个专题 = 站点里一个目录 + `catalog.ts` 里一条记录：
+迁移进本站的专题 = 站点里一个目录 + `catalog.ts` 里一条记录：
 
 ```text
 apps/site/manual/<column>/<topic>/
@@ -29,6 +30,26 @@ apps/site/manual/<column>/<topic>/
 - **文件名 = slug，一律小写英文短横线**，不用中文、不用序号前缀（排序由 `catalog.ts` 的 `parts` 决定）。
 - `index.md` 是专题首页，不对应任何文章，不写进 `parts`。
 - 目录内**不允许**出现多余文件：多出的 md 不会进侧边栏，却会生成孤立路由；缺失的 md 会在构建期报死链。
+
+### 2.1 站外专题（外链）
+
+内容已发布在独立站点、本站只提供入口时，不迁移正文，只登记一条带 `externalUrl` 的记录：**不建目录、不写 `parts`、不注册侧边栏**，卡片点击后在新窗口打开源站。上面的目录形态与五步流程均不适用。
+
+```ts
+const viteQuickStart: Topic = {
+  slug: 'vite-quick-start',
+  column: 'tools',
+  status: 'published',
+  title: 'Vite 快速入门',
+  description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
+  externalUrl: 'https://ll0410.github.io/vite-learning/docs/'
+}
+```
+
+- `externalUrl` 必须是完整的 `https://` 绝对地址，不能写成本站路由或省略协议。
+- 卡片会自动带上 `target="_blank"` 与 `rel="noopener noreferrer"`，无需在 Markdown 里手写链接。
+- 不要创建 `apps/site/manual/<column>/<topic>/`：空目录不生成路由，只会留下噪声。
+- 该专题仍按 `published` 出现在首页与专栏页的「已发布专题」中，并计入卡片统计。
 
 ## 3. 五步流程
 
@@ -73,6 +94,7 @@ const http11: Topic = {
 - `status: 'planned'` 时只出现在专栏页「筹备中」，**不进侧边栏**；`published` 才注册 `sidebar[topicPath]`。
 - `parts` 的顺序 = 侧边栏顺序，编号跨部分连续（1..N），不要自己写序号进 `title`。
 - `title` 是对外展示名，可与源站不同；`description` 用于专栏页卡片与专题首页。
+- 站外专题（2.1）只登记 `externalUrl`：无需 `parts`，`status` 直接 `published`，且不会注册 `sidebar[topicPath]`。
 
 ## 5. 第 2 步：抓取正文
 
@@ -220,6 +242,8 @@ source: "https://daiw.org/manual/http11/message-format"
 5. 视觉验收（1440 / 390 两档，light + dark）：专题首页、侧边栏三组折叠、面包屑、上一篇/下一篇、站内搜索能命中正文关键词。
 6. 本地搜索索引需重建：`pnpm build` 会重新生成，不要直接改 `dist`。
 
+站外专题没有本地页面：跳过第 1–2 步与侧边栏检查，构建通过后确认卡片渲染为 `target="_blank"`，并用 `curl -I` 确认 `externalUrl` 可访问即可。
+
 ## 9. 常见问题
 
 | 现象 | 原因 | 处理 |
@@ -232,11 +256,13 @@ source: "https://daiw.org/manual/http11/message-format"
 | 文章页没有大标题 | 只写了 frontmatter `title` | 正文首行补 `# 标题`（6.6） |
 | 预览看不到新样式/新内容 | `preview` 仍服务旧的 `dist` | `lsof -ti tcp:4173 \| xargs kill -9` 后重启 |
 | 卡片文字变蓝带下划线 | `.vp-doc a` 默认样式命中卡片 | 组件样式需显式重置颜色与下划线 |
+| 站外专题点开仍是站内 404 | 只登记了 `slug`，漏了 `externalUrl` | 补全 `externalUrl`，确认协议为 `https://` |
 
 ## 10. 一页版 Checklist
 
 - [ ] 合规确认，来源与作者信息已记录
 - [ ] `catalog.ts` 登记专题（`status: planned`，`parts` 与源站目录一致）
+- [ ] 站外专题：只写 `externalUrl`（完整 https 地址），未建本地目录与 `parts`；抓取、转换、保真各项跳过
 - [ ] 原始 HTML / 文档已缓存到 `/tmp`，脚本不联网
 - [ ] 正文容器用标签配平截取，交互残留已删
 - [ ] `<pre>` 占位 → turndown → 回填
