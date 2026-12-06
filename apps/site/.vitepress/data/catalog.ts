@@ -127,7 +127,7 @@ const designPatterns: Topic = {
 
 const chromeExtension: Topic = {
   slug: 'chrome-extension',
-  column: 'computer-programming',
+  column: 'engineering-practice',
   status: 'published',
   title: 'Chrome 插件开发指南',
   description:
@@ -1109,7 +1109,6 @@ export const columns: Column[] = [
     tagline: '协议、运行时、编译与网络，讲清楚计算机到底怎么运转。',
     topics: [
       designPatterns,
-      chromeExtension,
       http11,
       http2And3,
       webSecurity,
@@ -1271,7 +1270,8 @@ export const columns: Column[] = [
         status: 'planned',
         title: '前端发布流水线',
         description: '构建、版本、制品与部署的一条龙工程化方案。'
-      }
+      },
+      chromeExtension
     ]
   }
 ]
