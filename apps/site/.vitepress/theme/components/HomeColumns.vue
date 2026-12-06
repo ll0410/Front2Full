@@ -74,7 +74,8 @@ const sections = columns
         slug: topic.slug,
         title: topic.title,
         description: topic.description,
-        link: withBase(topicPath(column.slug, topic.slug)),
+        link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
+        external: Boolean(topic.externalUrl),
         meta: topic.parts?.length
           ? `${topic.parts.length} 个部分 · ${countArticles(topic)} 篇文章`
           : ''
@@ -108,6 +109,7 @@ const sections = columns
             :description="topic.description"
             :meta="topic.meta"
             :href="topic.link"
+            :external="topic.external"
           />
         </li>
       </ul>

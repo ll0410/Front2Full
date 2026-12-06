@@ -14,8 +14,8 @@ const planned = computed(
   () => column.value?.topics.filter((topic) => topic.status === 'planned') ?? []
 )
 
-function linkOf(topicSlug: string) {
-  return withBase(topicPath(props.column, topicSlug))
+function linkOf(topic: (typeof published.value)[number]) {
+  return topic.externalUrl ?? withBase(topicPath(props.column, topic.slug))
 }
 
 function metaOf(topic: (typeof published.value)[number]) {
@@ -34,7 +34,8 @@ function metaOf(topic: (typeof published.value)[number]) {
         :title="topic.title"
         :description="topic.description"
         :meta="metaOf(topic)"
-        :href="linkOf(topic.slug)"
+        :href="linkOf(topic)"
+        :external="Boolean(topic.externalUrl)"
       />
     </div>
     <p v-else class="topic-section__empty">暂无已发布专题，正在整理中。</p>

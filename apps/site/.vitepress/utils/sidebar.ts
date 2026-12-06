@@ -32,7 +32,7 @@ export function buildSidebar(columns: Column[]): DefaultTheme.SidebarMulti {
 
   for (const column of columns) {
     for (const topic of column.topics) {
-      if (topic.status !== 'published') continue
+      if (topic.status !== 'published' || topic.externalUrl) continue
       sidebar[topicPath(column.slug, topic.slug)] = buildTopicSidebar(column, topic)
     }
   }

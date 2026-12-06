@@ -17,6 +17,8 @@ export interface Topic {
   description: string
   status: TopicStatus
   column: string
+  // 指向站点外部的专题，点击后在新窗口打开，不参与本地页面与侧边栏的生成。
+  externalUrl?: string
   parts?: Part[]
 }
 
@@ -1193,6 +1195,14 @@ export const columns: Column[] = [
             ]
           }
         ]
+      },
+      {
+        slug: 'vite-quick-start',
+        column: 'tools',
+        status: 'published',
+        title: 'Vite 快速入门',
+        description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
+        externalUrl: 'https://ll0410.github.io/vite-learning/docs/'
       }
     ]
   },

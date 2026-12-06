@@ -5,9 +5,10 @@ withDefaults(
     description: string
     meta?: string
     href?: string
+    external?: boolean
     plannedLabel?: string
   }>(),
-  { meta: '', href: undefined, plannedLabel: '筹备中' }
+  { meta: '', href: undefined, external: false, plannedLabel: '筹备中' }
 )
 </script>
 
@@ -17,6 +18,8 @@ withDefaults(
     class="topic-card"
     :class="{ 'topic-card--planned': !href }"
     :href="href"
+    :target="external ? '_blank' : undefined"
+    :rel="external ? 'noopener noreferrer' : undefined"
   >
     <span class="topic-card__title">
       {{ title }}
