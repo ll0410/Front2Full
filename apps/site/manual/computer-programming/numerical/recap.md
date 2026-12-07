@@ -32,9 +32,9 @@ flowchart TD
 **这门学问的主角，自始至终是「误差」，不是「答案」。** 计算机只有有限精度，于是每一步都在和两类误差搏斗：
 
 -   **截断误差**：用有限近似无限（差分近似导数、有限项近似级数、有限步长解 ODE）。
--   **舍入误差**：每个数只能存有限位（[机器精度](/manual/math/numerical/machine-epsilon) $\epsilon\approx2.2\times10^{-16}$）。
+-   **舍入误差**：每个数只能存有限位（[机器精度](/manual/computer-programming/numerical/machine-epsilon) $\epsilon\approx2.2\times10^{-16}$）。
 
-一个数值方法好不好，从来不是「它给了个答案」，而是「**它的误差有多大、可不可控、会不会被放大**」。从[浮点数](/manual/math/numerical/floating-point)到[最优化](/manual/math/numerical/optimization)，全程如此。养成第一反应：**「这个结果的误差，从哪来、有多大？」**
+一个数值方法好不好，从来不是「它给了个答案」，而是「**它的误差有多大、可不可控、会不会被放大**」。从[浮点数](/manual/computer-programming/numerical/floating-point)到[最优化](/manual/computer-programming/numerical/optimization)，全程如此。养成第一反应：**「这个结果的误差，从哪来、有多大？」**
 
 :::
 
@@ -49,17 +49,17 @@ flowchart TD
 | 含义 | 输入微扰 → 输出剧变，与算法无关 | 算法自己在放大舍入误差 |
 | 能不能换算法救 | **不能**（问题的锅） | **能**（换个稳的算法） |
 
-[条件数那章](/manual/math/numerical/conditioning)立起这把标尺后，它在后面每一站都在用：[主元消去](/manual/math/numerical/pivoting)是「算法不稳」的修复（问题没病，换部分主元就好）；[Hilbert 矩阵 / 特征值](/manual/math/numerical/eigenvalues)的困难是「问题病态」（换算法也白搭）。**遇到烂结果，先问一句：是问题的错，还是算法的错？** 问错方向，力气全白费。
+[条件数那章](/manual/computer-programming/numerical/conditioning)立起这把标尺后，它在后面每一站都在用：[主元消去](/manual/computer-programming/numerical/pivoting)是「算法不稳」的修复（问题没病，换部分主元就好）；[Hilbert 矩阵 / 特征值](/manual/computer-programming/numerical/eigenvalues)的困难是「问题病态」（换算法也白搭）。**遇到烂结果，先问一句：是问题的错，还是算法的错？** 问错方向，力气全白费。
 
 ## 主线三：灾难性抵消，那个反复出现的反派
 
 ::: warning
 
-**两个相近的数相减，有效数字会成片湮灭**——[灾难性抵消](/manual/math/numerical/cancellation)是全专栏出镜最多的反派：
+**两个相近的数相减，有效数字会成片湮灭**——[灾难性抵消](/manual/computer-programming/numerical/cancellation)是全专栏出镜最多的反派：
 
--   [求根公式](/manual/math/numerical/cancellation)里 $-b+\sqrt{b^2-4ac}$ 当 $b>0$ 时抵消 → 改用 Vieta 公式绕开。
--   [数值微分](/manual/math/numerical/differentiation)里 $f(x+h)-f(x)$ 当 $h$ 小时抵消 → U 形误差曲线，改用复步长 / 自动微分。
--   [最小二乘](/manual/math/numerical/splines-lsq)的正规方程把条件数平方 → 改用 QR/SVD。
+-   [求根公式](/manual/computer-programming/numerical/cancellation)里 $-b+\sqrt{b^2-4ac}$ 当 $b>0$ 时抵消 → 改用 Vieta 公式绕开。
+-   [数值微分](/manual/computer-programming/numerical/differentiation)里 $f(x+h)-f(x)$ 当 $h$ 小时抵消 → U 形误差曲线，改用复步长 / 自动微分。
+-   [最小二乘](/manual/computer-programming/numerical/splines-lsq)的正规方程把条件数平方 → 改用 QR/SVD。
 
 应对套路永远一样：**认出减法里的抵消，然后从代数上把它绕开。**
 
@@ -71,11 +71,11 @@ flowchart TD
 
 | 数学上等价的两种写法 | 该用哪个 | 为什么 |
 | --- | --- | --- |
-| `inv(A) @ b` vs `solve(A, b)` | **solve** | 求逆又慢又不稳（[解方程组](/manual/math/numerical/gaussian-lu)） |
-| 正规方程 vs `lstsq` | **lstsq**(QR/SVD) | 正规方程把 $\kappa$ [平方](/manual/math/numerical/splines-lsq) |
-| 特征多项式求根 vs QR 算法 | **QR 算法** | 多项式根对系数[极度敏感](/manual/math/numerical/eigenvalues) |
-| 朴素求和 vs Kahan / `fsum` | **补偿求和** | 累加[丢低位](/manual/math/numerical/machine-epsilon) |
-| 朴素求根公式 vs Vieta | **Vieta** | 绕开[抵消](/manual/math/numerical/cancellation) |
+| `inv(A) @ b` vs `solve(A, b)` | **solve** | 求逆又慢又不稳（[解方程组](/manual/computer-programming/numerical/gaussian-lu)） |
+| 正规方程 vs `lstsq` | **lstsq**(QR/SVD) | 正规方程把 $\kappa$ [平方](/manual/computer-programming/numerical/splines-lsq) |
+| 特征多项式求根 vs QR 算法 | **QR 算法** | 多项式根对系数[极度敏感](/manual/computer-programming/numerical/eigenvalues) |
+| 朴素求和 vs Kahan / `fsum` | **补偿求和** | 累加[丢低位](/manual/computer-programming/numerical/machine-epsilon) |
+| 朴素求根公式 vs Vieta | **Vieta** | 绕开[抵消](/manual/computer-programming/numerical/cancellation) |
 
 **记住：代数恒等式保证「值相等」，不保证「浮点上算出来相等」。** 选公式时，脑子里要同时挂着数学和数值两把尺。
 
@@ -83,18 +83,18 @@ flowchart TD
 
 「一步迈多大」这个旋钮，在好几站以同一副面孔出现，而且都是**两难**：
 
--   [数值微分](/manual/math/numerical/differentiation)的 $h$：太大截断误差大，太小抵消误差大。
--   [ODE](/manual/math/numerical/ode-euler-rk) 的步长：太大不准 / 不稳，太小太慢；[刚性](/manual/math/numerical/stiffness)问题更是逼着显式法用极小步长。
--   [最优化](/manual/math/numerical/optimization)的学习率：太大发散，太小龟速。
+-   [数值微分](/manual/computer-programming/numerical/differentiation)的 $h$：太大截断误差大，太小抵消误差大。
+-   [ODE](/manual/computer-programming/numerical/ode-euler-rk) 的步长：太大不准 / 不稳，太小太慢；[刚性](/manual/computer-programming/numerical/stiffness)问题更是逼着显式法用极小步长。
+-   [最优化](/manual/computer-programming/numerical/optimization)的学习率：太大发散，太小龟速。
 
-而衡量方法快慢的尺子是**收敛阶**：[二分法](/manual/math/numerical/bisection)线性、[牛顿法](/manual/math/numerical/newton)平方、梯形 $O(h^2)$、[RK4](/manual/math/numerical/ode-euler-rk) $O(h^4)$。**阶越高，同样步长下误差降得越狠**——这是「值不值得每步多算」的判据。
+而衡量方法快慢的尺子是**收敛阶**：[二分法](/manual/computer-programming/numerical/bisection)线性、[牛顿法](/manual/computer-programming/numerical/newton)平方、梯形 $O(h^2)$、[RK4](/manual/computer-programming/numerical/ode-euler-rk) $O(h^4)$。**阶越高，同样步长下误差降得越狠**——这是「值不值得每步多算」的判据。
 
 ## 主线六：直接法 vs 迭代法
 
 解同一个问题，常有两条路，气质迥异：
 
--   **直接法**：有限步给出精确解（[高斯消去](/manual/math/numerical/gaussian-lu) / LU）。小规模、稠密矩阵首选。
--   **迭代法**：一步步逼近，可提前停（牛顿、[Jacobi/CG](/manual/math/numerical/iterative-linear)、梯度下降）。超大规模、稀疏、或只需近似解时首选。
+-   **直接法**：有限步给出精确解（[高斯消去](/manual/computer-programming/numerical/gaussian-lu) / LU）。小规模、稠密矩阵首选。
+-   **迭代法**：一步步逼近，可提前停（牛顿、[Jacobi/CG](/manual/computer-programming/numerical/iterative-linear)、梯度下降）。超大规模、稀疏、或只需近似解时首选。
 
 **规模和结构决定选哪条**——这个二分贯穿求根、线性代数、最优化。
 

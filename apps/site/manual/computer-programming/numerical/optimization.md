@@ -6,7 +6,7 @@ source: "https://daiw.org/manual/numerical-computing/optimization"
 
 # 最优化 · 梯度下降与找到最小值
 
-最后一件利器，可能是当代应用数学里**最重要**的一个词——**最优化（optimization）**：找到让目标函数 $f(x)$ **最小**（或最大）的那个 $x$。机器学习训练模型、[最小二乘](/manual/math/numerical/splines-lsq)拟合数据、工程调参数、投资组合配比……剥开外壳，内核几乎都是「最小化某个函数」。
+最后一件利器，可能是当代应用数学里**最重要**的一个词——**最优化（optimization）**：找到让目标函数 $f(x)$ **最小**（或最大）的那个 $x$。机器学习训练模型、[最小二乘](/manual/computer-programming/numerical/splines-lsq)拟合数据、工程调参数、投资组合配比……剥开外壳，内核几乎都是「最小化某个函数」。
 
 ## 梯度下降：沿着最陡的方向下山
 
@@ -31,7 +31,7 @@ for _ in range(50):
 print(x)                          # [ 2.9999...  -0.9999...]  → 收敛到 (3, -1)
 ```
 
-50 步，从 $(0,0)$ 稳稳走到了最低点 $(3,-1)$。注意它和[牛顿法](/manual/math/numerical/newton)的血缘：牛顿法找 $f'=0$ 的根，而最优化的极小值点正是 $\nabla f=0$ 的地方——**「求极值」和「求根」在这里握手**。
+50 步，从 $(0,0)$ 稳稳走到了最低点 $(3,-1)$。注意它和[牛顿法](/manual/computer-programming/numerical/newton)的血缘：牛顿法找 $f'=0$ 的根，而最优化的极小值点正是 $\nabla f=0$ 的地方——**「求极值」和「求根」在这里握手**。
 
 ## 学习率：太大发散，太小龟速
 
@@ -39,7 +39,7 @@ print(x)                          # [ 2.9999...  -0.9999...]  → 收敛到 (3, 
 
 ::: warning
 
-**$\alpha$ 太大，会越过谷底、来回震荡甚至发散；$\alpha$ 太小，收敛慢如龟爬。** 把上面的 `lr` 改成 `1.1`，迭代会**炸到无穷**（每步都冲过头且越冲越远）；改成 `0.001`，50 步远远到不了谷底。这个两难和[数值微分选 $h$](/manual/math/numerical/differentiation)、[ODE 选步长](/manual/math/numerical/ode-euler-rk)一脉相承——**步子的大小，是数值方法反复出现的核心矛盾。** 现代优化器（Adam、RMSProp 等）本质就是在**自动、自适应地调这个步长**，这也是深度学习框架里最要紧的一环。
+**$\alpha$ 太大，会越过谷底、来回震荡甚至发散；$\alpha$ 太小，收敛慢如龟爬。** 把上面的 `lr` 改成 `1.1`，迭代会**炸到无穷**（每步都冲过头且越冲越远）；改成 `0.001`，50 步远远到不了谷底。这个两难和[数值微分选 $h$](/manual/computer-programming/numerical/differentiation)、[ODE 选步长](/manual/computer-programming/numerical/ode-euler-rk)一脉相承——**步子的大小，是数值方法反复出现的核心矛盾。** 现代优化器（Adam、RMSProp 等）本质就是在**自动、自适应地调这个步长**，这也是深度学习框架里最要紧的一环。
 
 :::
 
@@ -70,9 +70,9 @@ print(res.x)         # [3. -1.]  —— 直接给出最小值点
 
 ## 小结与下一站
 
-**最优化**（找 $f$ 的最小值点）是现代应用的通用内核。**梯度下降** $x_{k+1}=x_k-\alpha\nabla f$ 沿负梯度下山，与[牛顿法](/manual/math/numerical/newton)求根同源（$\nabla f=0$）；**学习率** $\alpha$ 太大发散、太小龟速，是「步长两难」的又一次现身。**凸问题**保证全局最优，**非凸**只能得局部解（神经网络即如此）。实践用 `scipy.optimize.minimize`。
+**最优化**（找 $f$ 的最小值点）是现代应用的通用内核。**梯度下降** $x_{k+1}=x_k-\alpha\nabla f$ 沿负梯度下山，与[牛顿法](/manual/computer-programming/numerical/newton)求根同源（$\nabla f=0$）；**学习率** $\alpha$ 太大发散、太小龟速，是「步长两难」的又一次现身。**凸问题**保证全局最优，**非凸**只能得局部解（神经网络即如此）。实践用 `scipy.optimize.minimize`。
 
-七站走到这里，数值计算的地图已经铺满：有限精度、求根、线性代数、逼近、微积分数值版、三大利器。最后一章，我们把这一路反复出现的那几条**主线**收拢成一张全景图。👉 [收尾：一张图串起整条主线](/manual/math/numerical/recap)。
+七站走到这里，数值计算的地图已经铺满：有限精度、求根、线性代数、逼近、微积分数值版、三大利器。最后一章，我们把这一路反复出现的那几条**主线**收拢成一张全景图。👉 [收尾：一张图串起整条主线](/manual/computer-programming/numerical/recap)。
 
 ## 参考文献
 

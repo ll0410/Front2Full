@@ -26,7 +26,7 @@ $$
 
 ## 陷阱：h 太小，抵消登场
 
-**不能。** 这里 $h$ 越小越好的直觉，撞上了[灾难性抵消](/manual/math/numerical/cancellation)：
+**不能。** 这里 $h$ 越小越好的直觉，撞上了[灾难性抵消](/manual/computer-programming/numerical/cancellation)：
 
 ::: warning
 
@@ -65,7 +65,7 @@ h=1e-13   误差=7.36e-04      ┘
 
 ## 解药：绕开减法
 
-既然病根是「减法抵消」，自然想到[抵消那章](/manual/math/numerical/cancellation)的思路——**绕开减法**。有两个漂亮的办法：
+既然病根是「减法抵消」，自然想到[抵消那章](/manual/computer-programming/numerical/cancellation)的思路——**绕开减法**。有两个漂亮的办法：
 
 -   **复步长微分（complex-step）**：取虚步长，$f'(x)\approx \dfrac{\operatorname{Im}\big(f(x+ih)\big)}{h}$。它**根本不做减法**（信息藏在虚部），所以**没有抵消**，$h$ 可以取到 $10^{-100}$ 都不失精度！前提是 $f$ 能接受复数输入。
 -   **自动微分（automatic differentiation，AD）**：不做任何近似，靠链式法则**精确**算出导数，误差只有舍入级。这是现代深度学习框架（PyTorch、JAX）反向传播的底层——它让「求导」从「危险的数值近似」变成了「精确的机械计算」。
@@ -82,7 +82,7 @@ print(complex_step_diff(np.sin, 1.0))    # 0.5403023058681398 ≈ cos(1),几乎�
 
 数值微分用有限差分（前向 $O(h)$、中心 $O(h^2)$），但它**天生不稳**：$h$ 大截断误差大、$h$ 小抵消误差大，存在**最优 $h$**，误差随 $h$ 呈 **U 形**——「越小越准」是错觉。解药是绕开减法：**复步长微分**（无抵消）或**自动微分**（精确）。
 
-有趣的是，数值**积分**和微分恰好相反——它**又稳又好算**（积分是「求平均、抹平」，天然压制误差，不像微分放大误差）。下一章看数值积分，你会松一口气。👉 [数值积分：梯形、Simpson 与自适应](/manual/math/numerical/integration)。
+有趣的是，数值**积分**和微分恰好相反——它**又稳又好算**（积分是「求平均、抹平」，天然压制误差，不像微分放大误差）。下一章看数值积分，你会松一口气。👉 [数值积分：梯形、Simpson 与自适应](/manual/computer-programming/numerical/integration)。
 
 ## 参考文献
 

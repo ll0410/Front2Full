@@ -6,7 +6,7 @@ source: "https://daiw.org/manual/numerical-computing/splines-lsq"
 
 # 样条与最小二乘 · 分段的智慧与超定拟合
 
-上一章的 [Runge 现象](/manual/math/numerical/interpolation)告诉我们：一条高次多项式管全局，危险。这一章给出两个更实用的工具：**样条**（把插值做对）和**最小二乘**（处理带噪数据）。它们背后是一个关键区分——**你的数据干净吗？**
+上一章的 [Runge 现象](/manual/computer-programming/numerical/interpolation)告诉我们：一条高次多项式管全局，危险。这一章给出两个更实用的工具：**样条**（把插值做对）和**最小二乘**（处理带噪数据）。它们背后是一个关键区分——**你的数据干净吗？**
 
 ## 样条：一段段低次拼起来
 
@@ -65,7 +65,7 @@ print(f"拟合: y = {a:.2f}x + {b:.2f}")    # y ≈ 2.0x + 1.1 —— 从噪声�
 
 ::: warning
 
-**别直接解正规方程 $A^\top A c = A^\top y$——$A^\top A$ 的条件数是 $A$ 的平方！** 也就是说，如果 $A$ 的[条件数](/manual/math/numerical/conditioning)是 $10^6$，$A^\top A$ 就是 $10^{12}$，精度直接砍半还多。正确做法是用基于 **QR 分解或 SVD** 的求解器，它们不构造 $A^\top A$、数值上稳得多：
+**别直接解正规方程 $A^\top A c = A^\top y$——$A^\top A$ 的条件数是 $A$ 的平方！** 也就是说，如果 $A$ 的[条件数](/manual/computer-programming/numerical/conditioning)是 $10^6$，$A^\top A$ 就是 $10^{12}$，精度直接砍半还多。正确做法是用基于 **QR 分解或 SVD** 的求解器，它们不构造 $A^\top A$、数值上稳得多：
 
 ```python
 A = np.vstack([x, np.ones_like(x)]).T
@@ -92,7 +92,7 @@ coef, *_ = np.linalg.lstsq(A, y, rcond=None)   # 内部走 SVD,稳
 
 **样条**用分段低次多项式拼接（$C^2$ 光滑、免疫 Runge、局部），是插值主力。**最小二乘**处理**带噪数据**——不穿过每点（那是拟合噪声 / 过拟合），而是最小化残差平方和抓趋势；求解别用正规方程（$\kappa$ 平方），用 `lstsq`（QR/SVD）。核心是分清**插值（干净数据、穿过）vs 拟合（带噪、近似）**。
 
-逼近这一站讲完。下一站回到微积分——但这次是它的**数值版**：导数、积分在计算机上怎么算。先看数值微分，以及它一个「天生不稳」的尴尬。👉 [数值微分：有限差分，以及它为什么不稳](/manual/math/numerical/differentiation)。
+逼近这一站讲完。下一站回到微积分——但这次是它的**数值版**：导数、积分在计算机上怎么算。先看数值微分，以及它一个「天生不稳」的尴尬。👉 [数值微分：有限差分，以及它为什么不稳](/manual/computer-programming/numerical/differentiation)。
 
 ## 参考文献
 

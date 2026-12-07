@@ -380,6 +380,71 @@ const ssr: Topic = {
   ]
 }
 
+const numerical: Topic = {
+    slug: 'numerical',
+    column: 'computer-programming',
+    status: 'published',
+    title: '数值计算的艺术',
+    description:
+      '计算机只有有限精度，把纸上的数学公式照搬进去，常常算出垃圾。这个专栏从「误差」这个主角讲起，一路到求根、线性方程、插值、积分、微分方程、FFT、蒙特卡洛与最优化——代码优先，用 NumPy 手写核心算法，把「怎么算得又快又对」这门手艺讲透。',
+    parts: [
+      {
+        title: '有限精度的世界 · 地基',
+        articles: [
+          { title: '浮点数 · 0.1 + 0.2 为什么不等于 0.3', slug: 'floating-point' },
+          { title: '机器精度 · 误差有多大，以及怎么压住它', slug: 'machine-epsilon' },
+          { title: '灾难性抵消 · 两个相近的数相减', slug: 'cancellation' },
+          { title: '条件数与稳定性 · 是问题病态，还是算法不稳', slug: 'conditioning' }
+        ]
+      },
+      {
+        title: '求根 · 解 f(x)=0',
+        articles: [
+          { title: '二分法 · 最笨，但绝不失手', slug: 'bisection' },
+          { title: '牛顿法 · 切线的力量，与它翻车的时候', slug: 'newton' },
+          { title: '不动点与割线法 · 收敛阶怎么量', slug: 'iteration-order' }
+        ]
+      },
+      {
+        title: '线性代数 · 解 Ax=b',
+        articles: [
+          { title: '高斯消元与 LU 分解 · 解方程组的主力', slug: 'gaussian-lu' },
+          { title: '选主元与病态矩阵 · 方程为什么会算崩', slug: 'pivoting' },
+          { title: '迭代法 · Jacobi、Gauss-Seidel 与共轭梯度', slug: 'iterative-linear' },
+          { title: '特征值 · 幂迭代与 QR 算法', slug: 'eigenvalues' }
+        ]
+      },
+      {
+        title: '逼近 · 插值与拟合',
+        articles: [
+          { title: '多项式插值与 Runge 现象 · 高次不是越准', slug: 'interpolation' },
+          { title: '样条与最小二乘 · 分段的智慧与超定拟合', slug: 'splines-lsq' }
+        ]
+      },
+      {
+        title: '微积分的数值版',
+        articles: [
+          { title: '数值微分 · 有限差分，以及它为什么不稳', slug: 'differentiation' },
+          { title: '数值积分 · 梯形、Simpson 与自适应', slug: 'integration' },
+          { title: '常微分方程 · 从 Euler 到 RK4', slug: 'ode-euler-rk' },
+          { title: '刚性与隐式方法 · 显式为什么会爆炸', slug: 'stiffness' }
+        ]
+      },
+      {
+        title: '更多利器 · 变换、随机与最优化',
+        articles: [
+          { title: '快速傅里叶变换 · 从 O(n²) 到 O(n log n)', slug: 'fft' },
+          { title: '蒙特卡洛 · 用随机性做计算', slug: 'monte-carlo' },
+          { title: '最优化 · 梯度下降与找到最小值', slug: 'optimization' }
+        ]
+      },
+      {
+        title: '收尾',
+        articles: [{ title: '收尾 · 一张图串起整条主线', slug: 'recap' }]
+      }
+    ]
+  }
+
 export const columns: Column[] = [
   {
     slug: 'agent',
@@ -1026,84 +1091,6 @@ export const columns: Column[] = [
     ]
   },
   {
-    slug: 'math',
-    title: '数学',
-    tagline: '程序员够用的数学：线性代数、概率、数值与优化。',
-    topics: [
-      {
-        slug: 'linear-algebra',
-        column: 'math',
-        status: 'planned',
-        title: '写给程序员的线性代数',
-        description: '从向量与矩阵乘法的代码直觉出发，讲清几何含义。'
-      },
-      {
-        slug: 'numerical',
-        column: 'math',
-        status: 'published',
-        title: '数值计算的艺术',
-        description:
-          '计算机只有有限精度，把纸上的数学公式照搬进去，常常算出垃圾。这个专栏从「误差」这个主角讲起，一路到求根、线性方程、插值、积分、微分方程、FFT、蒙特卡洛与最优化——代码优先，用 NumPy 手写核心算法，把「怎么算得又快又对」这门手艺讲透。',
-        parts: [
-          {
-            title: '有限精度的世界 · 地基',
-            articles: [
-              { title: '浮点数 · 0.1 + 0.2 为什么不等于 0.3', slug: 'floating-point' },
-              { title: '机器精度 · 误差有多大，以及怎么压住它', slug: 'machine-epsilon' },
-              { title: '灾难性抵消 · 两个相近的数相减', slug: 'cancellation' },
-              { title: '条件数与稳定性 · 是问题病态，还是算法不稳', slug: 'conditioning' }
-            ]
-          },
-          {
-            title: '求根 · 解 f(x)=0',
-            articles: [
-              { title: '二分法 · 最笨，但绝不失手', slug: 'bisection' },
-              { title: '牛顿法 · 切线的力量，与它翻车的时候', slug: 'newton' },
-              { title: '不动点与割线法 · 收敛阶怎么量', slug: 'iteration-order' }
-            ]
-          },
-          {
-            title: '线性代数 · 解 Ax=b',
-            articles: [
-              { title: '高斯消元与 LU 分解 · 解方程组的主力', slug: 'gaussian-lu' },
-              { title: '选主元与病态矩阵 · 方程为什么会算崩', slug: 'pivoting' },
-              { title: '迭代法 · Jacobi、Gauss-Seidel 与共轭梯度', slug: 'iterative-linear' },
-              { title: '特征值 · 幂迭代与 QR 算法', slug: 'eigenvalues' }
-            ]
-          },
-          {
-            title: '逼近 · 插值与拟合',
-            articles: [
-              { title: '多项式插值与 Runge 现象 · 高次不是越准', slug: 'interpolation' },
-              { title: '样条与最小二乘 · 分段的智慧与超定拟合', slug: 'splines-lsq' }
-            ]
-          },
-          {
-            title: '微积分的数值版',
-            articles: [
-              { title: '数值微分 · 有限差分，以及它为什么不稳', slug: 'differentiation' },
-              { title: '数值积分 · 梯形、Simpson 与自适应', slug: 'integration' },
-              { title: '常微分方程 · 从 Euler 到 RK4', slug: 'ode-euler-rk' },
-              { title: '刚性与隐式方法 · 显式为什么会爆炸', slug: 'stiffness' }
-            ]
-          },
-          {
-            title: '更多利器 · 变换、随机与最优化',
-            articles: [
-              { title: '快速傅里叶变换 · 从 O(n²) 到 O(n log n)', slug: 'fft' },
-              { title: '蒙特卡洛 · 用随机性做计算', slug: 'monte-carlo' },
-              { title: '最优化 · 梯度下降与找到最小值', slug: 'optimization' }
-            ]
-          },
-          {
-            title: '收尾',
-            articles: [{ title: '收尾 · 一张图串起整条主线', slug: 'recap' }]
-          }
-        ]
-      }
-    ]
-  },
-  {
     slug: 'computer-programming',
     title: '计算机编程',
     tagline: '协议、运行时、编译与网络，讲清楚计算机到底怎么运转。',
@@ -1112,7 +1099,8 @@ export const columns: Column[] = [
       http11,
       http2And3,
       webSecurity,
-      ssr
+      ssr,
+      numerical
     ]
   },
   {

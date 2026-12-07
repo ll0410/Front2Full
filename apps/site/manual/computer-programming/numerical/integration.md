@@ -6,7 +6,7 @@ source: "https://daiw.org/manual/numerical-computing/integration"
 
 # 数值积分 · 梯形、Simpson 与自适应
 
-上一章的[数值微分](/manual/math/numerical/differentiation)让人头疼（天生不稳）。这一章是它的反面——**数值积分（quadrature）又稳又好算**，你可以松口气。
+上一章的[数值微分](/manual/computer-programming/numerical/differentiation)让人头疼（天生不稳）。这一章是它的反面——**数值积分（quadrature）又稳又好算**，你可以松口气。
 
 ::: info
 
@@ -79,9 +79,9 @@ print(val, err)      # 0.7468241328124271  误差估计 ≈ 8.3e-15
 
 ## 小结与下一章
 
-数值积分**又稳又好算**（积分抹平误差，与[微分](/manual/math/numerical/differentiation)放大误差正相反，无 U 形陷阱）。梯形法 $O(h^2)$、Simpson $O(h^4)$（抛物线拟合，精度跳两阶）；自适应在陡处加密；高斯求积用最少的点榨最高精度。**日常直接用 `scipy.integrate.quad`**（自适应 + 误差估计）。
+数值积分**又稳又好算**（积分抹平误差，与[微分](/manual/computer-programming/numerical/differentiation)放大误差正相反，无 U 形陷阱）。梯形法 $O(h^2)$、Simpson $O(h^4)$（抛物线拟合，精度跳两阶）；自适应在陡处加密；高斯求积用最少的点榨最高精度。**日常直接用 `scipy.integrate.quad`**（自适应 + 误差估计）。
 
-积分是「已知导数（被积函数），求原函数的增量」的静态版本。它的动态推广，是数值计算里极其重要的一大类问题——**微分方程**：已知变化率 $y'=f(t,y)$，求 $y$ 随时间怎么演化。下一章从最简单的 Euler 法讲到主力 RK4。👉 [常微分方程：从 Euler 到 RK4](/manual/math/numerical/ode-euler-rk)。
+积分是「已知导数（被积函数），求原函数的增量」的静态版本。它的动态推广，是数值计算里极其重要的一大类问题——**微分方程**：已知变化率 $y'=f(t,y)$，求 $y$ 随时间怎么演化。下一章从最简单的 Euler 法讲到主力 RK4。👉 [常微分方程：从 Euler 到 RK4](/manual/computer-programming/numerical/ode-euler-rk)。
 
 ## 参考文献
 
