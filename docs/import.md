@@ -39,7 +39,6 @@ apps/site/manual/<column>/<topic>/
 const viteQuickStart: Topic = {
   slug: 'vite-quick-start',
   column: 'tools',
-  status: 'published',
   title: 'Vite 快速入门',
   description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
   externalUrl: 'https://ll0410.github.io/vite-learning/docs/'
@@ -49,7 +48,7 @@ const viteQuickStart: Topic = {
 - `externalUrl` 必须是完整的 `https://` 绝对地址，不能写成本站路由或省略协议。
 - 卡片会自动带上 `target="_blank"` 与 `rel="noopener noreferrer"`，无需在 Markdown 里手写链接。
 - 不要创建 `apps/site/manual/<column>/<topic>/`：空目录不生成路由，只会留下噪声。
-- 该专题仍按 `published` 出现在首页与专栏页的「已发布专题」中，并计入卡片统计。
+- 该专题会直接出现在首页与专栏页的专题列表中，并计入卡片统计。
 
 ## 3. 五步流程
 
@@ -74,7 +73,6 @@ const viteQuickStart: Topic = {
 const http11: Topic = {
   slug: 'http11',
   column: 'computer-programming',
-  status: 'planned',        // 转换完成并通过验收后再改 published
   title: 'HTTP/1.1 协议详解',
   description: '逐字段拆解 HTTP/1.1——报文语法、起始行、方法、状态码与每一个头字段的精确语义。',
   parts: [
@@ -91,10 +89,10 @@ const http11: Topic = {
 规则：
 
 - `slug` 全局唯一、小写短横线；`column` 必须是已有专栏（工程实践也是普通专栏，实践项目不参与专题登记）。
-- `status: 'planned'` 时只出现在专栏页「筹备中」，**不进侧边栏**；`published` 才注册 `sidebar[topicPath]`。
+- 登记进 `catalog.ts` 的专题即为已发布：站内专题自动注册 `sidebar[topicPath]`，不再有状态字段。
 - `parts` 的顺序 = 侧边栏顺序，编号跨部分连续（1..N），不要自己写序号进 `title`。
 - `title` 是对外展示名，可与源站不同；`description` 用于专栏页卡片与专题首页。
-- 站外专题（2.1）只登记 `externalUrl`：无需 `parts`，`status` 直接 `published`，且不会注册 `sidebar[topicPath]`。
+- 站外专题（2.1）只登记 `externalUrl`：无需 `parts`，也不会注册 `sidebar[topicPath]`。
 
 ## 5. 第 2 步：抓取正文
 
@@ -223,7 +221,7 @@ source: "https://daiw.org/manual/http11/message-format"
 ## 8. 第 5 步：接入与验收
 
 1. `parts` 里的 slug 与目录内文件**一一对应**，无多余、无缺失。
-2. `status` 改为 `published`，确认侧边栏出现「专题入口 + 各分组 + 连续编号」。
+2. 确认侧边栏出现「专题入口 + 各分组 + 连续编号」。
 3. 构建即死链校验：
 
    ```bash
@@ -261,7 +259,7 @@ source: "https://daiw.org/manual/http11/message-format"
 ## 10. 一页版 Checklist
 
 - [ ] 合规确认，来源与作者信息已记录
-- [ ] `catalog.ts` 登记专题（`status: planned`，`parts` 与源站目录一致）
+- [ ] `catalog.ts` 登记专题（`parts` 与源站目录一致）
 - [ ] 站外专题：只写 `externalUrl`（完整 https 地址），未建本地目录与 `parts`；抓取、转换、保真各项跳过
 - [ ] 原始 HTML / 文档已缓存到 `/tmp`，脚本不联网
 - [ ] 正文容器用标签配平截取，交互残留已删
@@ -270,7 +268,7 @@ source: "https://daiw.org/manual/http11/message-format"
 - [ ] 每篇有 frontmatter（`title`/`description`/`source`）+ 正文 H1
 - [ ] 专题首页有来源署名行
 - [ ] 保真报告全部 OK，人工抽查 3 篇
-- [ ] `status: published`，`pnpm build` 通过
+- [ ] `pnpm build` 通过
 - [ ] 全部路由 200，light/dark 视觉验收通过
 
 ## 附：脚本骨架

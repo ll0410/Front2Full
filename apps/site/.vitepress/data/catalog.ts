@@ -7,15 +7,14 @@ export interface Article {
 export interface Part {
   title: string
   articles: Article[]
+  // 侧边栏不渲染分组标题，直接把唯一的一篇文章提升为与部分同级、不带编号的菜单项，排在专题标题之后。
+  standalone?: boolean
 }
-
-export type TopicStatus = 'published' | 'planned'
 
 export interface Topic {
   slug: string
   title: string
   description: string
-  status: TopicStatus
   column: string
   // 指向站点外部的专题，点击后在新窗口打开，不参与本地页面与侧边栏的生成。
   externalUrl?: string
@@ -32,7 +31,6 @@ export interface Column {
 const http11: Topic = {
   slug: 'http11',
   column: 'computer-programming',
-  status: 'published',
   title: 'HTTP/1.1 协议详解',
   description:
     '逐字段拆解 HTTP/1.1——报文语法、起始行、方法、状态码与每一个头字段的精确语义。',
@@ -80,7 +78,6 @@ const http11: Topic = {
 const designPatterns: Topic = {
   slug: 'design-patterns',
   column: 'computer-programming',
-  status: 'published',
   title: '经典设计模式浅析',
   description: '用白话把 GoF 23 种设计模式讲清楚。',
   parts: [
@@ -128,7 +125,6 @@ const designPatterns: Topic = {
 const chromeExtension: Topic = {
   slug: 'chrome-extension',
   column: 'engineering-practice',
-  status: 'published',
   title: 'Chrome 插件开发指南',
   description:
     '基于 Manifest V3 的 Chrome 扩展开发中文指南——从 Hello World 到上架 Chrome Web Store。',
@@ -210,7 +206,6 @@ const chromeExtension: Topic = {
 const http2And3: Topic = {
   slug: 'http2-3',
   column: 'computer-programming',
-  status: 'published',
   title: 'HTTP/2 与 HTTP/3 协议详解',
   description:
     '二进制分帧、HPACK/QPACK、多路复用与 QUIC——逐项拆解 HTTP/2 与 HTTP/3 相对 1.1 改了什么。',
@@ -252,7 +247,6 @@ const http2And3: Topic = {
 const webSecurity: Topic = {
   slug: 'web-security',
   column: 'computer-programming',
-  status: 'published',
   title: '网站安全一本通',
   description:
     '沿着一次 HTTP 请求的完整旅程，逐层拆解网站安全——域名与 DNS、CDN 与负载均衡、Nginx、前端、后端、依赖组件、架构与运维。',
@@ -335,7 +329,6 @@ const webSecurity: Topic = {
 const ssr: Topic = {
   slug: 'ssr',
   column: 'computer-programming',
-  status: 'published',
   title: 'SSR 从入门到精通',
   description:
     '从 CSR 的痛点出发，把服务端渲染的原理、流式、服务端组件、边缘渲染一路讲透，并用近一半篇幅深挖 SSR 的成败命门——缓存。',
@@ -383,7 +376,6 @@ const ssr: Topic = {
 const numerical: Topic = {
     slug: 'numerical',
     column: 'computer-programming',
-    status: 'published',
     title: '数值计算的艺术',
     description:
       '计算机只有有限精度，把纸上的数学公式照搬进去，常常算出垃圾。这个专栏从「误差」这个主角讲起，一路到求根、线性方程、插值、积分、微分方程、FFT、蒙特卡洛与最优化——代码优先，用 NumPy 手写核心算法，把「怎么算得又快又对」这门手艺讲透。',
@@ -454,7 +446,6 @@ export const columns: Column[] = [
       {
         slug: 'llm-to-agent',
         column: 'agent',
-        status: 'published',
         title: '从 LLM 到 Coding Agent',
         description: '逐层拆解一个生产级 Coding Agent 在裸 LLM API 之上做的每一件事。',
         parts: [
@@ -524,7 +515,6 @@ export const columns: Column[] = [
       {
         slug: 'claude-code',
         column: 'agent',
-        status: 'published',
         title: 'Claude Code 中文手册',
         description: '基于 Claude Code v2.1.318 官方文档整理的 Claude Code 中文手册。',
         parts: [
@@ -567,7 +557,6 @@ export const columns: Column[] = [
       {
         slug: 'codex',
         column: 'agent',
-        status: 'published',
         title: 'Codex 中文手册',
         description: '基于 Codex CLI v0.167.0 官方文档整理的 Codex 中文手册。',
         parts: [
@@ -628,7 +617,6 @@ export const columns: Column[] = [
       {
         slug: 'bit-to-agi',
         column: 'llm',
-        status: 'published',
         title: '从 Bit 到 AGI',
         description: '用程序员视角，从比特、数学、信息论一路讲到 Transformer、训练、推理与 AGI，共十二阶段 186 篇。',
         parts: [
@@ -896,16 +884,8 @@ export const columns: Column[] = [
         ]
       },
       {
-        slug: 'nanogpt',
-        column: 'llm',
-        status: 'planned',
-        title: 'nanoGPT 源码解读',
-        description: '逐行读懂 nanoGPT——约 300 行模型加 300 行训练。'
-      },
-      {
         slug: 'llm-anatomy',
         column: 'llm',
-        status: 'published',
         title: 'AI 大模型解构',
         description: '拆开 Qwen、Llama、DeepSeek、GLM、Kimi 等主流开源大模型的“发动机盖”。',
         parts: [
@@ -949,7 +929,6 @@ export const columns: Column[] = [
       {
         slug: 'huggingface',
         column: 'llm',
-        status: 'published',
         title: 'HuggingFace 模型下载与部署',
         description:
           '从 Hub 上把模型拉下来、在自己的机器上跑起来，再用它的数据集与算力训出自己的模型——一份偏实操的 HuggingFace 生态指南。',
@@ -1011,7 +990,6 @@ export const columns: Column[] = [
       {
         slug: 'rsi',
         column: 'llm',
-        status: 'published',
         title: 'RSI 技术探究',
         description:
           '用大白话由浅入深地讲“递归自我改进”（RSI）：AI 怎样自己出题、自己打分、改自己的代码、发明算法、参与造下一代 AI，进展怎么量、卡在哪、实验室又为它设了哪些红线。',
@@ -1055,7 +1033,6 @@ export const columns: Column[] = [
       {
         slug: 'jev',
         column: 'llm',
-        status: 'published',
         title: 'Jev 原理与应用',
         description:
           '用大白话拆解 TypeSafe AI 在 2026 年 9 月发布的 Jev——一个不写字、只给“带概率的决策”的 System One 模型：它是什么、为什么快、校准是什么意思、怎么调用、能用在哪、哪些话还只是官方口径。',
@@ -1111,7 +1088,6 @@ export const columns: Column[] = [
       {
         slug: 'git-manual',
         column: 'tools',
-        status: 'published',
         title: 'Git 手册',
         description:
           '从底层对象模型到命令速查、团队工作流、合并策略与 45 个实战场景，把 Git 从原理到日常用法一次讲清。',
@@ -1122,6 +1098,7 @@ export const columns: Column[] = [
           },
           {
             title: '第 2 部分 · 命令速查',
+            standalone: true,
             articles: [{ title: '命令速查', slug: 'commands' }]
           },
           {
@@ -1154,7 +1131,6 @@ export const columns: Column[] = [
       {
         slug: 'nginx',
         column: 'tools',
-        status: 'published',
         title: 'Nginx 配置详解',
         description: '逐指令讲清语法、取值、上下文、继承规则与常见误配。',
         parts: [
@@ -1222,7 +1198,6 @@ export const columns: Column[] = [
       {
         slug: 'vite-quick-start',
         column: 'tools',
-        status: 'published',
         title: 'Vite 快速入门',
         description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
         externalUrl: 'https://ll0410.github.io/vite-learning/docs/'
@@ -1237,7 +1212,6 @@ export const columns: Column[] = [
       {
         slug: 'vue3-core',
         column: 'frameworks',
-        status: 'published',
         title: 'Vue3 核心原理',
         description:
           '从响应式内核到编译器与运行时，把 Vue 3 的 Proxy 依赖收集、effect 与调度、vnode 与 diff、模板编译、组件机制逐层拆开。',
@@ -1284,7 +1258,6 @@ export const columns: Column[] = [
       {
         slug: 'pinia',
         column: 'frameworks',
-        status: 'published',
         title: 'Pinia 详解',
         description:
           '从 createPinia 的容器到 defineStore 的惰性工厂，再到 state / getter / action 的组装——用精简版实现把 Pinia 的整条链路讲透，并对照 Vuex 看清它取代 Vuex 的代际差异。',
@@ -1312,7 +1285,6 @@ export const columns: Column[] = [
       {
         slug: 'vue-router',
         column: 'frameworks',
-        status: 'published',
         title: 'Vue Router 详解',
         description:
           '基于 Vue Router 4.5.x 源码，拆解路由匹配、导航守卫、History 适配与 RouterView/RouterLink 渲染链路。',
@@ -1340,13 +1312,6 @@ export const columns: Column[] = [
             ]
           }
         ]
-      },
-      {
-        slug: 'vite-internals',
-        column: 'frameworks',
-        status: 'planned',
-        title: 'Vite 构建原理',
-        description: '从 ESM 原生加载到依赖预构建与产物打包。'
       }
     ]
   },
@@ -1358,7 +1323,6 @@ export const columns: Column[] = [
       {
         slug: 'vue-component-library',
         column: 'engineering-practice',
-        status: 'published',
         title: 'Vue 组件库开发指南',
         description:
           '从架构、开发、测试、文档到发布，完整走一遍 Vue 3 组件库的搭建过程。',
@@ -1388,13 +1352,6 @@ export const columns: Column[] = [
           }
         ]
       },
-      {
-        slug: 'release-pipeline',
-        column: 'engineering-practice',
-        status: 'planned',
-        title: '前端发布流水线',
-        description: '构建、版本、制品与部署的一条龙工程化方案。'
-      },
       chromeExtension
     ]
   }
@@ -1406,14 +1363,6 @@ export function getColumn(slug: string): Column | undefined {
 
 export function getTopic(columnSlug: string, topicSlug: string): Topic | undefined {
   return getColumn(columnSlug)?.topics.find(topic => topic.slug === topicSlug)
-}
-
-export function publishedTopics(columnSlug: string): Topic[] {
-  return getColumn(columnSlug)?.topics.filter(topic => topic.status === 'published') ?? []
-}
-
-export function plannedTopics(columnSlug: string): Topic[] {
-  return getColumn(columnSlug)?.topics.filter(topic => topic.status === 'planned') ?? []
 }
 
 export function topicPath(columnSlug: string, topicSlug: string): string {

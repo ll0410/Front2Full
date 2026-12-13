@@ -7,18 +7,13 @@ import TopicCard from './TopicCard.vue'
 const props = defineProps<{ column: string }>()
 
 const column = computed(() => getColumn(props.column))
-const published = computed(
-  () => column.value?.topics.filter((topic) => topic.status === 'published') ?? []
-)
-const planned = computed(
-  () => column.value?.topics.filter((topic) => topic.status === 'planned') ?? []
-)
+const topics = computed(() => column.value?.topics ?? [])
 
-function linkOf(topic: (typeof published.value)[number]) {
+function linkOf(topic: (typeof topics.value)[number]) {
   return topic.externalUrl ?? withBase(topicPath(props.column, topic.slug))
 }
 
-function metaOf(topic: (typeof published.value)[number]) {
+function metaOf(topic: (typeof topics.value)[number]) {
   const parts = topic.parts?.length ?? 0
   return parts ? `${parts} 个部分 · ${countArticles(topic)} 篇文章` : ''
 }
@@ -26,10 +21,9 @@ function metaOf(topic: (typeof published.value)[number]) {
 
 <template>
   <section v-if="column" class="topic-section">
-    <h2 class="topic-section__title">已发布专题（{{ published.length }}）</h2>
-    <div v-if="published.length" class="topic-grid">
+    <div v-if="topics.length" class="topic-grid">
       <TopicCard
-        v-for="topic in published"
+        v-for="topic in topics"
         :key="topic.slug"
         :title="topic.title"
         :description="topic.description"
@@ -38,18 +32,6 @@ function metaOf(topic: (typeof published.value)[number]) {
         :external="Boolean(topic.externalUrl)"
       />
     </div>
-    <p v-else class="topic-section__empty">暂无已发布专题，正在整理中。</p>
-
-    <template v-if="planned.length">
-      <h2 class="topic-section__title">筹备中专题（{{ planned.length }}）</h2>
-      <div class="topic-grid">
-        <TopicCard
-          v-for="topic in planned"
-          :key="topic.slug"
-          :title="topic.title"
-          :description="topic.description"
-        />
-      </div>
-    </template>
+    <p v-else class="topic-section__empty">暂无专题，正在整理中。</p>
   </section>
 </template>

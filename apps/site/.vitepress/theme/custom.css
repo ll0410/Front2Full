@@ -300,42 +300,7 @@
     transform var(--f2f-hover-duration) var(--f2f-hover-ease);
 }
 
-.topic-card--planned {
-  border-style: dashed;
-  background: transparent;
-  cursor: default;
-}
-
-.topic-card--planned .topic-card__title {
-  color: var(--vp-c-text-2);
-}
-
-.topic-card--planned .topic-card__desc {
-  color: var(--vp-c-text-3);
-}
-
-.topic-card__badge {
-  flex-shrink: 0;
-  margin-left: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 400;
-  white-space: nowrap;
-  color: var(--vp-c-text-3);
-  background: var(--vp-c-default-soft);
-}
-
 /* ---------- 专栏页专题卡片（复用首页卡片样式） ---------- */
-
-.topic-section__title {
-  margin: 32px 0 16px;
-  padding-top: 0;
-  border-top: none;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--vp-c-text-1);
-}
 
 .topic-section__empty {
   margin: 0;

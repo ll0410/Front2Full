@@ -62,24 +62,21 @@ onBeforeUnmount(() => {
   if (frame) cancelAnimationFrame(frame)
 })
 
-// 首页只展示已发布专题，筹备中的专题仅在对应专栏页可见；
-// 没有任何已发布专题的专栏整体不展示
+// 首页展示各专栏的全部专题；没有专题的专栏整体不展示
 const sections = columns
   .map((column) => ({
     slug: column.slug,
     title: column.title,
-    topics: column.topics
-      .filter((topic) => topic.status === 'published')
-      .map((topic) => ({
-        slug: topic.slug,
-        title: topic.title,
-        description: topic.description,
-        link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
-        external: Boolean(topic.externalUrl),
-        meta: topic.parts?.length
-          ? `${topic.parts.length} 个部分 · ${countArticles(topic)} 篇文章`
-          : ''
-      }))
+    topics: column.topics.map((topic) => ({
+      slug: topic.slug,
+      title: topic.title,
+      description: topic.description,
+      link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
+      external: Boolean(topic.externalUrl),
+      meta: topic.parts?.length
+        ? `${topic.parts.length} 个部分 · ${countArticles(topic)} 篇文章`
+        : ''
+    }))
   }))
   .filter((section) => section.topics.length > 0)
 </script>

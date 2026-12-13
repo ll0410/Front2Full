@@ -90,7 +90,7 @@ apps/site/manual/<column>/<topic>/
 
 - 文件名使用小写英文短横线，路由由文件路径生成。
 - `catalog.ts` 中的 `parts` 决定侧边栏结构与文章顺序。
-- `status: 'planned'` 表示筹备中，`status: 'published'` 才会注册专题侧边栏。
+- 在 `catalog.ts` 中登记即视为已发布；站内专题会自动注册专题侧边栏。
 - 每篇文章需要包含 Frontmatter，并在正文首行手写一级标题。
 - 迁移外部内容时必须确认转载权限，并保留 `source` 来源信息。
 

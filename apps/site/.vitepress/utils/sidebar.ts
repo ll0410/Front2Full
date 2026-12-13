@@ -12,19 +12,34 @@ function buildTopicSidebar(column: Column, topic: Topic): DefaultTheme.SidebarIt
   }
 
   let index = 0
-  const groups = topic.parts.map(part => ({
-    text: part.title,
-    collapsed: false,
-    items: part.articles.map(article => {
-      index += 1
-      return {
-        text: `${index}. ${article.title}`,
+  const standaloneItems: DefaultTheme.SidebarItem[] = []
+  const groups: DefaultTheme.SidebarItem[] = topic.parts.flatMap(part => {
+    // 单篇文章的部分（标记 standalone）不占分组层级，直接作为同级菜单项展示，并紧跟专题标题
+    if (part.standalone && part.articles.length === 1) {
+      const [article] = part.articles
+      standaloneItems.push({
+        text: article.title,
         link: articlePath(column.slug, topic.slug, article.slug)
-      }
-    })
-  }))
+      })
+      return []
+    }
 
-  return [entry, ...groups]
+    return [
+      {
+        text: part.title,
+        collapsed: false,
+        items: part.articles.map(article => {
+          index += 1
+          return {
+            text: `${index}. ${article.title}`,
+            link: articlePath(column.slug, topic.slug, article.slug)
+          }
+        })
+      }
+    ]
+  })
+
+  return [entry, ...standaloneItems, ...groups]
 }
 
 export function buildSidebar(columns: Column[]): DefaultTheme.SidebarMulti {
@@ -32,7 +47,7 @@ export function buildSidebar(columns: Column[]): DefaultTheme.SidebarMulti {
 
   for (const column of columns) {
     for (const topic of column.topics) {
-      if (topic.status !== 'published' || topic.externalUrl) continue
+      if (topic.externalUrl) continue
       sidebar[topicPath(column.slug, topic.slug)] = buildTopicSidebar(column, topic)
     }
   }
