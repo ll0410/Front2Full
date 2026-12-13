@@ -1109,11 +1109,47 @@ export const columns: Column[] = [
     tagline: '命令行、编辑器与自动化，把日常工具用到肌肉记忆。',
     topics: [
       {
-        slug: 'git-internals',
+        slug: 'git-manual',
         column: 'tools',
         status: 'planned',
-        title: 'Git 内部原理',
-        description: '从对象模型到引用与分支，理解 Git 真正在做什么。'
+        title: 'Git 手册',
+        description:
+          '从底层对象模型到命令速查、团队工作流、合并策略与 45 个实战场景，把 Git 从原理到日常用法一次讲清。',
+        parts: [
+          {
+            title: '第 1 部分 · 底层原理',
+            articles: [{ title: '底层原理', slug: 'internals' }]
+          },
+          {
+            title: '第 2 部分 · 命令速查',
+            articles: [{ title: '命令速查', slug: 'commands' }]
+          },
+          {
+            title: '第 3 部分 · 工作流与规范',
+            articles: [
+              { title: '团队工作流', slug: 'workflow' },
+              { title: '提交自动化检查', slug: 'automation' }
+            ]
+          },
+          {
+            title: '第 4 部分 · 协作与合并',
+            articles: [
+              { title: '推送到 GitHub', slug: 'github-hosting' },
+              { title: 'MR 与 PR', slug: 'mr-pr' },
+              { title: '合并策略总览', slug: 'merge-strategies' },
+              { title: 'Squash Merge', slug: 'squash-merge' },
+              { title: 'Merge Commit', slug: 'merge-commit' },
+              { title: 'Rebase Merge', slug: 'rebase-merge' }
+            ]
+          },
+          {
+            title: '第 5 部分 · 实战场景',
+            articles: [
+              { title: '简单场景', slug: 'simple-scenarios' },
+              { title: '复杂场景（45 例）', slug: 'complex-scenarios' }
+            ]
+          }
+        ]
       },
       {
         slug: 'nginx',
@@ -1241,6 +1277,66 @@ export const columns: Column[] = [
               { title: '生命周期钩子', slug: 'lifecycle' },
               { title: '组件通信', slug: 'component-communication' },
               { title: 'KeepAlive 组件缓存', slug: 'keep-alive' }
+            ]
+          }
+        ]
+      },
+      {
+        slug: 'pinia',
+        column: 'frameworks',
+        status: 'published',
+        title: 'Pinia 详解',
+        description:
+          '从 createPinia 的容器到 defineStore 的惰性工厂，再到 state / getter / action 的组装——用精简版实现把 Pinia 的整条链路讲透，并对照 Vuex 看清它取代 Vuex 的代际差异。',
+        parts: [
+          {
+            title: '第 1 部分 · 架构总览',
+            articles: [{ title: '架构原理', slug: 'architecture' }]
+          },
+          {
+            title: '第 2 部分 · 核心模块',
+            articles: [
+              { title: 'createPinia', slug: 'create-pinia' },
+              { title: 'defineStore', slug: 'define-store' },
+              { title: 'State', slug: 'state' },
+              { title: 'Getter', slug: 'getter' },
+              { title: 'Action', slug: 'action' }
+            ]
+          },
+          {
+            title: '第 3 部分 · 对比与迁移',
+            articles: [{ title: 'Pinia vs Vuex', slug: 'pinia-vs-vuex' }]
+          }
+        ]
+      },
+      {
+        slug: 'vue-router',
+        column: 'frameworks',
+        status: 'published',
+        title: 'Vue Router 详解',
+        description:
+          '基于 Vue Router 4.5.x 源码，拆解路由匹配、导航守卫、History 适配与 RouterView/RouterLink 渲染链路。',
+        parts: [
+          {
+            title: '第 1 部分 · 总体架构',
+            articles: [
+              { title: '架构原理', slug: 'architecture' },
+              { title: 'createRouter', slug: 'create-router' }
+            ]
+          },
+          {
+            title: '第 2 部分 · 匹配与导航',
+            articles: [
+              { title: 'Matcher 路由表', slug: 'matcher' },
+              { title: 'History 适配器', slug: 'history' },
+              { title: 'Navigation 导航守卫', slug: 'navigation-guards' }
+            ]
+          },
+          {
+            title: '第 3 部分 · 视图组件',
+            articles: [
+              { title: 'RouterView', slug: 'router-view' },
+              { title: 'RouterLink', slug: 'router-link' }
             ]
           }
         ]
