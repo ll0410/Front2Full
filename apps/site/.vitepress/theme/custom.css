@@ -216,8 +216,12 @@
   --f2f-card-pad: 24px;
   display: flex;
   flex-direction: column;
-  /* 不使用 height:100%：被 stretch 的 grid/flex 项高度在 Safari 等浏览器下不算 definite，
+  /* 父级 <li> 是 flex 容器，卡片作为 flex 子项默认 flex-grow:0，主轴（水平）不会拉伸、
+     宽度回退为内容宽度，导致同行卡片因内容长短不一而不等宽；显式 width:100% 让卡片
+     填满父容器（grid 项行内尺寸 definite，百分比解析跨浏览器可靠）。
+     不使用 height:100%：被 stretch 的 grid/flex 项高度在 Safari 等浏览器下不算 definite，
      会让百分比高度回退为 auto 而坍塌；改由父级（grid 直接项 / li flex 容器）拉伸撑满 */
+  width: 100%;
   padding: var(--f2f-card-pad);
   overflow: hidden;
   border: 1px solid var(--f2f-card-bg);
