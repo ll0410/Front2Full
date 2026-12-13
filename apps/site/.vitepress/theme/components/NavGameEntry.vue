@@ -302,7 +302,6 @@ onBeforeUnmount(() => {
         <div class="nav-game__panel">
           <header class="nav-game__bar">
             <div class="nav-game__heading">
-              <p class="nav-game__title">高达 · 像素射击</p>
               <p class="nav-game__tip">移动鼠标操控高达 · 连按两次 F 全屏 · ESC 关闭</p>
             </div>
             <button class="nav-game__close" type="button" aria-label="关闭游戏" @click="close">
