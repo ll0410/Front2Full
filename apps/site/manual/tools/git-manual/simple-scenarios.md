@@ -61,8 +61,6 @@ git rebase main
 
 如果是合并功能分支到主干：
 
----
-
 ## 同步冲突处理
 
 ### 1. 拉取或 rebase 时发生冲突
@@ -123,8 +121,6 @@ git mergetool
 
 推荐 VS Code 中直接解决冲突，效率更高。
 
----
-
 ## 暂存当前工作
 
 正在开发功能，突然需要切换分支修 bug。
@@ -162,8 +158,6 @@ git stash drop stash@{0}
 ```bash
 git stash clear
 ```
-
----
 
 ## Code Review
 
@@ -208,8 +202,6 @@ npm run test
 npm run build
 ```
 
----
-
 ## 查看提交历史
 
 ### 1. 简洁日志
@@ -253,8 +245,6 @@ git diff
 ```bash
 git diff --staged
 ```
-
----
 
 ## 撤销与回滚
 
@@ -339,8 +329,6 @@ git revert 3f2a9c1
 git push origin main 
 ```
 
----
-
 ## 远程仓库操作
 
 查看远程仓库：
@@ -384,8 +372,6 @@ git push origin feature/PROJ-1024-user-login
 ```bash
 git push origin --delete feature/PROJ-1024-user-login
 ```
-
----
 
 ## 常见事故恢复
 
@@ -484,8 +470,6 @@ git reflog
 git reset --hard <commit-id>
 ```
 
----
-
 ## 常用命令速查
 
 ### 分支相关
@@ -560,8 +544,6 @@ git stash list
 git stash pop
 git stash clear
 ```
-
----
 
 ## 推荐命令组合
 

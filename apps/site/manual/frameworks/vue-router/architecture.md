@@ -23,8 +23,6 @@ source: "本地 Markdown 文档：Vue Router"
 
 一句话理解：**URL 变化 → resolve 成路由位置 → 跑守卫 → 确认后写入 currentRoute → RouterView 根据 matched 重新渲染**。
 
----
-
 ## 实现原理
 
 ### 1. 总体结构
@@ -222,14 +220,10 @@ provide(routerViewLocationKey, routeToDisplay)
 
 `useLink(props)` 里 `router.resolve(to)` 得到 `href`，同时算出 `isActive / isExactActive`（比较 `matched` 记录与 params，而非只比字符串）。点击时若带 `ctrl/meta/shift/alt` 或非左键、或 `target="_blank"`，不拦截默认行为；否则 `preventDefault()` 并调用 `router.push/replace`。
 
----
-
 ## 使用场景
 
 1. **权限路由**：登录后按角色 `router.addRoute()` 动态挂载业务路由，退出时 `removeRoute()`；配合全局 `beforeEach` 做 token 校验与重定向。因为 `addRoute` 会写入 matcher，之后再 `resolve` 就能命中新路由。
 2. **页面级数据预取与埋点**：`beforeRouteEnter` 在组件创建前拿到目标 `to`，可提前请求数据；`afterEach(to, from, failure)` 统一上报 PV 与导航失败原因。
-
----
 
 ## 代码实例
 
@@ -348,8 +342,6 @@ const RouterView = defineComponent({
 
 真实源码在此基础上补齐了：路由记录规范化与 children 路径拼接、alias、命名路由、query/hash 解析、记录级 `redirect`、异步组件替换、`scrollBehavior`、`isReady`、导航失败类型、SSR 与 devtools。
 
----
-
 ## 面试问题
 
 1. **完整说一遍导航守卫的执行顺序？**
@@ -360,8 +352,6 @@ const RouterView = defineComponent({
 
 3. **history 模式部署后刷新 404 是怎么回事？**
    浏览器直接请求 `/user/1`，服务器找不到对应文件。需要服务端把未命中的请求回退到 `index.html`；hash 模式因为路径在 `#` 后不会发给服务端，所以无需配置（但 URL 带 `#`）。
-
----
 
 ## 其他补充
 

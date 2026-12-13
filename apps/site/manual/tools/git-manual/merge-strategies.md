@@ -14,8 +14,6 @@ source: "本地 Obsidian 笔记：Git"
 
 它们的核心区别是：合并之后，Git 提交历史长什么样。
 
----
-
 ## 场景假设
 
 假设当前场景如下：
@@ -43,7 +41,6 @@ main
 
 现在你要把 `feature/PROJ-1024-user-login` 合并到 `main`。
 
----
 ## 方案对比
 
 | 合并方式 | main 历史 | 是否保留分支提交 | 是否产生 merge commit | 适合场景 |
@@ -51,8 +48,6 @@ main
 | Squash and merge | 最干净 | 否，压成一个提交 | 否 | 大多数前端功能分支 |
 | Merge commit | 较完整但较杂 | 是 | 是 | 大型功能、需要完整历史 |
 | Rebase merge | 线性干净 | 是 | 否 | 小改动、高质量提交、熟悉 rebase 的团队 |
-
----
 
 ## 历史对比
 
@@ -101,8 +96,6 @@ def4567' chore(login): 删除 console
 ```
 
 没有 merge commit，历史线性，但 commit id 会变化。
-
----
 
 ## 方案选型
 
@@ -166,8 +159,6 @@ git reflog
 
 否则不建议默认 Rebase Merge。
 
----
-
 ## 流程管理
 
 如果你们是普通业务前端团队，推荐：
@@ -190,7 +181,6 @@ release：Merge Commit
 大型重构：Merge Commit
 ```
 
----
 ## 默认建议
 
 如果没有特殊要求，前端团队建议默认使用：[Git Squash Merge](/manual/tools/git-manual/squash-merge)
@@ -222,8 +212,6 @@ feat(login): 新增用户登录页面
 ```
 
 这对大多数企业前端项目来说，是 **最稳、最干净、最容易维护** 的方式。
-
----
 
 ## 附：实际平台中的名字
 

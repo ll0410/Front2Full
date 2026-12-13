@@ -23,8 +23,6 @@ Vue Router 提供了三种实现，接口统一为 `RouterHistory`：
 
 一句话：**History 管 URL，Router 管业务逻辑**。History 只负责"听"和"写"，真正的守卫流水线、响应式更新都在上层 Router。
 
----
-
 ## 实现原理
 
 ### 1. 统一接口 RouterHistory
@@ -221,14 +219,10 @@ routerHistory.listen((toRaw, fromRaw, info) => {
 
 `normalizeBase` 会优先读取 `<base>` 标签的 `href`（去掉 origin），最后强制去尾斜杠：`'/app' + '/users' === '/app/users'`。
 
----
-
 ## 使用场景
 
 1. **Electron / 桌面壳 / file:// 协议**：原生 history 不友好或受限，直接用 `createWebHashHistory()`（带 `#` 的 URL 是最稳妥的回退方案）
 2. **SSR / Nuxt**：服务端用 `createMemoryHistory('/')`，客户端 hydrate 后切换到 `createWebHistory()`，两边 history 独立但 matcher 共享
-
----
 
 ## 代码实例
 
@@ -335,8 +329,6 @@ function createMemoryHistory(base = '/') {
 }
 ```
 
----
-
 ## 面试问题
 
 1. **history 模式刷新 404 怎么回事？为什么 hash 模式不会？**
@@ -347,8 +339,6 @@ function createMemoryHistory(base = '/') {
 
 3. **pushState 时为什么不直接 push，还要先 replaceState 当前条目？**
    因为浏览器前进按钮依赖 `window.history` 状态链的完整性。如果只 push 新条目而不更新当前条目的 `forward` 指针，后续前进/后退时 Vue Router 无法从 `state.position` 正确计算 `delta`，`direction` 判断会出错。
-
----
 
 ## 其他补充
 

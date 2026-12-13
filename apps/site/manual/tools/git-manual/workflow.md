@@ -18,8 +18,6 @@ source: "本地 Obsidian 笔记：Git"
 出问题优先用 reflog 和 revert
 ```
 
----
-
 ## 准备工作
 
 确认本地是否安装了 Git，如果没有安装，可以到[官网下载](https://git-scm.com/)
@@ -102,8 +100,6 @@ git config --global alias.ci commit
 git config --global alias.lg "log --oneline --graph --all --decorate"
 ```
 
----
-
 ## 主流模式
 
 前端项目通常建议使用以下两种模式之一：
@@ -185,7 +181,6 @@ Squash Merge 到 main
 
 这套流程兼顾了企业级规范与前端迭代效率，既不会过重，也能保证代码质量、发布安全和可追溯性。
 
----
 ## 分支规范
 ### 1. 分支策略
 
@@ -259,8 +254,6 @@ release/v1.4.0
 - 合并前要求分支是最新的。
 - 建议使用 [Squash Merge](/manual/tools/git-manual/squash-merge)。
 
----
-
 ## 提交规范
 
 企业项目建议使用 [Conventional Commits：约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。
@@ -307,8 +300,6 @@ git commit -m "chore(deps): 升级 vite 到 5.x"
 | chore | 其他杂项 |
 | revert | 回滚提交 |
 
----
-
 ## 合并规范
 
 - 禁止直接 push `main`。
@@ -317,8 +308,6 @@ git commit -m "chore(deps): 升级 vite 到 5.x"
 - 至少一人 Review。
 - 小功能建议 [Squash Merge](/manual/tools/git-manual/squash-merge)。
 - 发布前打 tag。
-
----
 
 ## 版本规范
 
@@ -405,8 +394,6 @@ CI 构建产物
 CI 部署或发布 npm
 ```
 
----
-
 ## 功能开发阶段（Feature）
 
 假设需求编号为 `PROJ-1024`，功能是用户登录。
@@ -478,8 +465,6 @@ git push -u origin feature/PROJ-1024-user-login
 git push
 ```
 
----
-
 ## 发布准备阶段（Release）
 
 适合需要版本发布的前端项目，例如组件库、SDK、微前端主应用、私有化交付项目。
@@ -535,8 +520,6 @@ git branch -d release/v1.4.0
 git push origin --delete release/v1.4.0
 ```
 
----
-
 ## 热修复阶段（Hotfix）
 
 线上出现问题时，不要在普通 feature 分支修复，应从 `main` 创建 hotfix 分支。
@@ -582,7 +565,6 @@ git tag -a v1.4.1 -m "hotfix: v1.4.1"
 git push origin v1.4.1
 ```
 
----
 ## 自动部署阶段（CI/CD）
 
 结合 CI/CD 管道来实现自动化构建和部署。每当代码合并到主分支并打标签后，CI/CD 将自动触发部署流程。

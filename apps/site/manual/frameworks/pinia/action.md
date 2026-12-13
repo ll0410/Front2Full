@@ -42,8 +42,6 @@ defineStore('counter', () => {
 - **action 内可以继续用别的 store**：包装函数开头会 `setActivePinia(pinia)`，因此组件外（路由守卫、SSR）也能安全 `useOtherStore()`。
 - **action 可被订阅**：`store.$onAction(cb)` 能拿到每次调用的 `name / args / after / onError`，是埋点、错误上报、devtools 的统一入口。
 
----
-
 ## 实现原理
 
 ### 1. 包装时机：组装 store 时统一包一层
@@ -139,8 +137,6 @@ store.$onAction(({ name, after, onError }) => {
 - 为了让"action 内改的 state"归属到该 action，devtools 还会用 `patchActionForGrouping` 再包一层：通过 Proxy（options API）或全局 `activeAction` 标记当前运行中的 action（`pinia.mjs#L907-L938`）。
 - **`$onAction` 与 `$subscribe` 是两套独立订阅**：前者监听"方法被调用"，后者监听"state 变了"。一个 action 里改 3 个字段，`$subscribe` 按 `$patch`/直接修改规则触发，`$onAction` 只按调用次数触发。
 
----
-
 ## 使用场景
 
 1. **封装异步写操作**：把请求、loading、错误处理都收进 action，组件只负责调用。
@@ -156,8 +152,6 @@ store.$onAction(({ name, after, onError }) => {
    ```
 
 2. **全局埋点 / 错误上报**：在 `main.ts` 里给关心的 store 注册一次 `$onAction`，所有 action 调用自动带上下文（名称、参数、耗时、异常），无需侵入业务代码。
-
----
 
 ## 代码实例
 
@@ -244,8 +238,6 @@ for (const key in setupStore) {
 }
 ```
 
----
-
 ## 面试问题
 
 **1. action 和"直接在组件里改 state"有什么区别？为什么要多包一层？**
@@ -263,8 +255,6 @@ for (const key in setupStore) {
 **4. 为什么 `const { increment } = useCounterStore()` 之后调用 `increment()` 仍然能改 state，但 state 解构会丢响应性？**
 
 因为 action 是包装函数，内部 `fn.apply(this && this.$id === $id ? this : store, args)` 会把 `this` 兜底回 store，所以逻辑照常执行。而 state 是 ref 解包后的值，解构那一刻就与 `pinia.state.value[id]` 断开，所以需要用 `storeToRefs`。
-
----
 
 ## 其他补充
 

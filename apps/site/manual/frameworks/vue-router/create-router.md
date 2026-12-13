@@ -25,8 +25,6 @@ source: "本地 Markdown 文档：Vue Router"
 
 一句话理解：**`createRouter` = `createRouterMatcher(routes)` + `shallowRef(START_LOCATION_NORMALIZED)` + 三组守卫队列 + `push/navigate/install` 等闭包，最后拼成一个对象返回。**
 
----
-
 ## 实现原理
 
 ### 1. 创建阶段：四件事 + 一个副作用
@@ -210,8 +208,6 @@ flowchart LR
 | 写入历史 / 监听 `popstate` | `history/html5.ts`、`hash.ts`、`memory.ts` |
 | 守卫注册、`isReady`、`onError` | `router.ts`（`useCallbacks`） |
 
----
-
 ## 使用场景
 
 1. **标准应用初始化**：按部署方式选 history 工厂，一次性传 `routes`，再 `app.use(router)` 完成装配；`await router.isReady()` 后再挂载，可避免首屏闪烁（SSR 尤其需要）。
@@ -228,8 +224,6 @@ app.use(router)
 ```
 
 2. **多 app / 微前端共用一个 router**：同一实例可以被多个 `app.use(router)` 安装，`started` 保证只做一次初始导航；子应用卸载后 `installedApps` 归零会自动复位并解绑 history 监听。需要临时停止响应地址栏变化的场景，可置 `router.listening = false`（`listen` 回调开头会检查它）。
-
----
 
 ## 代码实例
 
@@ -319,8 +313,6 @@ function createRouter({ history, routes }) {
 
 真实实现补齐的部分：`parseURL` / query 编解码、`createRouterMatcher` 的权重排序与 `children` 拍平、记录级 `redirect`、`beforeResolve` 与组件内守卫、`pendingLocation` 取消检查、`scrollBehavior`、`isReady`、`onError`、SSR 与 devtools。
 
----
-
 ## 面试问题
 
 1. **`createRouter` 到底做了什么？为什么说它只是“装配”？**
@@ -328,8 +320,6 @@ function createRouter({ history, routes }) {
 
 2. **为什么 `app.use(router)` 后只导航一次？SSR 为什么不自动导航？**
    `install` 用 `isBrowser && !started && currentRoute.value === START_LOCATION_NORMALIZED` 三重判断，`started` 防止同一 router 被多个 app 安装时重复 push。SSR 没有地址栏语义，自动导航会多一次无意义导航并可能引发问题，因此要求业务手动 `push` 初始位置并 `await router.isReady()`。
-
----
 
 ## 其他补充
 

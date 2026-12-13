@@ -18,8 +18,6 @@ RouterLink 是 Vue Router 提供的导航组件，用于替代 `<a>` 标签进�
 
 一句话理解：**RouterLink = useLink(props) 逻辑 + 可选的 `<a>` 标签渲染**。核心逻辑全部在 `useLink` 这个组合式函数里，组件本身只是个壳。
 
----
-
 ## 实现原理
 
 ### 1. 整体结构
@@ -170,15 +168,11 @@ const router = createRouter({
 
 三级优先级：**组件 prop > 全局 router options > 默认值**。
 
----
-
 ## 使用场景
 
 1. **自定义导航组件**：用 `custom` prop + v-slot + `useLink`，把 RouterLink 的逻辑套在 `<li>`、`<button>`、SVG icon 等任意元素上。比如用 Tailwind 写侧边栏导航，需要精确控制 `<li>` 和内部 `<a>` 的 class，就不能用默认 `<a>` 渲染。
 
 2. **程序化判断激活状态**：`useRoute().meta.isActive` 不够灵活时，直接调用 `useLink({ to })` 拿到 `isActive` / `isExactActive`，在任意 computed 或 watch 里用。比如面包屑组件需要知道每一级是否是当前路由。
-
----
 
 ## 代码实例
 
@@ -268,8 +262,6 @@ const RouterLink = defineComponent({
 })
 ```
 
----
-
 ## 面试问题
 
 1. **RouterLink 的 isActive 和 isExactActive 有什么区别？**
@@ -296,8 +288,6 @@ const RouterLink = defineComponent({
    const { href, isActive, navigate } = useLink(props)
    </script>
    ```
-
----
 
 ## 其他补充
 

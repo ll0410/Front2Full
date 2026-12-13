@@ -22,8 +22,6 @@ source: "本地 Obsidian 笔记：Pinia"
 
 另外还暴露两个方法：`install(app)`（Vue 插件接口）与 `use(plugin)`（注册 Pinia 插件，链式调用）。
 
----
-
 ## 实现原理
 
 核心只有 4 步（源码见 `pinia.mjs#L967-L1015`）：
@@ -58,8 +56,6 @@ const getActivePinia = () =>
 
 **插件延迟安装**：`use(plugin)` 在 `app.use(pinia)` 之前被调用时，`_a` 还是 `null`，此时插件先压入 `toBeInstalled`；`install` 时再统一搬进 `_p`。这样就允许在 `main.ts` 里先 `const pinia = createPinia(); pinia.use(...)`，后 `app.use(pinia)`，顺序不会出错。
 
----
-
 ## 使用场景
 
 1. **应用入口注册全局唯一实例**
@@ -70,8 +66,6 @@ const getActivePinia = () =>
    ```
 
 2. **SSR / 单元测试隔离**：每个请求（或用例）调用一次 `createPinia()`，配合 `setActivePinia()` 得到互不污染的 store 状态；测试结束后 `disposePinia(pinia)` 清空 `_s` / `_p` / `state` 并停止 `_e`。
-
----
 
 ## 代码实例
 
@@ -133,8 +127,6 @@ const setupStore = pinia._e.run(() =>                     // 挂到根作用域�
 )
 ```
 
----
-
 ## 面试问题
 
 **1. `createPinia` 为什么要用 `effectScope(true)`？**
@@ -144,8 +136,6 @@ const setupStore = pinia._e.run(() =>                     // 挂到根作用域�
 **2. 为什么 `app.use(pinia)` 之后，在组件外调用 `useStore()` 也不报错？**
 
 `install` 里调用了 `setActivePinia(pinia)`，把实例存到模块级变量 `activePinia`；`useStore` 内部通过 `inject(piniaSymbol)` 拿不到时会回退到 `getActivePinia()`，即这个变量。
-
----
 
 ## 其他补充
 

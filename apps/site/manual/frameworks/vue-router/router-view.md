@@ -20,8 +20,6 @@ source: "本地 Markdown 文档：Vue Router"
 
 一句话理解：**RouterView 不是“渲染当前路由”，而是“渲染 matched 数组中属于我的那一层”**。
 
----
-
 ## 实现原理
 
 ### 1. 嵌套渲染与 matched 的对应关系
@@ -144,8 +142,6 @@ watch(
 
 组件卸载时通过 `onVnodeUnmounted` 把 `matchedRoute.instances[currentName] = null`，防止实例泄漏。
 
----
-
 ## 使用场景
 
 1. **嵌套布局**：App 顶层 `<RouterView />` 渲染页面骨架，骨架内部再放 `<RouterView />` 渲染页内 tab/子面板。路由配置只需 `children`，`matched` 自动携带全部层级。
@@ -162,8 +158,6 @@ watch(
 ```
 
 `Component` 是 RouterView 已经 `h()` 好的 vnode，交给外层容器决定怎么渲染。Vue 3 中 RouterView **不能**直接被 `<Transition>`/`<KeepAlive>` 包裹（源码里有明确的 dev 警告），必须用 v-slot。
-
----
 
 ## 代码实例
 
@@ -228,8 +222,6 @@ export const RouterView = defineComponent({
 
 真实源码在此基础上补齐了：v-slot 透传（`{ Component, route }`）、复用组件时的 leaveGuards/updateGuards 拷贝、`onVnodeUnmounted` 清理实例、devtools 信息、以及 `<transition>`/`<keep-alive>` 直接包裹的警告。
 
----
-
 ## 面试问题
 
 1. **RouterView 如何实现嵌套路由？**
@@ -240,8 +232,6 @@ export const RouterView = defineComponent({
 
 3. **RouterView 和 KeepAlive/Transition 怎么配合？**
    用 v-slot：`<RouterView v-slot="{ Component }">` 拿到渲染好的 vnode，包一层 `<component :is="Component" />`，外层再套 KeepAlive/Transition。Vue 3 的 RouterView 不能直接被这两个组件包裹（子树不再是渲染函数即时返回，包裹会导致过渡失效），源码对此有专门的运行时警告。
-
----
 
 ## 其他补充
 

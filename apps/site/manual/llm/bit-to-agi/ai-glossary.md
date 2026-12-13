@@ -24,8 +24,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 
 链接格式统一为 `/manual/bit-to-agi/<章>/<slug>`。
 
----
-
 ## 第一章：比特（Bit）
 
 | 术语 | 一句话 | 详解 |
@@ -42,8 +40,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | GEMM / 矩阵乘法 | Attention 与 FFN 的核心算子 | [为什么 AI 喜欢矩阵](/manual/llm/bit-to-agi/01-bits/why-ai-likes-matrices) |
 | 连续存储（Row-major） | 行主序 + stride；`contiguous()` 可能拷贝 | [矩阵为什么连续存储](/manual/llm/bit-to-agi/01-bits/why-matrices-are-contiguous) |
 | 大端 / 小端 | 多字节整数的字节序 | [大端与小端](/manual/llm/bit-to-agi/01-bits/endianness) |
-
----
 
 ## 第二章：数学（Math）
 
@@ -63,8 +59,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | 范数 / 距离 | L2 范数；梯度裁剪与检索相似度 | [范数与距离](/manual/llm/bit-to-agi/02-math/norms-and-distance) |
 | 特征值 | 矩阵反复作用的放大/衰减因子 | [特征值的直觉](/manual/llm/bit-to-agi/02-math/eigenvalues-intuition) |
 
----
-
 ## 第三章：信息（Information）
 
 | 术语 | 一句话 | 详解 |
@@ -78,8 +72,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | 压缩 | 去除熵以上的冗余 | [为什么压缩就是去除信息冗余](/manual/llm/bit-to-agi/03-information/compression-removes-redundancy) |
 | 下一 Token 预测 | CLM 目标；GPT 预训练核心 | [为什么 GPT 可以预测下一个 Token](/manual/llm/bit-to-agi/03-information/why-gpt-predicts-next-token) |
 | 预测即压缩 | 好预测器 = 短描述；算术编码视角 | [预测即压缩](/manual/llm/bit-to-agi/03-information/prediction-is-compression) |
-
----
 
 ## 第四章：神经元（Neuron）
 
@@ -100,8 +92,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | Dropout | 随机失活；防过拟合 | [Dropout 是什么](/manual/llm/bit-to-agi/04-neural-networks/dropout) |
 | 过拟合 / 正则化 | 训练好、验证差；L2、Dropout 等 | [过拟合与正则化](/manual/llm/bit-to-agi/04-neural-networks/overfitting-and-regularization) |
 
----
-
 ## 第五章：Transformer
 
 | 术语 | 一句话 | 详解 |
@@ -121,8 +111,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | Transformer Block | MHA→残差+LN→FFN→残差+LN，重复 $L$ 层 | [Transformer Block 解剖](/manual/llm/bit-to-agi/05-transformer/transformer-block-anatomy) |
 | Pre-Norm vs Post-Norm | LN 在子层前或后；影响深层稳定性 | [Pre-Norm 与 Post-Norm](/manual/llm/bit-to-agi/05-transformer/pre-norm-vs-post-norm) |
 
----
-
 ## 第六章：Token
 
 | 术语 | 一句话 | 详解 |
@@ -134,8 +122,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | 中文 Token 成本 | 同语义中文常多 1.5–2.5× Token | [为什么中文 Token 更贵](/manual/llm/bit-to-agi/06-tokenizer/why-chinese-tokens-cost-more) |
 | bytes/token | 压缩效率；英文约 4、中文约 2–3 | [为什么中文 Token 更贵](/manual/llm/bit-to-agi/06-tokenizer/why-chinese-tokens-cost-more) |
 | Tokenization 陷阱 | JSON 空格、Unicode、Chat 模板隐形 Token | [Tokenization 的坑](/manual/llm/bit-to-agi/06-tokenizer/tokenization-pitfalls) |
-
----
 
 ## 第七章：训练（Training）
 
@@ -156,8 +142,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | Checkpoint | 权重 + 优化器状态快照 | [Checkpoint](/manual/llm/bit-to-agi/07-training/checkpoint) |
 | 奖励模型（RM） | 给回复打分；RLHF 前置 | [奖励模型](/manual/llm/bit-to-agi/07-training/reward-model) |
 
----
-
 ## 第八章：推理（Inference）
 
 | 术语 | 一句话 | 详解 |
@@ -176,8 +160,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | 推理量化 | INT4/FP8 权重与 KV；省显存 | [推理量化](/manual/llm/bit-to-agi/08-inference/quantization-inference) |
 | TTFT / ITL | 首 Token 延迟 / 逐 Token 间隔 | [延迟与吞吐](/manual/llm/bit-to-agi/08-inference/latency-vs-throughput) |
 
----
-
 ## 第九章：GPU
 
 | 术语 | 一句话 | 详解 |
@@ -191,8 +173,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | Tensor Core | 专用矩阵乘硬件；峰值 TFLOPS | [Tensor Core](/manual/llm/bit-to-agi/09-gpu/tensor-core) |
 | 显存（VRAM） | 容量硬约束；7B FP16 ≈ 14 GB | [为什么显存这么重要](/manual/llm/bit-to-agi/09-gpu/why-vram-matters) |
 | Roofline / 带宽瓶颈 | 推理常 memory-bound 非 compute-bound | [为什么 GPU 这么快](/manual/llm/bit-to-agi/09-gpu/why-gpu-so-fast) |
-
----
 
 ## 第十章：自己训练一个模型
 
@@ -208,8 +188,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | MCP 集成 | 模型经 MCP 接工具 | [MCP 集成](/manual/llm/bit-to-agi/10-train-your-llm/mcp-integration) |
 | 硬件规划 | 按 Ch1+Ch9 公式估 VRAM | [硬件规划](/manual/llm/bit-to-agi/10-train-your-llm/hardware-planning) |
 | 成本估算 | Token × GPU·小时 × 云单价 | [成本估算](/manual/llm/bit-to-agi/10-train-your-llm/cost-estimation) |
-
----
 
 ## 第十一章：工程化（Serving）
 
@@ -230,8 +208,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | A/B 测试 | 线上对比新旧模型；显著性检验 | [A/B 测试](/manual/llm/bit-to-agi/11-engineering/ab-testing) |
 | 成本治理 | Token 预算、FinOps；自托管 vs API | [成本治理](/manual/llm/bit-to-agi/11-engineering/cost-governance) |
 
----
-
 ## 第十二章：未来（AGI）
 
 | 术语 | 一句话 | 详解 |
@@ -245,8 +221,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | World Model | 预测 $s_{t+1}$；长 rollout 易崩 | [World Model](/manual/llm/bit-to-agi/12-future/world-model) |
 | AGI 路线图 | 五线并行；无 operational 验收 | [AGI 路线图](/manual/llm/bit-to-agi/12-future/agi-roadmap) |
 | 安全与对齐 | RLHF + 护栏 + 权限；越狱仍活跃 | [安全与对齐](/manual/llm/bit-to-agi/12-future/safety-and-alignment) |
-
----
 
 ## 英文缩写速查（A–Z）
 
@@ -291,8 +265,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | UTF-8 | 万国码字节编码 | 1 | [文字为什么最后都是 UTF-8](/manual/llm/bit-to-agi/01-bits/why-text-is-utf8) |
 | VRAM | 显存 | 9 | [为什么显存这么重要](/manual/llm/bit-to-agi/09-gpu/why-vram-matters) |
 
----
-
 ## 全书叙事锚点（跨章高频）
 
 这些概念在多个章节反复出现，串起来即「从 Bit 到 AGI」的主线：
@@ -307,8 +279,6 @@ source: "https://daiw.org/manual/bit-to-agi/ai-glossary"
 | KV Cache → PagedAttention → Serving | 8 → 11 | [KV Cache 是什么](/manual/llm/bit-to-agi/08-inference/what-is-kv-cache) |
 | 显存 → 带宽 → 成本 | 9 → 10 → 11 | [为什么显存这么重要](/manual/llm/bit-to-agi/09-gpu/why-vram-matters) |
 | Agent → Tool → MCP | 10 → 12 | [Agent 是什么](/manual/llm/bit-to-agi/12-future/what-is-agent) |
-
----
 
 ## 小结
 

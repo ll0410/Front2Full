@@ -16,8 +16,6 @@ Getter 是 store 的 **计算属性（computed property）**。它和 Vue 组件
 
 在 Options 写法里它是一个函数 `(state) => ...`，在 Setup 写法里它就是一个普通的 `computed()`。两种写法**最终都落成一个 `computed`**，挂到 store 上。
 
----
-
 ## 实现原理
 
 ### 1. Options 写法：getter 被包装成 `computed`
@@ -89,8 +87,6 @@ const mapGetters = mapState   // @deprecated use mapState() instead
 
 `mapState` 为每个 key 生成一个 computed 函数，内部 `useStore(this.$pinia)[key]` 取值，所以 state 和 getter 走同一套映射逻辑。
 
----
-
 ## 使用场景
 
 1. **派生数据（避免在模板里写复杂表达式）**
@@ -116,8 +112,6 @@ const mapGetters = mapState   // @deprecated use mapState() instead
      },
    }
    ```
-
----
 
 ## 代码实例
 
@@ -175,8 +169,6 @@ function createSetupStore($id, setup, options, pinia, hot, isOptionsStore) {
 }
 ```
 
----
-
 ## 面试问题
 
 **1. Pinia 的 getter 和 Vuex 的 getter 有什么区别？为什么 getter 有缓存？**
@@ -190,8 +182,6 @@ Pinia 的 getter 底层就是 Vue 的 `computed`，而 `computed` 自带惰性�
 **3. getter 内部为什么可以调用其他 store？**
 
 `createOptionsStore` 在执行 getter 函数前调用了 `setActivePinia(pinia)`，把当前 pinia 实例设为 active。这样 getter 内部 `useOtherStore()` 时，`inject` 失败后会回退到 `activePinia`，从而拿到正确的实例。Setup 写法里的 computed 同理（只要 setup 执行时 pinia 已激活）。
-
----
 
 ## 其他补充
 

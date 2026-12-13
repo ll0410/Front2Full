@@ -8,8 +8,6 @@ source: "本地 Obsidian 笔记：Git"
 
 Git 的底层：**一个基于「内容寻址」的键值对文件系统，上面封装了一层版本控制接口。**
 
----
-
 ## 第一层：四个对象（Git 的真正数据）
 
 Git 只存储四种对象，全部放在 `.git/objects/` 下，以 SHA-1 哈希命名：
@@ -34,8 +32,6 @@ Commit 1  --- 父指针 ---> Commit 2 --- 父指针 ---> Commit 3 (HEAD)
                          
 运行时计算 Diff：比较 Tree 001 和 Tree 002 得出“改了几行”
 ```
-
----
 
 ## 第二层：三个区域与引用系统（状态机）
 
@@ -87,8 +83,6 @@ Commit 1  --- 父指针 ---> Commit 2 --- 父指针 ---> Commit 3 (HEAD)
                o --- o --- o (feature)
 ```
 
----
-
 ## 第三层：从底层推导核心操作
 
 | 命令 | 底层行为 |
@@ -100,8 +94,6 @@ Commit 1  --- 父指针 ---> Commit 2 --- 父指针 ---> Commit 3 (HEAD)
 | `git rebase` | 把当前分支的 Commit 摘下来，在目标分支最新 Commit 上逐个「cherry-pick」重放 |
 | `git cherry-pick` | 读取目标 Commit 的 diff，在当前 HEAD 上重新 apply，生成新 Commit（新哈希） |
 | `git stash` | 生成两个特殊 Commit（index + working tree），挂在一个 `refs/stash` 引用上 |
-
----
 
 ## 常见问题
 
@@ -174,8 +166,6 @@ rebase 会改变 Commit 的父哈希，导致所有后续 Commit 重新计算哈
 
 因为 Index 已经记录了该文件的 Blob 哈希。`git rm --cached` 把它从 Index 移除，.gitignore 才能生效。
 
----
-
 ## 效率提升
 
 - **小步提交**：Commit 成本极低（只是几个对象的哈希指针），频繁提交能细化 reflog 保护粒度。
@@ -183,7 +173,6 @@ rebase 会改变 Commit 的父哈希，导致所有后续 Commit 重新计算哈
 - **理解 fast-forward**：如果目标分支是当前分支的祖先，merge 只需移动指针，无需生成 merge commit。用 `--no-ff` 可以强制保留分支痕迹。
 - [Squash Merge](/manual/tools/git-manual/squash-merge)：在本地整理历史（`git rebase -i`）本质是在重写引用指针，推送到远程前把「开发草稿」整理成「出版级历史」。
 
----
 ## 最佳实践
 
 ```text
@@ -217,7 +206,6 @@ rebase 会改变 Commit 的父哈希，导致所有后续 Commit 重新计算哈
   肉眼可见               .git/index 二进制             对象库里的不可变快照
 ```
 
----
 ## 注意事项
 
 1. **`git stash` 的本质**：将工作区和暂存区的修改打包成一个临时 Commit 存入栈中，恢复时再 pop 出来（避免打断 CI 或切换分支冲突）。

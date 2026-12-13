@@ -31,7 +31,6 @@ main
 
 现在你要把 `feature/PROJ-1024-user-login` 合并到 `main`。
 
----
 ## 基本概念
 
 把功能分支上的多个提交 **压缩成一个提交**，然后合并到主分支。
@@ -50,8 +49,6 @@ d4e5f6g chore(login): 删除 console.log
 ```text
 e5f6g7h feat(login): 新增用户登录页面
 ```
-
----
 
 ## 图形理解
 
@@ -74,8 +71,6 @@ A --- B --- C --- H
 ```
 
 这里的 `H` 是由 `D、E、F、G` 压缩出来的一个新提交。
-
----
 
 ## 主要优点
 
@@ -137,8 +132,6 @@ fix style
 
 这些过程没必要全部进入 `main`。
 
----
-
 ## 主要缺点
 
 ### 1. 会丢失分支内部的细粒度提交历史
@@ -156,8 +149,6 @@ test(login): 增加登录表单测试
 Squash 后可能只剩一个提交。
 
 不过一般可以通过 MR / PR 页面查看原始提交记录。
-
----
 
 ## 适合场景
 
@@ -178,8 +169,6 @@ refactor/PROJ-1040-request-module
 - 团队希望 main 分支历史干净；
 - 使用 CI/CD 自动部署。
 
----
-
 ## 推荐程度
 
 对于大多数企业前端团队，推荐：
@@ -188,7 +177,6 @@ refactor/PROJ-1040-request-module
 功能分支 -> main：Squash and merge
 ```
 
----
 ## 操作示例
 
 ```bash

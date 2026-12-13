@@ -31,7 +31,6 @@ main
 
 现在你要把 `feature/PROJ-1024-user-login` 合并到 `main`。
 
----
 ## 基本概念
 
 保留功能分支上的所有提交，并额外生成一个合并提交。
@@ -54,8 +53,6 @@ c3d4e5f fix(login): 修复 TS 类型错误
 d4e5f6g chore(login): 删除 console.log
 e5f6g7h Merge branch 'feature/PROJ-1024-user-login' into main
 ```
-
----
 
 ## 图形理解
 
@@ -81,8 +78,6 @@ A --- B --- C ------------------- H
 
 `H` 是合并提交。
 
----
-
 ## 主要优点
 
 ### 1. 保留完整提交历史
@@ -107,8 +102,6 @@ perf(login): 减少登录页重复请求
 ### 2. 不会改写提交历史
 
 相比 rebase，merge 更安全，不会改变已有提交 ID。
-
----
 
 ## 主要缺点
 
@@ -149,8 +142,6 @@ Merge branch 'feature/dashboard' into main
 
 看多了会比较噪音。
 
----
-
 ## 适合场景
 
 适合大型功能、跨模块功能、需要保留完整开发历史的项目。
@@ -172,8 +163,6 @@ support/v1.x
 - 多人长期协作同一个大分支；
 - 私有化交付、组件库、SDK 等对历史追溯要求较高。
 
----
-
 ## 场景示例
 
 大型重构：
@@ -188,7 +177,6 @@ perf(core): 优化首屏加载
 
 这些提交如果都很重要，可以使用 Merge commit。
 
----
 ## 操作示例
 
 ```bash

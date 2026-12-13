@@ -30,8 +30,6 @@ source: "本地 Obsidian 笔记：Pinia"
 | 循环依赖 | 模块树内不鼓励 | 支持 store 之间循环引用 |
 | Devtools | 以 mutation 为时间线 | 以 action + 状态快照为时间线 |
 
----
-
 ## 实现原理
 
 ### 1. 容器结构：模块树 vs 扁平注册表
@@ -126,8 +124,6 @@ Vuex 的模块要么 `namespaced: true` 获得前缀，要么保持全局；跨�
 | 辅助函数 | `mapState/mapGetters/mapMutations/mapActions` | `storeToRefs` + `mapState/mapActions`（`mapGetters` 已废弃） |
 | 代码分割 | 动态 `registerModule`，但模块类型和路径仍是字符串 | 每个 store 一个模块文件，未使用可被 tree-shaking 移除 |
 
----
-
 ## 使用场景
 
 1. **新项目（Vue 3 + TypeScript）**
@@ -135,8 +131,6 @@ Vuex 的模块要么 `namespaced: true` 获得前缀，要么保持全局；跨�
 
 2. **存量 Vuex 项目迁移**
    Vuex 4 项目可以按模块逐个替换：先在 Pinia 中重建对应 store，再把 `commit` 调用改成 action 调用。迁移期间两套状态库可以共存，但不要把同一份状态同时放进两边，否则会出现两份数据源。
-
----
 
 ## 代码实例
 
@@ -199,8 +193,6 @@ const wrappedAction = function (...args) {
 }
 ```
 
----
-
 ## 面试问题
 
 **1. Pinia 为什么不需要 mutations？那 devtools 的时间线从哪来？**
@@ -218,8 +210,6 @@ Vuex 需要 mutation 有两个历史原因：一是 devtools 早期只认 mutati
 **4. Vuex 的 strict mode 在 Pinia 里还需要吗？**
 
 不需要，也没有等价开关。strict mode 是为了强制"只能在 mutation 里改 state"，而 Pinia 的设计前提就是允许直接修改；它通过 action 包装层和 `$subscribe` 保证可追踪性，而不是通过运行时断言阻止直接赋值。反过来说，Pinia 项目更要靠约定（或 lint 规则）来避免在组件里随意写 store。
-
----
 
 ## 其他补充
 

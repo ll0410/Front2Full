@@ -31,8 +31,6 @@ Pinia 没有发明新的响应式系统，而是把 Vue 3 的几项基础能力�
 | `useStore()` | 定位 pinia、查缓存、首次创建 store、返回单例 |
 | `createSetupStore()` | 真正的组装器：两种写法最终都汇合到这里 |
 
----
-
 ## 实现原理
 
 ### 1. 整体架构
@@ -151,15 +149,11 @@ flowchart LR
 - 插件签名是 `({ store, app, pinia, options }) => object`，返回的对象会被合并进 store。持久化、日志、devtools 都是插件。
 - devtools 依赖 `$onAction` 记录 action 时间线，依赖 `$subscribe` / 全局 state 记录状态变化。
 
----
-
 ## 使用场景
 
 1. **跨组件共享状态**：多个页面读写同一个 `useUserStore()`，因为指向同一份 state，不需要任何同步代码。
 2. **SSR / 单元测试隔离**：每个请求或用例执行一次 `createPinia()`，配合 `setActivePinia()` 得到互不污染的状态；结束后 `disposePinia()` 清理。
 3. **插件式扩展**：用 `pinia.use()` 统一接入持久化、错误上报、devtools，不需要侵入每个 store。
-
----
 
 ## 代码实例
 
@@ -291,8 +285,6 @@ function wrapAction(fn, name, store, pinia) {
 
 真实实现还会在 `wrapAction` 里接入 `$onAction` 的通知、异步 `after` / `onError`，以及 `$subscribe` 的批量通知闸门；上面的代码只保留最核心的组装链路。
 
----
-
 ## 面试问题
 
 **1. Pinia 和 Vuex 的核心区别是什么？为什么 Pinia 不需要 mutations？**
@@ -327,8 +319,6 @@ store 是一个聚合对象：它同时承载 state 的 ref、getter 的 compute
 **4. 多次调用 `useStore()` 为什么拿到同一个实例？**
 
 因为 `useStore()` 会先查 `pinia._s`，这是一个以 store id 为 key 的 `Map`。命中就直接返回；未命中才创建并写入。缓存的作用域是**单个 pinia 实例**，所以不同 pinia 之间互不影响。
-
----
 
 ## 其他补充
 

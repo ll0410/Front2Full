@@ -8,7 +8,6 @@ source: "本地 Obsidian 笔记：Git"
 
 从代码质量（lint-staged）和提交信息（Commitizen + Commitlint）两个维度实现自动化约束。
 
----
 ## 工具规范
 
 ### Git Hooks
@@ -343,8 +342,6 @@ echo "npx --no-install commitlint --edit \$1" > .husky/commit-msg
 
 >如果想要自定义规则和 Commitizen 提示文本（比如中文提示），可以参考cz-git 的[配置模版](https://cz-git.qbb.sh/zh/config/#%E4%B8%AD%E8%8B%B1%E6%96%87%E5%AF%B9%E7%85%A7%E6%A8%A1%E6%9D%BF)，复制 prompt 部分即可。
 
----
-
 ## 协作原理
 
 上面这些工具和规范，在整个提交流程中是这样协作的：
@@ -356,7 +353,6 @@ echo "npx --no-install commitlint --edit \$1" > .husky/commit-msg
 | **提交时检查** | 执行 `git commit` 时触发 `commit-msg` 钩子 | **Commitlint** | 检查刚刚写好的**提交信息**是否合规。若不合规，**直接阻断提交**。 |
 | **最后生成** | 提交成功后，交给 CI/CD 或发布流程 | Conventional Commits | 根据历史提交记录，**自动生成** `CHANGELOG.md` 和升级版本号。 |
 
----
 ## 通用方案
 
 **Commitizen + Commitlint + simple-git-hooks + lint-staged** 全量配置。强制所有人使用 `pnpm commit` 或终端交互。适合新手团队/追求规范严苛。
@@ -542,14 +538,11 @@ npx lint-staged && npx vitest run
 
 但测试较慢的话，建议只在 **push 前** 检查（`pre-push`），保持 `pre-commit` 轻量快速。
 
----
 ## 轻量方案
 
 **Commitlint + simple-git-hooks** 轻量配置。资深开发者可以直接手写 `feat: xxx`，Commitlint 只负责兜底拦截。适合资深团队/追求效率。
 
 如果追求极致轻量，也可以 **自定义校验逻辑 + simple-git-hooks 基础配置** ，比如 [vue core](https://github.com/vuejs/core/blob/main/package.json)、[pinia](https://github.com/vuejs/pinia/blob/v4/package.json) 就是这样。
-
----
 
 ## 自动唤起 Commitizen
 
@@ -596,7 +589,6 @@ npx simple-git-hooks
 2. 仍需 commitlint：`prepare-commit-msg` 负责唤起填写，`commit-msg` 负责最终校验，两者配合。
 3. cz 配置：`config.commitizen.path` 指定了使用哪种提交规范（这里是 conventional changelog）。
 
----
 ## 正确退出 Commitizen
 
 ```bash

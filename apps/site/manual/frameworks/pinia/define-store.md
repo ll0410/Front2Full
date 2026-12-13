@@ -22,8 +22,6 @@ source: "本地 Obsidian 笔记：Pinia"
 
 `useStore()` 是 **按 `(pinia 实例, id)` 维度的单例**：同一个 id 在同一个 pinia 上只创建一次，之后都从 `pinia._s` 缓存里取。
 
----
-
 ## 实现原理
 
 ### 1. 定义阶段：只做参数归一化
@@ -92,8 +90,6 @@ flowchart TD
 4. 遍历返回对象：`ref`/`reactive` 视为 state，同步到 `pinia.state.value[$id][key]`；函数视为 action，用 `action()` 包装（加 `$onAction` 通知、置 `ACTION_MARKER`）；
 5. `assign(store, setupStore)` 合并到响应式 store 上，最后依次执行 `pinia._p` 中的插件。
 
----
-
 ## 使用场景
 
 1. **组件内获取 store（最常见）**
@@ -108,8 +104,6 @@ flowchart TD
    ```
 
 2. **组件外用（路由守卫 / action / 测试）**：先 `app.use(pinia)` 或 `setActivePinia(pinia)`，再直接调 `useUserStore()`。`defineStore` 本身不依赖组件上下文，靠 `inject` 失败后的 `activePinia` 兜底。
-
----
 
 ## 代码实例
 
@@ -216,8 +210,6 @@ function createSetupStore($id, setup, options, pinia, hot, isOptionsStore) {
 }
 ```
 
----
-
 ## 面试问题
 
 **1. `defineStore` 返回的是什么？为什么 store 是"懒加载"的？**
@@ -231,8 +223,6 @@ function createSetupStore($id, setup, options, pinia, hot, isOptionsStore) {
 **3. Options 写法和 Setup 写法在内核上有区别吗？**
 
 没有。`createOptionsStore` 会把 `state` 转成 `toRefs`、`getters` 转成 `computed`、`actions` 原样合并，拼出一个 `setup()` 函数，然后和 Setup 写法一样交给 `createSetupStore`。
-
----
 
 ## 其他补充
 

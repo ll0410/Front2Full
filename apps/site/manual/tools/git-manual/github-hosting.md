@@ -8,8 +8,6 @@ source: "本地 Obsidian 笔记：Git"
 
 将本地项目推送到 GitHub 托管。
 
----
-
 ## 第一步：在 GitHub 上创建仓库
 
 1. 登录 [GitHub](https://github.com)，点击右上角 **+** → **New repository**
@@ -26,8 +24,6 @@ source: "本地 Obsidian 笔记：Git"
 ```bash
 git remote add origin https://github.com/你的用户名/仓库名.git
 ```
-
----
 
 ## 第二步：在本地项目目录执行命令
 
@@ -71,13 +67,9 @@ git branch -M main
 git push -u origin main
 ```
 
----
-
 ## 第三步：验证
 
 刷新 GitHub 页面，你应该能看到本地代码已经成功上传。
-
----
 
 ## 常见问题
 

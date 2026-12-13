@@ -18,8 +18,6 @@ source: "本地 Obsidian 笔记：Git"
 出问题优先用 reflog 和 revert
 ```
 
----
-
 ## 场景 1：开始一个新功能
 
 假设需求编号为 `PROJ-1024`，功能是用户登录。
@@ -91,7 +89,6 @@ git push -u origin feature/PROJ-1024-user-login
 git push
 ```
 
----
 ## 场景 2：开发到一半，突然要修一个紧急 bug
 
 你正在 `feature/PROJ-1024-user-login` 上开发，代码还没写完，但线上或测试环境出现了一个需要立即处理的 bug。
@@ -125,8 +122,6 @@ git push -u origin hotfix/PROJ-1050-login-crash
 git switch feature/PROJ-1024-user-login
 git stash pop
 ```
-
----
 
 ## 场景 3：多个需求同时开发
 
@@ -166,8 +161,6 @@ git switch feature/PROJ-1025-dashboard
 git branch
 ```
 
----
-
 ## 场景 4：一个功能太大，需要拆成多个子分支
 
 例如“用户中心”功能较大，可以拆分：
@@ -192,8 +185,6 @@ git switch -c feature/PROJ-1024-user-profile
 ```bash
 git push -u origin feature/PROJ-1024-user-profile
 ```
-
----
 
 ## 场景 5：只想提交部分文件，不想全部提交
 
@@ -220,8 +211,6 @@ git commit -m "feat(login): 新增登录表单组件"
 
 其余修改仍保留在工作区。
 
----
-
 ## 场景 6：只提交文件中的一部分改动
 
 比如一个文件里既有功能代码，又有格式化代码，你想拆开提交。
@@ -246,8 +235,6 @@ q  退出
 ```bash
 git commit -m "feat(login): 增加手机号校验"
 ```
-
----
 
 ## 场景 7：提交错了文件，想取消暂存
 
@@ -277,8 +264,6 @@ git reset HEAD src/config/env.ts
 git restore --staged .
 ```
 
----
-
 ## 场景 8：提交信息写错了
 
 如果刚刚提交，还没 push：
@@ -295,8 +280,6 @@ git push --force-with-lease
 ```
 
 注意：不要在 `main`、`develop`、公共 release 分支上这样做。
-
----
 
 ## 场景 9：一次提交里漏了某个文件
 
@@ -320,8 +303,6 @@ git commit --amend --no-edit
 ```bash
 git push --force-with-lease
 ```
-
----
 
 ## 场景 10：本地提交太多，想合并成一个提交再提 MR
 
@@ -378,8 +359,6 @@ feat(login): 新增用户登录页面
 git push --force-with-lease
 ```
 
----
-
 ## 场景 11：本地分支落后远程分支
 
 拉取远程更新：
@@ -409,8 +388,6 @@ git add .
 git rebase --continue
 ```
 
----
-
 ## 场景 12：本地分支和远程分支不一致
 
 先确认差异：
@@ -439,8 +416,6 @@ git push origin feature/PROJ-1024-user-login
 git push --force-with-lease
 ```
 
----
-
 ## 场景 13：删除已经合并的本地分支
 
 功能已经合并，可以清理本地分支。
@@ -461,8 +436,6 @@ git branch -D feature/PROJ-1024-user-login
 git push origin --delete feature/PROJ-1024-user-login
 ```
 
----
-
 ## 场景 14：批量清理已经删除远程分支的本地引用
 
 有时候远程分支已经删了，本地还能看到 `origin/xxx`。
@@ -476,8 +449,6 @@ git fetch --prune
 ```bash
 git remote prune origin
 ```
-
----
 
 ## 场景 15：查看某个分支是否存在
 
@@ -505,8 +476,6 @@ git branch -a
 git branch -a | grep login
 ```
 
----
-
 ## 场景 16：切换远程分支但本地还没有该分支
 
 比如远程有分支：
@@ -528,8 +497,6 @@ Git 通常会自动创建本地分支并跟踪远程分支。
 ```bash
 git switch -c feature/PROJ-1025-dashboard origin/feature/PROJ-1025-dashboard
 ```
-
----
 
 ## 场景 17：重命名本地分支
 
@@ -556,8 +523,6 @@ git push -u origin feature/PROJ-1024-login-new-name
 ```bash
 git push origin --delete feature/PROJ-1024-login-old-name
 ```
-
----
 
 ## 场景 18：把某个提交复制到当前分支
 
@@ -600,8 +565,6 @@ git cherry-pick --continue
 git cherry-pick --abort
 ```
 
----
-
 ## 场景 19：只想要另一个分支里的某个文件
 
 例如想把 `main` 分支里的某个文件覆盖到当前分支：
@@ -623,8 +586,6 @@ git add src/utils/request.ts
 git commit -m "fix(request): 同步 main 中的请求超时配置"
 ```
 
----
-
 ## 场景 20：查看某个文件最近被谁改过
 
 ```bash
@@ -642,8 +603,6 @@ git blame -L 10,30 src/pages/Login/index.tsx
 ```bash
 git log --follow -p src/pages/Login/index.tsx
 ```
-
----
 
 ## 场景 21：查看某个 bug 是哪次提交引入的
 
@@ -680,8 +639,6 @@ git bisect bad
 git bisect reset
 ```
 
----
-
 ## 场景 22：修改最近几次提交中的某一次
 
 比如想修改倒数第 3 个提交：
@@ -712,8 +669,6 @@ git rebase --continue
 git push --force-with-lease
 ```
 
----
-
 ## 场景 23：误删了本地文件，想恢复
 
 如果文件还没有提交过，但被删除了：
@@ -734,8 +689,6 @@ git restore filename
 git checkout HEAD filename
 ```
 
----
-
 ## 场景 24：误删了某个目录
 
 恢复整个目录：
@@ -749,8 +702,6 @@ git restore src/pages/Login
 ```bash
 git checkout HEAD src/pages/Login
 ```
-
----
 
 ## 场景 25：本地改动不想保留，想彻底还原
 
@@ -780,8 +731,6 @@ git clean -fd
 git clean -nd
 ```
 
----
-
 ## 场景 26：只想保留某些文件的改动，其他全部还原
 
 先查看：
@@ -805,8 +754,6 @@ git restore src/components/Table
 git clean -nd
 git clean -fd
 ```
-
----
 
 ## 场景 27：lockfile 冲突怎么处理
 
@@ -846,8 +793,6 @@ pnpm install
 yarn install
 ```
 
----
-
 ## 场景 28：依赖升级后提交规范
 
 升级依赖时建议单独提交，不要和业务代码混在一起。
@@ -868,8 +813,6 @@ git commit -m "chore(deps): 升级 axios"
 ```bash
 git commit -m "build(deps): 升级 vite 到 5.x"
 ```
-
----
 
 ## 场景 29：构建产物误提交
 
@@ -900,8 +843,6 @@ coverage
 .env.*.local
 ```
 
----
-
 ## 场景 30：本地 `.env` 文件被误提交
 
 ```bash
@@ -915,8 +856,6 @@ git commit -m "chore: 移除本地环境变量文件"
 - 重新生成密钥；
 - 联系团队清理 Git 历史；
 - 通知所有成员重新 clone。
-
----
 
 ## 场景 31：查看当前分支距离 main 有哪些差异
 
@@ -944,8 +883,6 @@ git diff origin/main...HEAD
 git diff --name-only origin/main...HEAD
 ```
 
----
-
 ## 场景 32：提 MR 前做一次完整自检
 
 推荐固定执行：
@@ -971,8 +908,6 @@ pnpm build
 ```bash
 npx tsc --noEmit
 ```
-
----
 
 ## 场景 33：同一个功能分支多人协作
 
@@ -1005,8 +940,6 @@ git push --force-with-lease
 
 因为会影响其他协作者。
 
----
-
 ## 场景 34：从某个历史版本创建分支排查问题
 
 例如线上版本是 `v1.4.0`，需要基于它排查问题。
@@ -1034,8 +967,6 @@ git switch -
 git switch main
 ```
 
----
-
 ## 场景 35：查看某个 tag 的代码
 
 ```bash
@@ -1053,8 +984,6 @@ git switch --detach v1.4.0
 ```bash
 git switch -c hotfix/v1.4.1 v1.4.0
 ```
-
----
 
 ## 场景 36：本地分支太多，想清理
 
@@ -1082,8 +1011,6 @@ git branch -d feature/PROJ-1024-user-login feature/PROJ-1025-dashboard
 git branch -D feature/PROJ-1024-user-login
 ```
 
----
-
 ## 场景 37：只下载最新代码，不合并
 
 有时候只想看看远程有什么变化，不想影响本地：
@@ -1103,8 +1030,6 @@ git branch -r
 ```bash
 git log origin/main --oneline
 ```
-
----
 
 ## 场景 38：本地代码太乱，想回到远程分支状态
 
@@ -1127,8 +1052,6 @@ git clean -fd
 git clean -nd
 ```
 
----
-
 ## 场景 39：误执行了 `git reset --hard`，想找回提交
 
 使用 reflog：
@@ -1149,8 +1072,6 @@ git reset --hard <commit-id>
 git switch -c recovery-branch <commit-id>
 ```
 
----
-
 ## 场景 40：把当前改动直接创建为新分支
 
 当前分支上改了很多，但不想污染当前分支。
@@ -1163,8 +1084,6 @@ git push -u origin feature/PROJ-1070-new-idea
 ```
 
 原来的分支不会包含这些提交。
-
----
 
 ## 场景 41：当前分支有未提交修改，但想切分支并且带过去
 
@@ -1190,8 +1109,6 @@ git switch feature/PROJ-1024-user-login
 git stash pop
 ```
 
----
-
 ## 场景 42：只想暂存某几个文件
 
 ```bash
@@ -1209,8 +1126,6 @@ git stash push -m "WIP: request 修改" src/utils/request.ts
 ```bash
 git stash pop
 ```
-
----
 
 ## 场景 43：查看 stash 里的具体改动
 
@@ -1232,8 +1147,6 @@ git stash show -p
 git stash show -p stash@{0}
 ```
 
----
-
 ## 场景 44：恢复某个被删除的远程分支
 
 如果远程分支刚被删除，但你知道最后一次 commit id：
@@ -1248,8 +1161,6 @@ git push -u origin feature/PROJ-1024-user-login
 ```bash
 git reflog
 ```
-
----
 
 ## 场景 45：查看当前仓库最近操作记录
 

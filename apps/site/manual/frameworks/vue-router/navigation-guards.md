@@ -39,8 +39,6 @@ beforeEach(async (to, from) => {
 
 一句话理解：**守卫就是一组按固定顺序串行执行的函数，每个函数可以阻断、重定向、或放行导航**。
 
----
-
 ## 实现原理
 
 ### 1. 守卫的存储位置
@@ -310,8 +308,6 @@ watch(
 
 时序保证：**`enterCallbacks` 在导航开始时被清空 → 守卫阶段注册回调 → 导航确认 → RouterView 渲染 → 实例挂载 → post watch 执行回调**。这是一种"延迟执行"模式，守卫本身不阻塞导航提交。
 
----
-
 ## 使用场景
 
 1. **权限校验 + 动态路由**：
@@ -357,8 +353,6 @@ router.afterEach((to, from, failure) => {
   }
 })
 ```
-
----
 
 ## 代码实例
 
@@ -468,8 +462,6 @@ async function navigate(to, from, { beforeEach, beforeResolve, afterEach }) {
 
 真实实现补齐的部分：`useCallbacks` 的可移除守卫容器、`extractComponentsGuards` 对命名视图 `{ name: component }` 的遍历、懒加载组件的 Promise 缓存、`enterCallbacks` 的按视图名存储、`NAVIGATION_GUARD_REDIRECT` 类型区分（不是真正失败）、以及 `extractChangingRecords` 中对"透传记录"（无 components）的特殊处理。
 
----
-
 ## 面试问题
 
 1. **导航守卫的完整执行顺序？`beforeRouteLeave` 为什么反序？**
@@ -483,8 +475,6 @@ async function navigate(to, from, { beforeEach, beforeResolve, afterEach }) {
 
 4. **守卫返回路由地址和调用 `next('/path')` 有什么区别？**
    没有区别。`guardToPromiseFn` 里 `return '/path'` 会被当成 `next('/path')` 处理，最终都是抛出 `NAVIGATION_GUARD_REDIRECT` 类型的 NavigationFailure，被外层 `pushWithRedirect` 捕获后递归调用自己。唯一的区别是异步守卫必须 `return '/path'` 而不能在 `.then()` 里调 `next()` 后再手动 resolve——这是 v4 推荐 return 风格的原因之一。
-
----
 
 ## 其他补充
 

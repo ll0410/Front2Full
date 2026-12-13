@@ -18,8 +18,6 @@ Matcher 是 Vue Router 的**路由表**，负责两件事：一是把字符串�
 | Record Matcher | `matcher/pathMatcher.ts` | `RouteRecordMatcher`：parser + record + parent/children/alias |
 | Router Matcher | `matcher/index.ts` | `{ matchers[], matcherMap, addRoute, removeRoute, resolve }` |
 
----
-
 ## 实现原理
 
 ### 1. 路径 → Token → Parser：三步变正则
@@ -168,15 +166,11 @@ function removeRoute(nameOrMatcher) {
 
 remove 函数本身是 `addRoute` 的返回值，调用一次即可删除整条路由分支。
 
----
-
 ## 使用场景
 
 1. **权限路由（动态加载）**：登录后根据角色 `router.addRoute('Layout', { path: 'admin', component: Admin })` 批量挂载业务路由；登出时 `router.removeRoute('Layout')` 或 `router.clearRoutes()` 清空。Matcher 的数组和 Map 都是即时生效，`addRoute` 后立即 `router.replace(router.currentRoute.value.fullPath)` 就会重新 resolve。
 
 2. **别名路由**：`{ path: '/old', alias: '/new', component: Page }` 一次 addRoute 展开成两条 matcher，共享同一套 components 和守卫，删除时一起清理。
-
----
 
 ## 代码实例
 
@@ -344,8 +338,6 @@ function createRouterMatcher(routes) {
 
 真实源码在此基础上补齐了：normalizeRouteRecord、alias 展开、`normalizeRecordProps`、守卫/实例容器初始化、`strict`/`sensitive`/`end` 选项、别名删除逻辑、`findInsertionIndex` 二分查找、`isMatchable` 判定、开发诊断 warning。
 
----
-
 ## 面试问题
 
 1. **为什么 Vue Router 的路由匹配是有序的？如果路由声明顺序和优先级不一致会怎样？**
@@ -353,8 +345,6 @@ function createRouterMatcher(routes) {
 
 2. **addRoute 后为什么当前 URL 不会自动重新匹配？怎么触发？**
    `matchers` 数组和 `matcherMap` 都是即时更新的，但 Matcher 是被动的——它只在 `router.push` 或 `popstate` 时才被调用。要让已挂载的 RouterView 重新匹配，需要：`router.replace(router.currentRoute.value.fullPath)`。这会重新走一遍 navigate → resolve 流水线，命中新添加的路由。
-
----
 
 ## 其他补充
 

@@ -25,8 +25,6 @@ store 上的 `count`、`user` 等属性只是**指向这份数据的引用（ref
 
 对外暴露的 state 相关 API：`store.$state`（整棵状态树）、`$patch`（批量修改）、`$reset`（仅 options）、`$subscribe`（订阅变化）、`storeToRefs`（保持响应性地解构）。
 
----
-
 ## 实现原理
 
 ### 1. 一份数据，多处引用
@@ -93,14 +91,10 @@ sequenceDiagram
 - **`$subscribe`**：在 store 自己的 `scope` 里 `watch(() => pinia.state.value[$id], cb, { deep: true })`（`pinia.mjs#L1440-L1452`）。`flush: 'sync'` 时看 `isSyncListening`，默认（post）看 `isListening`——这两个开关正是 `$patch` 用来"静默批量改、改完统一通知"的闸门；`detached: true` 可让订阅不随组件卸载而移除。
 - **`storeToRefs`**：遍历 store，把 state / getter 转成 ref（getter 包成可写 `computed`），其余方法过滤掉（`pinia.mjs#L1942-L1975`）。它是"解构不丢响应性"的唯一正确姿势。
 
----
-
 ## 使用场景
 
 1. **多处修改同一份状态**：A 组件 `store.count++`、B 组件读 `store.count`，因为指向同一个 ref，无需任何同步代码。
 2. **表单整体提交 / 撤销**：`store.$patch({ ...form })` 一次更新多个字段，只触发一次 `$subscribe`，配合 `$state` 快照即可实现 undo。
-
----
 
 ## 代码实例
 
@@ -163,8 +157,6 @@ function merge(target, patch) {
 }
 ```
 
----
-
 ## 面试问题
 
 **1. 为什么 `state` 在 options store 里必须是函数？**
@@ -178,8 +170,6 @@ function merge(target, patch) {
 **3. 为什么解构 `const { count } = useCounterStore()` 会丢失响应性？怎么解决？**
 
 因为解构拿到的是当时 ref 解包后的**值**，与 store 断开联系。用 `storeToRefs(store)` 拿到每个属性对应的 ref，再解构，读写依然落回 `pinia.state.value[id]`。
-
----
 
 ## 其他补充
 
