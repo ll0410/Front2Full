@@ -1111,7 +1111,7 @@ export const columns: Column[] = [
       {
         slug: 'git-manual',
         column: 'tools',
-        status: 'planned',
+        status: 'published',
         title: 'Git 手册',
         description:
           '从底层对象模型到命令速查、团队工作流、合并策略与 45 个实战场景，把 Git 从原理到日常用法一次讲清。',

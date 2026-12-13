@@ -891,7 +891,7 @@ git commit -m "chore: 移除误提交的构建产物"
 
 确认 `.gitignore` 包含：
 
-```gitignore
+```text
 node_modules
 dist
 build
