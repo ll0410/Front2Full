@@ -66,8 +66,8 @@
 
 | 参数 | 高达 | 渣古 |
 | --- | --- | --- |
-| 目标占画布高度 | 24%（`PLAYER_HEIGHT_RATIO`） | 17%（`ENEMY_HEIGHT_RATIO`） |
-| 缩放范围 | 0.3 ~ 0.9 | 0.22 ~ 0.7 |
+| 目标占画布高度 | 24% × 0.7 ≈ 16.8%（`PLAYER_HEIGHT_RATIO` × `VIEW_SCALE`） | 17% × 0.7 ≈ 11.9%（`ENEMY_HEIGHT_RATIO` × `VIEW_SCALE`） |
+| 缩放范围 | 0.21 ~ 0.63 | 0.154 ~ 0.49 |
 | 参考 sprite 高度 | 48 px | 45 px |
 
 ## 4. 战斗数值
@@ -94,7 +94,7 @@
 | G4 蓝重 | 双管重炮 | 2~N 颗两翼大型弹 | 伤害 **2**，体积大速度慢 | 大型矩形弹 |
 | G5 青绿 | 三向射击 | 3~N 颗 ±30° 扇形 | 广覆盖直射 | 矩形光束 |
 
-**尺寸与速度随画布高度等比缩放**：所有子弹速度、子弹尺寸、楼体尺寸与楼体滚动速度均乘以 `speedScale = height / REFERENCE_HEIGHT`（`REFERENCE_HEIGHT = 60` 块），保证全屏与非全屏下游戏节奏与各元素屏幕占比一致。`resize` 时会按新旧 `speedScale` 比值缩放已在场的子弹速度向量、敌机/楼体/drop 速度。
+**尺寸与速度随画布高度等比缩放**：子弹/楼体的**速度**乘以 `speedScale = height / REFERENCE_HEIGHT`（`REFERENCE_HEIGHT = 60` 块），保证全屏与非全屏下游戏节奏一致；它们的**绘制尺寸**再额外乘以整体画面缩放 `VIEW_SCALE = 0.7`（即 `visualScale = speedScale × VIEW_SCALE`），机体尺寸同样按目标占比乘以 `VIEW_SCALE`。`resize` 时会按新旧 `speedScale` 比值缩放已在场的子弹速度向量、敌机/楼体/drop 速度。
 
 **射速加成整合**：射速加成（见 4.2）带来的额外子弹线对所有武器统一生效，在各自的角度/偏移模式上加密排列，保持弹道形态一致。
 
@@ -166,10 +166,10 @@
 | 同屏数量 | 4 栋（`PROP_COUNT`） |
 | 滚动速度 | 7 块/秒（`PROP_SPEED`，所有楼统一速度，无速度差，实际速度乘以 `speedScale`） |
 | 透明度 | 0.55（`PROP_ALPHA`） |
-| 楼体宽度 | 10~21 块（绘制尺寸乘以 `speedScale`） |
-| 楼体高度 | 12~27 块（绘制尺寸乘以 `speedScale`） |
+| 楼体宽度 | 10~21 块（绘制尺寸乘以 `visualScale`） |
+| 楼体高度 | 12~27 块（绘制尺寸乘以 `visualScale`） |
 
-> 楼体的**绘制尺寸、滚动速度、碰撞盒**均随画布高度等比缩放（`speedScale`），保证全屏与非全屏下楼体占屏幕比例一致。
+> 楼体的**绘制尺寸与碰撞盒**乘以 `visualScale = speedScale × VIEW_SCALE`（随画布高度缩放并叠加整体画面缩小 30%），**滚动速度**乘以 `speedScale`，保证全屏与非全屏下节奏一致、相对比例稳定。
 
 #### 造型细节
 
@@ -333,6 +333,7 @@ Auth.js, NextAuth, Clerk, JWT
 | 常量 | 值 | 含义 |
 | --- | --- | --- |
 | `UNIT` | 4 | 1 像素块 = 4 CSS 像素 |
+| `VIEW_SCALE` | 0.7 | 整体画面缩放倍率：所有可视元素尺寸乘以该系数，速度不受影响 |
 | `TRANSFORM_KILLS` | 10 | 击落多少台渣古变身一次 |
 | `BOMBARD_TRANSFORM_COUNT` | 5 | 累计变身几次触发轰炸 |
 | `BOMBARD_DURATION` | 5 | 轰炸持续秒数 |
@@ -355,7 +356,7 @@ Auth.js, NextAuth, Clerk, JWT
 | `FULLSCREEN_DOUBLE_TAP_MS` | 400 | 连按 F 触发全屏的时间窗口（毫秒） |
 | `REFERENCE_HEIGHT` | 60 | 画布参考高度（块），用于计算 `speedScale` |
 
-> `speedScale = height / REFERENCE_HEIGHT`，所有子弹/楼体的速度与尺寸均乘以该系数，保证全屏与非全屏下节奏与占比一致。
+> `speedScale = height / REFERENCE_HEIGHT` 用于缩放**速度**；`visualScale = speedScale × VIEW_SCALE` 用于缩放**尺寸**（机体按目标占比同样乘以 `VIEW_SCALE`），保证全屏与非全屏下节奏一致、画面整体缩小 30%。
 
 ## 11. 设定来源（项目工程约定）
 
@@ -370,6 +371,6 @@ Auth.js, NextAuth, Clerk, JWT
 7. 鼠标移出画布后高达**停留在最后跟随的位置**，不回到初始位置。
 8. 全屏轰炸的红色暗角 vignette 当前**关闭**（`BOMBARD_VIGNETTE = false`），代码保留可恢复。
 9. 鼠标跟随状态下**连按两次 F 键**切换全屏，ESC 退出，画布由 `ResizeObserver` 自动适配全屏分辨率。
-10. 所有子弹/楼体的**速度与尺寸**随画布高度等比缩放（`speedScale = height / REFERENCE_HEIGHT`），全屏与非全屏节奏与占比一致。
+10. 所有子弹/楼体的**速度**随画布高度等比缩放（`speedScale = height / REFERENCE_HEIGHT`），**尺寸**在 `speedScale` 基础上再乘以整体画面缩放 `VIEW_SCALE = 0.7`（`visualScale`），机体尺寸同样乘以 `VIEW_SCALE`，全屏与非全屏节奏一致、整体画面缩小 30%。
 11. 进入全屏时画布用站点主题背景色（`--vp-c-bg`）填充，退出全屏后画布恢复透明。
 12. G3 红甲追踪火箭弹（导弹）尺寸比原始值缩小 **30%**。

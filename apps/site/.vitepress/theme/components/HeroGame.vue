@@ -16,6 +16,9 @@ import { GUNDAMS, ZAKUS, type MechSprite } from './mechSprites'
  */
 
 const UNIT = 4
+// 整体画面缩放倍率：所有可视元素（机体、楼体、子弹、logo、粒子）的尺寸统一乘以该系数；
+// 移动速度不参与缩放，保证全屏与非全屏的游戏节奏不变
+const VIEW_SCALE = 0.7
 // 高达与渣古的缩放系数会根据画布高度动态计算，保证在不同尺寸的容器里
 // 机体占场地的比例稳定，不会在窄屏里过大、宽屏里过小。
 // 目标占画布高度的比例：玩家 24%，敌机 17%
@@ -42,6 +45,8 @@ const BULLET_SPEED = 46
 // 保证全屏后物体穿越屏幕的耗时不变，游戏节奏不随画布大小变化
 const REFERENCE_HEIGHT = 60
 let speedScale = 1
+// 仅用于尺寸的视觉缩放：在 speedScale（随画布高度缩放节奏）基础上再乘整体画面缩放倍率
+let visualScale = 1
 const MAX_ENEMIES = 3
 // 每击落这么多台渣古才变身一次
 const TRANSFORM_KILLS = 10
@@ -509,14 +514,14 @@ const clamp = (value: number, min: number, max: number) =>
 // 根据画布高度（块数）反推机体缩放系数，让机体始终占据固定比例的场地高度
 const computeScales = () => {
   playerScale = clamp(
-    (height * PLAYER_HEIGHT_RATIO) / PLAYER_REF_HEIGHT,
-    PLAYER_SCALE_MIN,
-    PLAYER_SCALE_MAX
+    (height * PLAYER_HEIGHT_RATIO * VIEW_SCALE) / PLAYER_REF_HEIGHT,
+    PLAYER_SCALE_MIN * VIEW_SCALE,
+    PLAYER_SCALE_MAX * VIEW_SCALE
   )
   enemyScale = clamp(
-    (height * ENEMY_HEIGHT_RATIO) / ENEMY_REF_HEIGHT,
-    ENEMY_SCALE_MIN,
-    ENEMY_SCALE_MAX
+    (height * ENEMY_HEIGHT_RATIO * VIEW_SCALE) / ENEMY_REF_HEIGHT,
+    ENEMY_SCALE_MIN * VIEW_SCALE,
+    ENEMY_SCALE_MAX * VIEW_SCALE
   )
 }
 
@@ -737,8 +742,8 @@ const collidesWithProps = (x: number, y: number) => {
   const halfW = playerWidth() / 2
   const halfH = playerHeight() / 2
   for (const prop of props) {
-    const propHalfW = (prop.sprite.width * speedScale) / 2 - PROP_BLOCK_TOLERANCE
-    const propHalfH = (prop.sprite.height * speedScale) / 2 - PROP_BLOCK_TOLERANCE
+    const propHalfW = (prop.sprite.width * visualScale) / 2 - PROP_BLOCK_TOLERANCE
+    const propHalfH = (prop.sprite.height * visualScale) / 2 - PROP_BLOCK_TOLERANCE
     if (propHalfW <= 0 || propHalfH <= 0) continue
     if (
       Math.abs(x - prop.x) < halfW + propHalfW &&
@@ -768,6 +773,7 @@ const resize = () => {
   // 按画布高度等比缩放所有运动速度，保持穿越屏幕的耗时恒定
   const prevSpeedScale = speedScale
   speedScale = height / REFERENCE_HEIGHT
+  visualScale = speedScale * VIEW_SCALE
   const scaleRatio = speedScale / prevSpeedScale
   if (scaleRatio !== 1) {
     for (const b of bullets) {
@@ -809,7 +815,7 @@ const resize = () => {
     for (let i = 0; i < PROP_COUNT; i += 1) spawnProp(true)
   } else {
     props.forEach((prop) => {
-      const halfW = (prop.sprite.width * speedScale) / 2
+      const halfW = (prop.sprite.width * visualScale) / 2
       prop.x = clamp(prop.x, halfW, Math.max(halfW, width - halfW))
     })
   }
@@ -913,9 +919,9 @@ const makeBullet = (
     trail: false,
     ...opts
   }
-  // 子弹尺寸随画布高度等比缩放，与机甲/楼体保持一致比例
-  bullet.w *= speedScale
-  bullet.h *= speedScale
+  // 子弹尺寸随画布高度与整体画面缩放，与机甲/楼体保持一致比例；速度仍用 speedScale 保持节奏
+  bullet.w *= visualScale
+  bullet.h *= visualScale
   return bullet
 }
 
@@ -1081,8 +1087,8 @@ const spawnEnemy = () => {
 // 装饰从顶部外沿重生，速度略慢于敌人形成视差
 const spawnProp = (seed = false) => {
   const sprite = PROP_SPRITES[Math.floor(Math.random() * PROP_SPRITES.length)]
-  const halfW = (sprite.width * speedScale) / 2
-  const halfH = (sprite.height * speedScale) / 2
+  const halfW = (sprite.width * visualScale) / 2
+  const halfH = (sprite.height * visualScale) / 2
   const minX = Math.min(halfW, width / 2)
   const maxX = Math.max(width - halfW, width / 2)
   props.push({
@@ -1116,12 +1122,21 @@ const explode = (x: number, y: number) => {
       vy: Math.sin(angle) * speed,
       age: 0,
       life: 0.3 + Math.random() * 0.35,
-      size: Math.random() < 0.28 ? 2 : 1,
+      size: (Math.random() < 0.28 ? 2 : 1) * VIEW_SCALE,
       color: EXPLOSION_COLORS[i % EXPLOSION_COLORS.length]
     })
   }
   // 中心白色闪光
-  particles.push({ x, y, vx: 0, vy: 0, age: 0, life: 0.12, size: 4, color: '#ffffff' })
+  particles.push({
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    age: 0,
+    life: 0.12,
+    size: 4 * VIEW_SCALE,
+    color: '#ffffff'
+  })
 }
 
 // 击落渣古累计到一定数量后随机切换成另一台高达，并在原地炸出一圈光芒
@@ -1187,9 +1202,9 @@ const handleCollisions = () => {
     // 未被敌机消耗时再判定背景建筑：子弹消失，楼体掉血并缺一角，打满次数后炸掉并补一栋新的
     const propIndex = props.findIndex(
       (prop) =>
-        Math.abs(bullet.x - prop.x) <= (prop.sprite.width * speedScale) / 2 &&
-        bullet.y <= prop.y + (prop.sprite.height * speedScale) / 2 &&
-        bullet.y + bullet.h >= prop.y - (prop.sprite.height * speedScale) / 2
+        Math.abs(bullet.x - prop.x) <= (prop.sprite.width * visualScale) / 2 &&
+        bullet.y <= prop.y + (prop.sprite.height * visualScale) / 2 &&
+        bullet.y + bullet.h >= prop.y - (prop.sprite.height * visualScale) / 2
     )
     if (propIndex === -1) continue
     bullets.splice(i, 1)
@@ -1261,8 +1276,8 @@ const update = (dt: number, now: number) => {
     const pHalfW = playerWidth() / 2
     const pHalfH = playerHeight() / 2
     for (const prop of props) {
-      const propHalfW = (prop.sprite.width * speedScale) / 2 - PROP_BLOCK_TOLERANCE
-      const propHalfH = (prop.sprite.height * speedScale) / 2 - PROP_BLOCK_TOLERANCE
+      const propHalfW = (prop.sprite.width * visualScale) / 2 - PROP_BLOCK_TOLERANCE
+      const propHalfH = (prop.sprite.height * visualScale) / 2 - PROP_BLOCK_TOLERANCE
       if (propHalfW <= 0 || propHalfH <= 0) continue
       const dx = plane.x - prop.x
       const dy = plane.y - prop.y
@@ -1347,7 +1362,7 @@ const update = (dt: number, now: number) => {
   for (let i = props.length - 1; i >= 0; i -= 1) {
     const prop = props[i]
     prop.y += prop.speed * dt
-    if (prop.y - (prop.sprite.height * speedScale) / 2 > height) {
+    if (prop.y - (prop.sprite.height * visualScale) / 2 > height) {
       props.splice(i, 1)
       spawnProp()
     }
@@ -1374,7 +1389,7 @@ const update = (dt: number, now: number) => {
   }
 
   // 掉落的 logo 缓慢下落并横摆，高达碰到就吃掉并触发一次变身
-  const dropHalf = LOGO_SIZE / 2
+  const dropHalf = (LOGO_SIZE * VIEW_SCALE) / 2
   for (let i = drops.length - 1; i >= 0; i -= 1) {
     const drop = drops[i]
     drop.y += drop.speed * dt
@@ -1659,9 +1674,9 @@ const drawTransformText = () => {
 const drawBuilding = (prop: Prop) => {
   if (!ctx) return
   const { sprite } = prop
-  // 楼体尺寸随画布高度等比缩放，保持与机甲一致的屏幕占比
-  const sw = sprite.width * speedScale
-  const sh = sprite.height * speedScale
+  // 楼体尺寸随画布高度与整体画面缩放，保持与机甲一致的相对比例
+  const sw = sprite.width * visualScale
+  const sh = sprite.height * visualScale
   const dx = snapCss(prop.x - sw / 2)
   const dy = snapCss(prop.y - sh / 2)
   const image = propImage(sprite)
@@ -1672,7 +1687,7 @@ const drawBuilding = (prop: Prop) => {
     return
   }
 
-  const bodyH = Math.max(1, sh - BUILDING_BODY_TOP * speedScale)
+  const bodyH = Math.max(1, sh - BUILDING_BODY_TOP * visualScale)
   // 削角边长：每削完一圈四角就再放大一档，越打缺口越大
   const base = Math.max(1, Math.round(Math.min(sw, bodyH) / 6))
   ctx.save()
@@ -1682,7 +1697,7 @@ const drawBuilding = (prop: Prop) => {
     sw,
     sh,
     damage,
-    BUILDING_BODY_TOP * speedScale,
+    BUILDING_BODY_TOP * visualScale,
     base
   )
   ctx.drawImage(image, dx, dy, sw, sh)
@@ -1700,13 +1715,14 @@ const drawProps = () => {
 // 掉落的站点 logo，未加载完成前不画
 const drawDrops = () => {
   if (!ctx || !logoTinted) return
+  const size = LOGO_SIZE * VIEW_SCALE
   drops.forEach((drop) => {
     ctx!.drawImage(
       logoTinted!,
-      snapCss(drop.x - LOGO_SIZE / 2),
-      snapCss(drop.y - LOGO_SIZE / 2),
-      LOGO_SIZE,
-      LOGO_SIZE
+      snapCss(drop.x - size / 2),
+      snapCss(drop.y - size / 2),
+      size,
+      size
     )
   })
 }
