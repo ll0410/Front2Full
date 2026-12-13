@@ -1199,11 +1199,51 @@ export const columns: Column[] = [
     tagline: '框架不是黑盒：从路由到响应式，逐个拆解。',
     topics: [
       {
-        slug: 'vue-runtime',
+        slug: 'vue3-core',
         column: 'frameworks',
-        status: 'planned',
-        title: 'Vue 3 运行时拆解',
-        description: '响应式系统、调度器、渲染器与编译产物逐层拆读。'
+        status: 'published',
+        title: 'Vue3 核心原理',
+        description:
+          '从响应式内核到编译器与运行时，把 Vue 3 的 Proxy 依赖收集、effect 与调度、vnode 与 diff、模板编译、组件机制逐层拆开。',
+        parts: [
+          {
+            title: '第 1 部分 · 响应式系统',
+            articles: [
+              { title: '响应式原理', slug: 'reactivity' },
+              { title: 'effect 副作用系统', slug: 'effect' },
+              { title: 'ref 响应式引用', slug: 'ref' },
+              { title: 'computed 计算属性', slug: 'computed' },
+              { title: 'watch 侦听器', slug: 'watch' }
+            ]
+          },
+          {
+            title: '第 2 部分 · 更新调度与运行时',
+            articles: [
+              { title: '调度器 scheduler', slug: 'scheduler' },
+              { title: '运行时 Runtime', slug: 'runtime' }
+            ]
+          },
+          {
+            title: '第 3 部分 · 渲染与 Diff',
+            articles: [
+              { title: '虚拟 DOM 与 vnode', slug: 'virtual-dom' },
+              { title: 'Diff 算法', slug: 'diff' },
+              { title: 'key 的作用', slug: 'key' }
+            ]
+          },
+          {
+            title: '第 4 部分 · 编译器',
+            articles: [{ title: '编译器 Compiler', slug: 'compiler' }]
+          },
+          {
+            title: '第 5 部分 · 组件机制',
+            articles: [
+              { title: '生命周期钩子', slug: 'lifecycle' },
+              { title: '组件通信', slug: 'component-communication' },
+              { title: 'KeepAlive 组件缓存', slug: 'keep-alive' }
+            ]
+          }
+        ]
       },
       {
         slug: 'vite-internals',
