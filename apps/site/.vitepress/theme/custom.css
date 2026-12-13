@@ -78,23 +78,201 @@
   letter-spacing: -0.01em;
 }
 
-/* ---------- 首页 hero 像素飞机小游戏 ---------- */
+/* ---------- 搜索框旁的高达头像游戏入口 ---------- */
 
-/* 游戏占满 hero 的 image 插槽：移动端位于标题上方，桌面端位于右侧留白区 */
-.VPHomeHero .container > .image {
-  margin: 0 0 24px;
+/* 图标悬浮在搜索按钮右边缘外侧；容器裁掉默认位置，收起时完全藏在搜索框内 */
+.nav-game-reveal {
+  position: fixed;
+  z-index: 35;
+  width: 40px;
+  overflow: hidden;
+  visibility: hidden;
+  /* 收起时等图标滑回搜索框内再隐藏，避免动画被瞬间打断 */
+  transition: visibility 0s linear 0.26s;
 }
 
-/* VitePress 默认让 image 向右上偏移，游戏面板需要完整居中 */
-.VPHomeHero .image > .image-container {
-  transform: none;
+.nav-game-reveal.is-shown {
+  visibility: visible;
+  transition-delay: 0s;
 }
 
-@media (min-width: 960px) {
-  .VPHomeHero .container > .image {
-    margin: 0;
+.nav-game-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  /* 默认移到容器左侧之外（被容器裁掉），悬停时滑到 0 位露出 */
+  transform: translateX(-100%);
+  transition:
+    transform 0.26s var(--f2f-hover-ease),
+    background-color 0.25s;
+}
+
+.nav-game-reveal.is-shown .nav-game-entry {
+  transform: translateX(0);
+}
+
+.nav-game-entry:hover {
+  background-color: var(--vp-c-default-soft);
+}
+
+/* 图标是 21×18 的像素 sprite，按 1.5 倍放大并保持硬边 */
+.nav-game-entry__avatar {
+  width: 31.5px;
+  height: 27px;
+  image-rendering: pixelated;
+  transition: transform 0.25s var(--f2f-hover-ease);
+}
+
+.nav-game-entry:hover .nav-game-entry__avatar {
+  transform: scale(1.08);
+}
+
+/* 眼睛旋转光束特效画布，盖在头像之上且不参与透视交互 */
+.nav-game-entry__fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 小屏搜索图标与汉堡按钮相邻、没有滑出空间：改为常驻显示在搜索图标左侧（位置由组件计算） */
+@media (max-width: 767px) {
+  .nav-game-reveal {
+    visibility: visible;
+    transition: none;
+  }
+
+  .nav-game-entry {
+    transform: none;
   }
 }
+
+/* 触屏设备没有 hover，同样常驻显示在搜索框右侧 */
+@media (hover: none) and (min-width: 768px) {
+  .nav-game-reveal {
+    visibility: visible;
+  }
+
+  .nav-game-entry {
+    transform: translateX(0);
+  }
+}
+
+/* ---------- 游戏覆盖层 ---------- */
+
+.nav-game {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.nav-game__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.nav-game__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 16px;
+  background: var(--vp-c-bg-elv);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+}
+
+.nav-game__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.nav-game__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-text-1);
+}
+
+.nav-game__tip {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vp-c-text-3);
+}
+
+.nav-game__close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.nav-game__close:hover {
+  color: var(--vp-c-text-1);
+  background-color: var(--vp-c-default-soft);
+}
+
+.nav-game__stage {
+  position: relative;
+  height: clamp(320px, 62vh, 620px);
+  background: var(--vp-c-bg-soft);
+}
+
+.nav-game-enter-active,
+.nav-game-leave-active {
+  transition: opacity 0.24s ease;
+}
+
+.nav-game-enter-active .nav-game__panel,
+.nav-game-leave-active .nav-game__panel {
+  transition: transform 0.28s var(--f2f-hover-ease);
+}
+
+.nav-game-enter-from,
+.nav-game-leave-to {
+  opacity: 0;
+}
+
+.nav-game-enter-from .nav-game__panel,
+.nav-game-leave-to .nav-game__panel {
+  transform: translateY(12px) scale(0.98);
+}
+
+/* ---------- 像素机甲射击小游戏画布 ---------- */
 
 .hero-game {
   position: relative;
@@ -416,6 +594,23 @@
 
   .topic-card__meta {
     padding-top: 6px;
+  }
+
+  /* 移动端把游戏面板铺满可用宽度，隐藏操作提示只留标题 */
+  .nav-game {
+    padding: 12px;
+  }
+
+  .nav-game__bar {
+    padding: 10px 12px 10px 16px;
+  }
+
+  .nav-game__tip {
+    display: none;
+  }
+
+  .nav-game__stage {
+    height: clamp(240px, 54vh, 460px);
   }
 }
 
