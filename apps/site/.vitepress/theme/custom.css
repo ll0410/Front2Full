@@ -199,6 +199,9 @@
 }
 
 .vp-doc .home-column__list li {
+  /* 作为 flex 容器，让内嵌的 .topic-card 靠 align-items:stretch 纵向撑满整行高度，
+     避免依赖 height:100% 解析（Safari 下会坍塌） */
+  display: flex;
   margin: 0;
 }
 
@@ -213,7 +216,8 @@
   --f2f-card-pad: 24px;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  /* 不使用 height:100%：被 stretch 的 grid/flex 项高度在 Safari 等浏览器下不算 definite，
+     会让百分比高度回退为 auto 而坍塌；改由父级（grid 直接项 / li flex 容器）拉伸撑满 */
   padding: var(--f2f-card-pad);
   overflow: hidden;
   border: 1px solid var(--f2f-card-bg);

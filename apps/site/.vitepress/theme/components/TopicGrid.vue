@@ -15,7 +15,7 @@ function linkOf(topic: (typeof topics.value)[number]) {
 
 function metaOf(topic: (typeof topics.value)[number]) {
   const parts = topic.parts?.length ?? 0
-  return parts ? `${parts} 个部分 · ${countArticles(topic)} 篇文章` : ''
+  return parts ? `${parts} 个部分 · ${countArticles(topic)} 篇文章` : '外链 · 点击前往'
 }
 </script>
 

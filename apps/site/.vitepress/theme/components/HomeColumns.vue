@@ -75,7 +75,7 @@ const sections = columns
       external: Boolean(topic.externalUrl),
       meta: topic.parts?.length
         ? `${topic.parts.length} 个部分 · ${countArticles(topic)} 篇文章`
-        : ''
+        : '外链 · 点击前往'
     }))
   }))
   .filter((section) => section.topics.length > 0)
