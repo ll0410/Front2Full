@@ -322,11 +322,14 @@
   --t: calc(var(--w) + var(--g));
   --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
     translateZ(calc(-0.5 * var(--w)));
+  /* 静止时的停靠角度：自转动画停在第 1.5s（X/Z 27°、Y 54°），挂载后组件会换成随机角度 */
+  --spin-offset: 1.5;
   position: relative;
   width: var(--w);
   aspect-ratio: 1;
   perspective: 189px;
   transform-style: preserve-3d;
+  cursor: pointer;
 }
 
 /* 每个网格位置的外壳：承载整体自转。自身是平整盒子，不能拦截面的 hover */
@@ -338,7 +341,14 @@
   right: calc(var(--w) * -0.5);
   transform-style: preserve-3d;
   pointer-events: none;
-  animation: hero-cube-spin 20s linear infinite;
+  animation: hero-cube-spin 20s linear infinite paused;
+  /* 负 delay 让 paused 的动画停在指定帧：默认也能看到立体角度，播放时从该角度继续转 */
+  animation-delay: calc(var(--spin-offset) * -1s);
+}
+
+/* 默认静止，点击音乐按钮进入播放态后才开始自转 */
+.hero-cube.is-spinning .hero-cube__cell {
+  animation-play-state: running;
 }
 
 /* 单个面：朝向与推入位移都写在 --a 里；基础过渡负责复位，位移末端带回弹（y 超过 1 的贝塞尔会过冲） */
@@ -353,8 +363,9 @@
   --pz: 0;
   position: absolute;
   inset: 0;
-  background: #fffc;
-  border: 3px solid black;
+  background: #fff1;
+  backdrop-filter: blur(2px);
+  border: 0.5px solid #0004;
   pointer-events: auto;
   animation: hero-cube-hue 20s linear infinite;
   transition:
@@ -385,6 +396,15 @@
 
 .hero-cube__cube.is-hot {
   background: #f00e;
+}
+
+/* 节拍推入：鼓点起音时快速推入（0.1s），松开后用带回弹的 0.24s 复位，比 hover 推入更干脆 */
+.hero-cube__cube.is-beat {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hero-cube__cube.is-beat.is-pushed {
+  transition: transform 0.1s ease-out;
 }
 
 @keyframes hero-cube-spin {
