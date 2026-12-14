@@ -1352,7 +1352,15 @@ export const columns: Column[] = [
           }
         ]
       },
-      chromeExtension
+      chromeExtension,
+      {
+        slug: 'agent-coding',
+        column: 'engineering-practice',
+        title: 'Agent Coding 前端工程实践',
+        description:
+          '以一个可运行的 Vue 3 示例，逐层拆解 Agent Coding 的前端落地方案：约束即代码、证据驱动评审、先内循环后外循环。',
+        externalUrl: 'https://ll0410.github.io/ACForge/'
+      }
     ]
   }
 ]
