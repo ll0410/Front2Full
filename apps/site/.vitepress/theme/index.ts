@@ -6,6 +6,7 @@ import NavGameEntry from './components/NavGameEntry.vue'
 import HomeColumns from './components/HomeColumns.vue'
 import TopicGrid from './components/TopicGrid.vue'
 import { setupThemeColor } from './theme-color'
+import { setupRoutePrefetch } from '../utils/prefetch'
 import './custom.css'
 
 export default {
@@ -16,8 +17,10 @@ export default {
       // 游戏入口悬浮在搜索框旁，挂在布局末尾，不参与导航栏排版
       'layout-bottom': () => h(NavGameEntry)
     }),
-  enhanceApp({ app }: { app: import('vue').App }) {
+  enhanceApp({ app, router }: { app: import('vue').App; router?: Parameters<typeof setupRoutePrefetch>[0] }) {
     setupThemeColor()
+    // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待
+    if (router) setupRoutePrefetch(router)
     app.component('HomeColumns', HomeColumns)
     app.component('TopicGrid', TopicGrid)
     app.component('Button', Button)
