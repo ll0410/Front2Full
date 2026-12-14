@@ -12,7 +12,7 @@
 | --- | --- |
 | 是否为加载态 | 否。外观来自 Uiverse 的 loader 组件，但本站没有任何等待状态需要提示，它是首页的视觉元素 |
 | 交互 | 指针移动命中某个面 → 该面变红 + 小立方体推入；点击魔方（或 Enter / Space）→ 播放/暂停音乐并开始/停止自转与节拍推入；交互状态由组件内 JS 维护 |
-| 音乐 | 曲目 Boombap Type Beat “Straight” · 房间里的大象（[网易云](https://music.163.com/song?id=1456500419&userid=332778500)）；音频为 `apps/site/public/straight.mp3`，缺失时点击不会进入播放态 |
+| 音乐 | 曲目 Boombap Type Beat “Straight” · 房间里的大象（[网易云](https://music.163.com/song?id=1456500419&userid=332778500)）；音频走 jsDelivr 外链（`testingcf` 与 `cdn` 双节点互为备份，单源 20s 超时换源，自带 CORS），工作区不再存放 mp3；外链不可用时点击不会进入播放态 |
 | 数据 | 不请求接口；音频走同源静态文件，DOM 完全由 `v-for` 确定性生成 |
 | 适用范围 | 只出现在首页（只有 `index.md` 使用 `layout: home`，其它页面不渲染 `VPHero`） |
 
@@ -142,7 +142,7 @@
 | 调整复位时长与回弹 | 改基础 `transition` 里 `transform` / `background` 的 `0.3s`；回弹幅度由 `cubic-bezier(0.34, 1.56, 0.64, 1)` 的第二个值（>1 的过冲）决定，去掉回弹把它换成 `ease` 即可 |
 | 调整 hover 范围 | 改组件 `isInsideCube` 里的 `rect.width * 3`（覆盖旋转投影所需半径约为根节点宽度的 3 倍） |
 | 关闭 / 调整音效 | 删掉 `onPointerMove` 里的 `playDing()` 调用即可静音；音高改 `notes` 数组，节奏改 `index * 0.07`，音量改包络峰值 `0.25`，最小触发间隔改 `180` |
-| 换歌 / 换音频路径 | 替换 `apps/site/public/straight.mp3` 即可；路径在组件 `musicSrc`（`BASE_URL + straight.mp3`），曲目信息在 `TRACK_TITLE`，根节点 `aria-label` 同步 |
+| 换歌 / 换音频路径 | 改组件 `MUSIC_SOURCES` 数组（当前为 jsDelivr 双节点，任意允许跨域 GET 的 mp3 直链都可以，必须带 CORS 头才能 `fetch` 解码）；曲目信息在 `TRACK_TITLE`，根节点 `aria-label` 同步 |
 | 调节拍疏密 | 改 `detectOnsets`：`0.16` 是两次起音的最小间隔（秒），`(sum / count) * 1.6` 是相对局部均值的峰值倍数（调大更稀疏），`value < 0.2` 是起音强度绝对下限 |
 | 调节拍推入的速度与停留 | 推入 / 回弹时长改 `.hero-cube__cube.is-beat` 两条 transition；停留改 `triggerBeatPush` 里 `setTimeout(..., 120)`（松开）与 `380`（清空）；触发提前量改 `startBeatLoop` 里的 `position + 0.05`，听觉对齐由 `audiblePosition` 里的 `outputLatency` 补偿 |
 | 换配色 | 改 `.hero-cube__cube` 的 `background` 与 `.hero-cube__cube.is-hot` 的 `background`，两侧主题共享 |
@@ -156,7 +156,7 @@
 - **包围盒随旋转浮动**：暴露了 `getBoundingClientRect()` 的顶部会在 90 ~ 184px 之间变化，无法做到像素级顶部对齐。
 - **透视近大远小**：靠近相机的立方体被放大，网格的实际投影高度（约 300px）远大于 `--w` 宿主盒子，这是原始组件的观感来源，不要试图让盒子高度等于视觉高度。
 - **hover 范围是圆形近似**：用半径 `3 × --w` 的圆覆盖旋转投影，圆比立方体略大，指针停在立方体边缘外侧一点点仍保持推入状态。
-- **音乐文件需另行提供**：`apps/site/public/straight.mp3` 是使用者自备的音频，缺失时解码失败、点击不会进入播放态，也不会有节拍推入；另外浏览器要求用户点击（或键盘触发）后才能出声。
+- **音频依赖外链 CDN**：mp3 不在仓库工作区，而是通过 jsDelivr 引用含音频的 commit（文件仍存在于 Git 历史，约 5.2MB）。外链被墙、超时或未开启 CORS 时，解码失败、点击不会进入播放态；首次加载需要完整下载后才能出声，慢网下预取可能还没完成。
 - **节拍是起音近似**：离线检测基于能量包络的突升，鼓点最敏感，但踩镲、贝斯重音等起音也会被计入；换歌后如果推入过密，把 `detectOnsets` 的 `1.6` 倍峰值阈值调高即可。音频在挂载后预取解码，若用户在解码完成前就点击，会等解码就绪才出声（通常不到一秒）。
 - **播放 / 暂停都靠点击魔方本身**：没有独立的播放按钮，立方体任意位置点击均可切换，也支持 Tab 聚焦后 Enter / Space。
 - **交互无法自动化验证**：浏览器合成的指针事件不能稳定复现真实 hover / 位移，只能回归样式规则或人工确认。

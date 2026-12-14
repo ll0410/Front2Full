@@ -40,8 +40,26 @@ const PUSH: Array<[number, number, number]> = [
 // 曲目信息，用于根节点的 aria-label：Boombap Type Beat "Straight" - 房间里的大象
 // （https://music.163.com/song?id=1456500419）
 const TRACK_TITLE = 'Boombap Type Beat “Straight” · 房间里的大象'
-// 音频放在 public/straight.mp3，按站点 base 拼路径
-const musicSrc = `${import.meta.env.BASE_URL}straight.mp3`
+// 音频外链：jsDelivr 引用仓库里带音频的 commit（自带 CORS，允许跨域 fetch 解码）。
+// 仓库工作区不再放 mp3；该 commit 仍在 Git 历史中，CDN 可长期取到。
+// 两个节点互为备份：国内网络对 jsDelivr 的访问不稳定，按顺序尝试，单个源 20s 超时即换源。
+const MUSIC_SOURCES = [
+  'https://testingcf.jsdelivr.net/gh/ll0410/Front2Full@171973e/apps/site/public/straight.mp3',
+  'https://cdn.jsdelivr.net/gh/ll0410/Front2Full@171973e/apps/site/public/straight.mp3'
+]
+
+async function fetchAudioFile() {
+  for (const url of MUSIC_SOURCES) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
+      if (!response.ok) continue
+      return await response.arrayBuffer()
+    } catch {
+      // 当前源超时或失败，换下一个
+    }
+  }
+  throw new Error('audio sources unavailable')
+}
 
 const cells = computed(() => {
   const list: Array<{
@@ -336,8 +354,7 @@ function prepareAudio() {
 
   preparePromise = (async () => {
     try {
-      const response = await fetch(musicSrc)
-      const buffer = await response.arrayBuffer()
+      const buffer = await fetchAudioFile()
       // 解码用 OfflineAudioContext：不需要用户手势，也不会触发自动播放警告
       const decoder = new OfflineAudioContext(1, 1, 44100)
       audioBuffer = await decoder.decodeAudioData(buffer)
