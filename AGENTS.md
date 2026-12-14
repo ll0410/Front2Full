@@ -3,4 +3,5 @@
 
 - [专题导入规范](docs/import.md)：专题迁移、目录结构、Frontmatter、链接与验收规则。
 - [像素机甲射击小游戏设定](docs/gundam.md)：搜索框旁游戏入口的玩法、武器、数值、特效与全屏规则。
+- [首页 Hero 3D 立方体规范](docs/hero-cube.md)：首页 hero 右侧立方体的挂载方式、尺寸参数、对齐与修改规则。
 

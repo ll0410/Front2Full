@@ -309,6 +309,103 @@
   transform: translate(-50%, 6px);
 }
 
+/* ---------- 首页 hero 右侧 3D 立方体 ---------- */
+
+/* 来自 Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/polite-dingo-53
+   MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
+   源码以 35px 立方体为基准；这里按 --w 等比放大间隙、透视与边框，保持同样的 3D 观感 */
+.hero-cube {
+  --w: 55px;
+  --g: 8px;
+  --t: calc(var(--w) + var(--g));
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 1;
+  perspective: 189px;
+  transform-style: preserve-3d;
+}
+
+.hero-cube__cube {
+  --fz: 0;
+  --rx: 0;
+  --fx: 0;
+  --ry: 0;
+  --fy: 0;
+  position: absolute;
+  background: #fffc;
+  border: 3px solid black;
+  width: var(--w);
+  aspect-ratio: 1;
+  bottom: calc(var(--w) * -0.5);
+  right: calc(var(--w) * -0.5);
+  animation:
+    hero-cube-spin 20s linear infinite,
+    hero-cube-hue 20s linear infinite;
+  transition: 5s;
+  --a: translateZ(calc(0.5 * var(--w)))
+    translateX(calc(var(--x) * var(--t) - 0.5 * var(--fy) * var(--w)))
+    translateY(calc(var(--y) * var(--t) - 0.5 * var(--fx) * var(--w)))
+    translateZ(
+      calc(
+        var(--z) * var(--t) - 0.5 * var(--ry) * var(--w) - 0.5 * var(--rx) *
+          var(--w) - var(--fz) * var(--w)
+      )
+    )
+    rotateX(calc(90deg * var(--rx))) rotateY(calc(90deg * var(--ry)));
+  --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
+    translateZ(calc(-0.5 * var(--w)));
+}
+
+.hero-cube__cube:hover {
+  background: #f00e;
+  transition: 0s;
+}
+
+@keyframes hero-cube-spin {
+  0% {
+    transform: var(--p) rotateZ(0deg) rotateY(0deg) rotateX(0deg) var(--a);
+  }
+  to {
+    transform: var(--p) rotateZ(360deg) rotateY(720deg) rotateX(360deg) var(--a);
+  }
+}
+
+@keyframes hero-cube-hue {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+/* VitePress 给 hero 配图加了 translate(-32px, -32px) 的视觉补偿，会把立方体网格整体抬高
+   约 30px、越过标题顶部；这里去掉补偿，让网格顶部与 hero 文案顶部对齐 */
+@media (min-width: 960px) {
+  #VPContent .VPHero.has-image .image-container {
+    transform: none;
+  }
+}
+
+/* 立方体只占桌面端的 hero 右侧栏；小屏隐藏它，并撤销 has-image 带来的文案居中，
+   保持首页原有的左对齐排版 */
+@media (max-width: 959px) {
+  #VPContent .VPHero.has-image .image {
+    display: none;
+  }
+
+  #VPContent .VPHero.has-image .container {
+    text-align: left;
+  }
+
+  #VPContent .VPHero.has-image .name,
+  #VPContent .VPHero.has-image .text,
+  #VPContent .VPHero.has-image .tagline {
+    margin: 0;
+  }
+
+  #VPContent .VPHero.has-image .actions {
+    justify-content: flex-start;
+  }
+}
+
 /* ---------- 首页专栏区（卡片网格参考 pinia.vuejs.org 首页 features） ---------- */
 
 .home-columns {
