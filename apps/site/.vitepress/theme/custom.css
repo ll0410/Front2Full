@@ -318,6 +318,8 @@
   --w: 55px;
   --g: 8px;
   --t: calc(var(--w) + var(--g));
+  --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
+    translateZ(calc(-0.5 * var(--w)));
   position: relative;
   width: var(--w);
   aspect-ratio: 1;
@@ -325,24 +327,43 @@
   transform-style: preserve-3d;
 }
 
+/* 每个网格位置的外壳：承载整体自转。自身是平整盒子，不能拦截面的 hover */
+.hero-cube__cell {
+  position: absolute;
+  width: var(--w);
+  aspect-ratio: 1;
+  bottom: calc(var(--w) * -0.5);
+  right: calc(var(--w) * -0.5);
+  transform-style: preserve-3d;
+  pointer-events: none;
+  animation: hero-cube-spin 20s linear infinite;
+}
+
+/* 单个面：朝向与推入位移都写在 --a 里；基础过渡负责复位，位移末端带回弹（y 超过 1 的贝塞尔会过冲） */
 .hero-cube__cube {
   --fz: 0;
   --rx: 0;
   --fx: 0;
   --ry: 0;
   --fy: 0;
+  --px: 0;
+  --py: 0;
+  --pz: 0;
   position: absolute;
+  inset: 0;
   background: #fffc;
   border: 3px solid black;
-  width: var(--w);
-  aspect-ratio: 1;
-  bottom: calc(var(--w) * -0.5);
-  right: calc(var(--w) * -0.5);
-  animation:
-    hero-cube-spin 20s linear infinite,
-    hero-cube-hue 20s linear infinite;
-  transition: 5s;
+  pointer-events: auto;
+  animation: hero-cube-hue 20s linear infinite;
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.3s ease;
   --a: translateZ(calc(0.5 * var(--w)))
+    translate3d(
+      calc(var(--px) * var(--w)),
+      calc(var(--py) * var(--w)),
+      calc(var(--pz) * var(--w))
+    )
     translateX(calc(var(--x) * var(--t) - 0.5 * var(--fy) * var(--w)))
     translateY(calc(var(--y) * var(--t) - 0.5 * var(--fx) * var(--w)))
     translateZ(
@@ -352,21 +373,24 @@
       )
     )
     rotateX(calc(90deg * var(--rx))) rotateY(calc(90deg * var(--ry)));
-  --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
-    translateZ(calc(-0.5 * var(--w)));
+  transform: var(--a);
 }
 
-.hero-cube__cube:hover {
+/* 推入中：0.3s 缓动推入；未列出 background，被悬停的面瞬时变红 */
+.hero-cube__cube.is-pushed {
+  transition: transform 0.3s ease;
+}
+
+.hero-cube__cube.is-hot {
   background: #f00e;
-  transition: 0s;
 }
 
 @keyframes hero-cube-spin {
   0% {
-    transform: var(--p) rotateZ(0deg) rotateY(0deg) rotateX(0deg) var(--a);
+    transform: var(--p) rotateZ(0deg) rotateY(0deg) rotateX(0deg);
   }
   to {
-    transform: var(--p) rotateZ(360deg) rotateY(720deg) rotateX(360deg) var(--a);
+    transform: var(--p) rotateZ(360deg) rotateY(720deg) rotateX(360deg);
   }
 }
 
