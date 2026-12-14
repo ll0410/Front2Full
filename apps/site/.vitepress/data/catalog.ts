@@ -1097,19 +1097,19 @@ export const columns: Column[] = [
             articles: [{ title: '底层原理', slug: 'internals' }]
           },
           {
-            title: '第 2 部分 · 命令速查',
+            title: '命令速查',
             standalone: true,
             articles: [{ title: '命令速查', slug: 'commands' }]
           },
           {
-            title: '第 3 部分 · 工作流与规范',
+            title: '第 2 部分 · 工作流与规范',
             articles: [
               { title: '团队工作流', slug: 'workflow' },
               { title: '提交自动化检查', slug: 'automation' }
             ]
           },
           {
-            title: '第 4 部分 · 协作与合并',
+            title: '第 3 部分 · 协作与合并',
             articles: [
               { title: '推送到 GitHub', slug: 'github-hosting' },
               { title: 'MR 与 PR', slug: 'mr-pr' },
@@ -1120,7 +1120,7 @@ export const columns: Column[] = [
             ]
           },
           {
-            title: '第 5 部分 · 实战场景',
+            title: '第 4 部分 · 实战场景',
             articles: [
               { title: '简单场景', slug: 'simple-scenarios' },
               { title: '复杂场景（45 例）', slug: 'complex-scenarios' }

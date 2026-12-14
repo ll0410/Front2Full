@@ -15,10 +15,9 @@ source: "本地 Obsidian 笔记：Git"
 ## 阅读顺序
 
 - **第 1 部分 · 底层原理**——四个对象、三个区域与引用系统，从底层推导 reset / merge / rebase 在做什么。先建立心智模型，后面所有命令都不再是死记硬背。从 [底层原理](/manual/tools/git-manual/internals) 开始。
-- **第 2 部分 · 命令速查**——config、add、commit、reset、rebase、merge、branch、cherry-pick、stash、log、push 等常用命令的用法速查，当作字典翻。进入 [命令速查](/manual/tools/git-manual/commands)。
-- **第 3 部分 · 工作流与规范**——企业前端的一套 Git 工作流：分支策略、提交与合并规范，以及用 Husky / lint-staged / Commitlint 在提交前自动约束质量。从 [团队工作流](/manual/tools/git-manual/workflow) 开始。
-- **第 4 部分 · 协作与合并**——推送到 GitHub、MR/PR 流程，以及 Squash / Merge Commit / Rebase 三种合并策略的选型与操作。从 [推送到 GitHub](/manual/tools/git-manual/github-hosting) 开始。
-- **第 5 部分 · 实战场景**——日常简单场景与 45 个复杂场景的逐条命令清单，遇到问题直接查表。从 [简单场景](/manual/tools/git-manual/simple-scenarios) 开始。
+- **第 2 部分 · 工作流与规范**——企业前端的一套 Git 工作流：分支策略、提交与合并规范，以及用 Husky / lint-staged / Commitlint 在提交前自动约束质量。从 [团队工作流](/manual/tools/git-manual/workflow) 开始。
+- **第 3 部分 · 协作与合并**——推送到 GitHub、MR/PR 流程，以及 Squash / Merge Commit / Rebase 三种合并策略的选型与操作。从 [推送到 GitHub](/manual/tools/git-manual/github-hosting) 开始。
+- **第 4 部分 · 实战场景**——日常简单场景与 45 个复杂场景的逐条命令清单，遇到问题直接查表。从 [简单场景](/manual/tools/git-manual/simple-scenarios) 开始。
 
 ## 可视化学习
 
