@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import HeroGame from './HeroGame.vue'
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { GUNDAMS } from './mechSprites'
+
+// 弹窗首次打开时才下载并初始化游戏
+const HeroGame = defineAsyncComponent(() => import('./HeroGame.vue'))
 
 /**
  * 搜索框旁的高达头像游戏入口：

@@ -1,4 +1,4 @@
-import DefaultTheme from 'vitepress/theme'
+import DefaultTheme from 'vitepress/theme-without-fonts'
 import { h } from 'vue'
 import { Button, Input, Select, Dialog } from '@vcl/components'
 import DocBreadcrumb from './components/DocBreadcrumb.vue'
