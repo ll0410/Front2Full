@@ -161,6 +161,16 @@
   color: #17210d;
 }
 
+/* hero 站点名直接沿用文本选中态的样式：亮青柠底 + 墨绿字。
+   不走 VitePress 默认的 background-clip: text 渐变（渐变字填充透明，划词选中时看不见字） */
+#VPContent .VPHero .name {
+  background: #c8f560;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: #17210d;
+  color: #17210d;
+}
+
 /* logo 原图为深色，暗色模式下反转让其在深色导航栏上可见 */
 .dark .VPNavBarTitle .logo {
   filter: invert(1);
