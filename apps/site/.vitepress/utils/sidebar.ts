@@ -26,8 +26,8 @@ function buildTopicSidebar(column: Column, topic: Topic): DefaultTheme.SidebarIt
 
     return [
       {
+        // 不设置 collapsed：VitePress 只有 collapsed != null 时才渲染折叠箭头并允许折叠，去掉后分组常驻展开
         text: part.title,
-        collapsed: false,
         items: part.articles.map(article => {
           index += 1
           return {
