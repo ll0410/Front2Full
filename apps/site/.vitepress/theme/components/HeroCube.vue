@@ -99,7 +99,7 @@ const cells = computed(() => {
 
 /**
  * 推入是「整条线一起走」：悬停方块沿推入方向若有相邻方块，相邻方块也要一起推，
- * 否则推入一个身位（--w = 55px）会压进邻居（网格步长 --t = 63px）产生重叠。
+ * 否则推入一个身位（--w = 56px）会压进邻居（网格步长 --t = 64px）产生重叠。
  * 从起点沿推入方向一直延伸到网格边缘，得到需要同步平移的格子集合；
  * 推入方向上没有相邻方块（起点已在边缘）时返回空数组，不推入。
  */
@@ -128,10 +128,19 @@ const activeKey = computed(() => (active.value ? `${active.value.cell}#${active.
 
 const hoverCells = computed(() => new Set(active.value ? lineCells(active.value.cell, active.value.face) : []))
 
-// 节拍推入：onset 瞬间随机挑一条线整体推入，120ms 后进入回弹阶段，再过渡完毕清空
-const beatPush = ref<{ cells: string[]; dir: [number, number, number]; releasing: boolean } | null>(null)
+// 节拍推入按 cell 独立计时：不同线可以重叠，同格重触发时由 token 让旧定时器失效
+interface CellBeat {
+  dir: [number, number, number]
+  releasing: boolean
+  token: number
+  releaseTimer: number
+  clearTimer: number
+}
 
-const beatCells = computed(() => new Set(beatPush.value?.cells ?? []))
+const beatPushes = ref(new Map<string, CellBeat>())
+let beatToken = 0
+
+const beatCells = computed(() => new Set(beatPushes.value.keys()))
 
 const cellPush = computed(() => {
   const map = new Map<string, [number, number, number]>()
@@ -139,8 +148,8 @@ const cellPush = computed(() => {
     const dir = PUSH[active.value.face]
     for (const id of hoverCells.value) map.set(id, dir)
   }
-  if (beatPush.value && !beatPush.value.releasing) {
-    for (const id of beatPush.value.cells) if (!map.has(id)) map.set(id, beatPush.value.dir)
+  for (const [id, beat] of beatPushes.value) {
+    if (!beat.releasing && !map.has(id)) map.set(id, beat.dir)
   }
   return map
 })
@@ -166,8 +175,6 @@ function randomSpinOffset() {
 
 let audioCtx: AudioContext | null = null
 let frameId = 0
-let releaseTimer = 0
-let clearTimer = 0
 let lastDingAt = 0
 
 // 音频用 Web Audio 播放：decodeAudioData 一次拿到 PCM，既做离线起音分析，也直接喂给 BufferSource。
@@ -266,16 +273,32 @@ function triggerBeatPush() {
     const ids = lineCells(cell, face)
     if (!ids.length) continue
 
-    beatPush.value = { cells: ids, dir: PUSH[face], releasing: false }
-    window.clearTimeout(releaseTimer)
-    window.clearTimeout(clearTimer)
-    // 推入保持 120ms 后进入回弹阶段（保留 is-beat，让回弹用更快的过渡），过渡走完再清空
-    releaseTimer = window.setTimeout(() => {
-      if (beatPush.value) beatPush.value = { ...beatPush.value, releasing: true }
-    }, 120)
-    clearTimer = window.setTimeout(() => {
-      beatPush.value = null
-    }, 380)
+    for (const id of ids) {
+      const previous = beatPushes.value.get(id)
+      if (previous) {
+        window.clearTimeout(previous.releaseTimer)
+        window.clearTimeout(previous.clearTimer)
+      }
+
+      const token = ++beatToken
+      const beat: CellBeat = {
+        dir: PUSH[face],
+        releasing: false,
+        token,
+        releaseTimer: 0,
+        clearTimer: 0
+      }
+      // 推入保持 120ms 后进入回弹阶段，过渡走完再清空；旧回调不能释放或清掉新周期
+      beat.releaseTimer = window.setTimeout(() => {
+        const current = beatPushes.value.get(id)
+        if (!current || current.token !== token) return
+        beatPushes.value.set(id, { ...current, releasing: true })
+      }, 120)
+      beat.clearTimer = window.setTimeout(() => {
+        if (beatPushes.value.get(id)?.token === token) beatPushes.value.delete(id)
+      }, 380)
+      beatPushes.value.set(id, beat)
+    }
     return
   }
 }
@@ -405,9 +428,11 @@ function startBeatLoop() {
 function stopBeat() {
   if (frameId) cancelAnimationFrame(frameId)
   frameId = 0
-  window.clearTimeout(releaseTimer)
-  window.clearTimeout(clearTimer)
-  beatPush.value = null
+  for (const beat of beatPushes.value.values()) {
+    window.clearTimeout(beat.releaseTimer)
+    window.clearTimeout(beat.clearTimer)
+  }
+  beatPushes.value.clear()
   active.value = null
 }
 
@@ -497,17 +522,22 @@ onBeforeUnmount(() => {
       :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z }"
     >
       <div
-        v-for="face in cell.faces"
-        :key="face.key"
-        class="hero-cube__cube"
+        class="hero-cube__push"
         :class="{
           'is-pushed': cellPush.has(cell.id),
-          'is-beat': beatCells.has(cell.id),
-          'is-hot': face.key === activeKey
+          'is-beat': beatCells.has(cell.id)
         }"
-        :style="[face.style, pushStyleOf(cell.id)]"
-        :data-key="face.key"
-      />
+        :style="pushStyleOf(cell.id)"
+      >
+        <div
+          v-for="face in cell.faces"
+          :key="face.key"
+          class="hero-cube__cube"
+          :class="{ 'is-hot': face.key === activeKey }"
+          :style="face.style"
+          :data-key="face.key"
+        />
+      </div>
     </div>
   </div>
 </template>

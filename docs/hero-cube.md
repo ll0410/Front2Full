@@ -35,23 +35,24 @@
 
 ```text
 .hero-cube
-└── .hero-cube__cell × 27        （网格位置，承载整体自转）
-    └── .hero-cube__cube × 6     （6 个面，承载朝向与推入位移）
+└── .hero-cube__cell × 27           （网格位置，承载整体自转）
+    └── .hero-cube__push × 1        （推入位移，承载 translate 过渡）
+        └── .hero-cube__cube × 6    （6 个面，只承载静态朝向）
 ```
 
 - 27 个位置：`--x` / `--y` / `--z` 各取 `-1`、`0`、`1`。
 - 6 个面：上下两片用 `--fz` 区分（`0` / `1`），四个侧面用 `--rx` / `--ry` 旋转 90° 后配合 `--fx` / `--fy` 平移补齐。
 - 生成顺序（与源码一致）：`x` 外层 → `y` → `z` 内层 → 面最内。
 - 根节点是可聚焦的 `role="button"`，`aria-label` 随播放态在「播放 / 暂停：曲目名」间切换，支持 Enter / Space 触发；27 个 cell 全部 `aria-hidden="true"`，纯装饰。
-- **为什么分成两层**：面的 `transform` 若同时承担自转动画，会被动画逐帧覆盖，`transition` 不会生效。把 `hero-cube-spin` 上提到 cell、面只保留局部朝向与推入位移后，面的 `transform` 才能被过渡插值；合成顺序仍是「对齐位移 `--p` × 自转 × 面变换 `--a`」，与源码矩阵等价，视觉无变化。
-- 网格坐标写在 cell 上由面继承，面只内联朝向变量与推入变量，样式表保留默认值与变换公式：
+- **为什么分成三层**：面的 `transform` 若同时承担自转动画，会被动画逐帧覆盖，`transition` 不会生效，所以自转上提到 cell；推入位移再单独拆到 `.hero-cube__push`，面只保留静态朝向，这样过渡只需要插值一个纯平移矩阵 —— 162 个面同时插值完整 3D 变换并与父级自转叠加时，桌面 Chrome 会偶发残留像素。合成顺序仍是「对齐位移 `--p` × 自转 × 推入 × 面朝向 `--a`」，与源码矩阵等价（推入是立方体坐标系下的平移），视觉无变化。
+- 网格坐标写在 cell 上由面继承，推入变量写在 push 层，面只内联朝向变量，样式表保留默认值与变换公式：
 
 | 变量 | 默认值 | 作用 |
 | --- | --- | --- |
 | `--x` `--y` `--z` | 由 cell 内联样式给出 | 网格坐标（-1 ~ 1），面继承 |
 | `--fz` `--rx` `--fx` `--ry` `--fy` | `0` | 面的朝向与错位 |
-| `--px` `--py` `--pz` | `0` | 推入方向（单位向量，指向立方体内部），推入时由内联样式给出 |
-| `--a` | 由上述变量计算 | 单个面的完整变换（推入位移 + 平移到网格位置 + 旋转面朝向） |
+| `--px` `--py` `--pz` | `0` | 推入方向（单位向量，指向立方体内部），推入时由内联样式写在 `.hero-cube__push` 上 |
+| `--a` | 由上述变量计算 | 单个面的静态变换（平移到网格位置 + 旋转面朝向），不含推入 |
 | `--p` | `translate(-0.5w, -0.5w, -0.5w)` | 把立方体中心对齐到宿主盒子的右下角基点，写在 `.hero-cube` 上 |
 
 ## 4. 尺寸参数
@@ -60,11 +61,11 @@
 
 | 参数 | 当前值 | 与 `--w` 的关系 | 说明 |
 | --- | --- | --- | --- |
-| `--w` | `55px` | 基准 | 单个小立方体边长，也是宿主盒子的宽高 |
+| `--w` | `56px` | 基准 | 单个小立方体边长，也是宿主盒子的宽高；**必须取偶数**，否则透视原点、cell 偏移、面偏移落在半像素上 |
 | `--g` | `8px` | ≈ `--w / 7` | 立方体之间的间隙 |
 | `--t` | `calc(--w + --g)` | — | 网格步长（相邻立方体中心距） |
-| `perspective` | `189px` | ≈ `--w × 3.43` | 与源码 `120px / 35px` 同比例，保证 3D 透视观感一致 |
-| 边框 | `0.5px solid #0004` | ≈ `--w × 0.009` | 极细描边，黑色 25% 透明度，配合高透明毛玻璃 |
+| `perspective` | `260px` | ≈ `--w × 4.6` | 近端放大倍数 = 透视距离 / (透视距离 − 立方体半径约 159px)；`189px` 时约 5.8 倍，会把近端面的 1px 边框放大成灰条 |
+| 边框 | `1px solid #0002` | ≈ `--w × 0.018` | 极细描边，黑色约 13% 透明度；必须用整数像素，`0.5px` 会在倾斜面上走次像素抗锯齿并闪缩出轮廓外细线 |
 
 **调整尺寸时四个值必须同步缩放**：只改 `--w` 会让透视变平（间隙过密、边框过粗），看起来与原始组件不一致。
 
@@ -85,12 +86,11 @@
 | --- | --- |
 | 自转 | `.hero-cube__cell` 上的 `hero-cube-spin 20s linear infinite paused`；`.hero-cube.is-spinning`（播放态）时改为 `animation-play-state: running`，默认静止 |
 | 停靠角度 | 根节点 `--spin-offset` 作为负 `animation-delay`，让 paused 的动画停在倾斜帧而不是正对相机的平面：随机取 1.1~1.9s（X/Z 20~34°、Y 40~68°）或其镜像 18.1~18.9s；SSR 与首帧统一 1.5s，挂载后由组件随机，播放时从该角度继续转 |
-| 色相 | 面上 `hero-cube-hue 20s linear infinite`（`filter: hue-rotate(0→360deg)`） |
-| 基础过渡 | `transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease`：复位时位移与颜色同为 0.3s，位移末端因贝塞尔的 y 超过 1 而产生过冲回弹 |
-| 推入 | 命中的面加 `is-hot`（`background: #f00e` 瞬时变红）；该线（推入方向上从悬停格到网格边缘的所有小立方体）的 6 个面都加 `is-pushed`（`transition: transform 0.3s ease`）并同步向内平移一个 `--w` |
+| 基础过渡 | `.hero-cube__push` 上 `transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)`：复位时位移 0.3s，末端因贝塞尔的 y 超过 1 而产生过冲回弹；面本身只过渡 `background 0.3s ease` |
+| 推入 | 命中的面加 `is-hot`（`background: #f00e` 瞬时变为固定红色，不再旋转色相）；该线（推入方向上从悬停格到网格边缘的所有小立方体）的 push 层都加 `is-pushed`（`transition: transform 0.3s ease`）并同步向内平移一个 `--w` |
 | 音乐 | 音频解码为 `AudioBuffer` 后用 `AudioBufferSourceNode` 循环播放（Web Audio），点击魔方切换播放/暂停，播放态给根节点加 `is-spinning`；暂停记录播放偏移，继续播放从偏移处接着放 |
-| 节拍推入 | `detectOnsets` 离线计算起音时间（对数短时能量包络 hop 256 / win 1024，起音强度 = 当前帧 − 前 4 帧均值，局部峰值 + 超过前后 0.5s 均值 1.6 倍 + 最小间隔 160ms）；播放中用**采样级精度**的 `audioCtx.currentTime` 算出已渲染位置，减去 `outputLatency` 得到「用户当前听到的位置」，提前 50ms 触发，随机挑一条无重叠的线用 `is-beat` 0.1s 推入，120ms 后松开走 0.24s 回弹。不用 `<audio>` 的 `currentTime`：它几十到几百毫秒才更新一次，推入会成串慢半拍 |
-| 底色 | 所有面统一 `background: #fff1`（约 6% 白，高度透明）+ `backdrop-filter: blur(2px)` 轻微高斯模糊 + 0.5px 四分之一透黑（`#0004`）边框 |
+| 节拍推入 | `detectOnsets` 离线计算起音时间（对数短时能量包络 hop 256 / win 1024，起音强度 = 当前帧 − 前 4 帧均值，局部峰值 + 超过前后 0.5s 均值 1.6 倍 + 最小间隔 160ms）；播放中用**采样级精度**的 `audioCtx.currentTime` 算出已渲染位置，减去 `outputLatency` 得到「用户当前听到的位置」，提前 50ms 触发，随机挑一条无重叠的线用 `is-beat` 0.1s 推入，120ms 后松开走 0.24s 回弹。每个 cell 独立计时，不同线的动画可以重叠且不会互相截断；同一 cell 被新节拍重新命中时重启自己的周期，并用递增 token 让旧定时器失效。不用 `<audio>` 的 `currentTime`：它几十到几百毫秒才更新一次，推入会成串慢半拍 |
+| 底色 | 所有面统一 `background: #fff1`（约 6% 白，高度透明）+ `1px` 约 13% 透黑（`#0002`）边框；不使用 `backdrop-filter`，避免桌面 Chrome 在 3D 自转时对 162 个面反复采样背景而掉帧 |
 | hover 音效 | 命中新面时用 Web Audio 现场合成三声上行「叮叮叮」（A5 → C♯6 → E6，间隔 70ms，每声 0.2s 指数衰减），不引入音频文件；`180ms` 内只响一次；浏览器只在用户手势里允许启动音频，因此在 `window` 的首次 `pointerdown` / `keydown` 上提前解锁上下文，未解锁前 hover 静默不响 |
 | 响应式动画 | 未接入 `prefers-reduced-motion`，与源码行为保持一致 |
 
@@ -119,8 +119,8 @@
 ## 7. 样式约定
 
 - 组件内**不写 `<style>`**，样式统一进 `custom.css`，与本项目其它组件一致。
-- 类名沿用源码语义但加前缀避免冲突：`.container` → `.hero-cube`，`.cube` → `.hero-cube__cube`；新增的归组外壳为 `.hero-cube__cell`。
-- keyframes 同样加前缀：`rotate` → `hero-cube-spin`，`hue-rotate` → `hero-cube-hue`。
+- 类名沿用源码语义但加前缀避免冲突：`.container` → `.hero-cube`，`.cube` → `.hero-cube__cube`；新增的归组外壳为 `.hero-cube__cell`，推入位移层为 `.hero-cube__push`。
+- keyframes 同样加前缀：`rotate` → `hero-cube-spin`。
 - 覆盖 VitePress 默认主题样式时用 `#VPContent` 提高特异性，压过默认主题带 `[data-v-*]` 的规则（与本文件其它覆盖写法一致）。
 
 ## 8. 无障碍与性能
@@ -129,7 +129,9 @@
 - 27 个 cell + 162 个面由 `v-for` 生成，SSG 会把它们渲染进首页 HTML（约 20KB 未压缩，gzip 后极小）；组件只有根节点上的 `pointermove` / `pointerleave` / `click`、`window` 上的一个兜底 `pointermove` 与音频解锁监听，没有逐面监听。
 - 首屏不下载音频：桌面视口（≥960px）挂载 1.5s 后才 `fetch` + 解码一次（解码用 `OfflineAudioContext`，无需用户手势、不触发自动播放警告），移动端不预取；播放中只按采样级时钟查表调度，暂停即 `cancelAnimationFrame`。
 - hover 音效与音频解码共用同一个 `AudioContext`；组件卸载时暂停音频、取消动画帧、关闭上下文。
-- 每个 cell / 面都是独立的合成层动画，数量与源码一致（自转从 162 个面收敛到 27 个 cell），未额外增加。
+- 自转只运行在 27 个 cell 上；162 个面不再永久运行 `hue-rotate` 滤镜动画，也不使用 `backdrop-filter`，避免透明面产生无效滤镜绘制和 3D 运动时的背景重复采样。各面保留透明底色与边框，DOM 数量不变。
+- 不要在 27 个 `.hero-cube__cell` 上加 `will-change: transform`：根节点只有 56px，配合短透视会把 3D 内容放大多倍，每个 cell 单独成层后光栅面积可达上千像素见方，27 层叠加会耗尽分块显存，桌面 Chrome 上出现大片未栅格化的灰色矩形。合成层只能提升到 `.hero-cube` 根节点这一层。
+- 推入位移独立在 `.hero-cube__push`（每 cell 一个，共 27 个）：过渡只插值一个纯平移矩阵，面片保持静态朝向；162 个面同时插值完整 3D 变换再叠加父级自转，是桌面 Chrome 残留像素的另一条来源。
 
 ## 9. 修改指南
 
@@ -137,14 +139,14 @@
 | --- | --- |
 | 调整整体大小 | 只改第 4 节的 `--w`，并同步 `--g`、`perspective`、`border` 三个派生值 |
 | 微调整体位置 | 优先检查 `.image-container` 的 `transform` 是否被恢复；需要固定像素位移时给 `.hero-cube` 加 `translateY()`，不要改 `bottom` / `right`（会破坏中心对齐） |
-| 调整推入距离 | 改 `.hero-cube__cube` 的 `--a` 里 `translate3d()` 中 `var(--px) * var(--w)` 的系数（三个轴同步改） |
-| 调整推入时长 | 改 `.hero-cube__cube.is-pushed` 的 `0.3s` |
+| 调整推入距离 | 改 `.hero-cube__push` 的 `transform` 里 `var(--px) * var(--w)` 的系数（三个轴同步改） |
+| 调整推入时长 | 改 `.hero-cube__push.is-pushed` 的 `0.3s` |
 | 调整复位时长与回弹 | 改基础 `transition` 里 `transform` / `background` 的 `0.3s`；回弹幅度由 `cubic-bezier(0.34, 1.56, 0.64, 1)` 的第二个值（>1 的过冲）决定，去掉回弹把它换成 `ease` 即可 |
 | 调整 hover 范围 | 改组件 `isInsideCube` 里的 `rect.width * 3`（覆盖旋转投影所需半径约为根节点宽度的 3 倍） |
 | 关闭 / 调整音效 | 删掉 `onPointerMove` 里的 `playDing()` 调用即可静音；音高改 `notes` 数组，节奏改 `index * 0.07`，音量改包络峰值 `0.25`，最小触发间隔改 `180` |
 | 换歌 / 换音频路径 | 改组件 `MUSIC_SOURCES` 数组（当前为 jsDelivr 双节点，任意允许跨域 GET 的 mp3 直链都可以，必须带 CORS 头才能 `fetch` 解码）；曲目信息在 `TRACK_TITLE`，根节点 `aria-label` 同步 |
 | 调节拍疏密 | 改 `detectOnsets`：`0.16` 是两次起音的最小间隔（秒），`(sum / count) * 1.6` 是相对局部均值的峰值倍数（调大更稀疏），`value < 0.2` 是起音强度绝对下限 |
-| 调节拍推入的速度与停留 | 推入 / 回弹时长改 `.hero-cube__cube.is-beat` 两条 transition；停留改 `triggerBeatPush` 里 `setTimeout(..., 120)`（松开）与 `380`（清空）；触发提前量改 `startBeatLoop` 里的 `position + 0.05`，听觉对齐由 `audiblePosition` 里的 `outputLatency` 补偿 |
+| 调节拍推入的速度与停留 | 推入 / 回弹时长改 `.hero-cube__push.is-beat` 两条 transition；停留改 `triggerBeatPush` 里 `setTimeout(..., 120)`（松开）与 `380`（清空）；触发提前量改 `startBeatLoop` 里的 `position + 0.05`，听觉对齐由 `audiblePosition` 里的 `outputLatency` 补偿 |
 | 换配色 | 改 `.hero-cube__cube` 的 `background` 与 `.hero-cube__cube.is-hot` 的 `background`，两侧主题共享 |
 | 回退成纯 hover 变色 | 删掉组件的 `active` 状态与两个事件、`is-pushed` / `is-hot` 规则，恢复 `.hero-cube__cube:hover`，并去掉 `pointer-events` 那两条（cell 仍会挡 hover） |
 | 换尺寸断点 | 修改 `custom.css` 里 `959px` / `960px` 两处媒体查询，保持隐藏与补偿成对出现 |

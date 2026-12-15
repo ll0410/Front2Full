@@ -317,7 +317,9 @@
    MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
    源码以 35px 立方体为基准；这里按 --w 等比放大间隙、透视与边框，保持同样的 3D 观感 */
 .hero-cube {
-  --w: 55px;
+  /* 必须取偶数：透视原点落在 --w/2，奇数会让透视原点、cell 偏移、面偏移全部落在半像素上，
+     整数边框在半像素边界被抗锯齿拉成灰线/灰块 */
+  --w: 56px;
   --g: 8px;
   --t: calc(var(--w) + var(--g));
   --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
@@ -327,7 +329,9 @@
   position: relative;
   width: var(--w);
   aspect-ratio: 1;
-  perspective: 189px;
+  /* 近端放大倍数 = 透视距离 / (透视距离 - 立方体半径)，立方体半径约 159px；
+     189px 时放大约 5.8 倍，近端面边框被同倍放大成灰条，这里放宽到约 2.6 倍 */
+  perspective: 260px;
   transform-style: preserve-3d;
   cursor: pointer;
 }
@@ -351,32 +355,56 @@
   animation-play-state: running;
 }
 
-/* 单个面：朝向与推入位移都写在 --a 里；基础过渡负责复位，位移末端带回弹（y 超过 1 的贝塞尔会过冲） */
+/* 推入位移单独一层：面只保留静态朝向，位移交给这一层做过渡，
+   避免 162 个面同时插值完整 3D 变换时与父级自转叠加产生绘制残影 */
+.hero-cube__push {
+  --px: 0;
+  --py: 0;
+  --pz: 0;
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  transform: translate3d(
+    calc(var(--px) * var(--w)),
+    calc(var(--py) * var(--w)),
+    calc(var(--pz) * var(--w))
+  );
+  /* 复位：0.3s 带回弹（y 超过 1 的贝塞尔会过冲） */
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 推入中：0.3s 缓动推入 */
+.hero-cube__push.is-pushed {
+  transition: transform 0.3s ease;
+}
+
+/* 节拍推入：鼓点起音时快速推入（0.1s），松开后用带回弹的 0.24s 复位，比 hover 推入更干脆 */
+.hero-cube__push.is-beat {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hero-cube__push.is-beat.is-pushed {
+  transition: transform 0.1s ease-out;
+}
+
+/* 单个面：只写静态朝向；推入位移已上提到 .hero-cube__push */
 .hero-cube__cube {
   --fz: 0;
   --rx: 0;
   --fx: 0;
   --ry: 0;
   --fy: 0;
-  --px: 0;
-  --py: 0;
-  --pz: 0;
   position: absolute;
   inset: 0;
   background: #fff1;
-  backdrop-filter: blur(2px);
-  border: 0.5px solid #0004;
+  /* 162 个 3D 面使用 backdrop-filter 会让桌面 Chrome 在自转时反复采样背景，造成明显掉帧。
+     边框必须用整数 1px：0.5px 在倾斜面上走次像素抗锯齿，会在立方体轮廓外闪缩出孤立细线，
+     透明度取 #0002 使整体线条明暗与原来的 0.5px #0004 接近 */
+  border: 1px solid #0002;
   pointer-events: auto;
-  animation: hero-cube-hue 20s linear infinite;
-  transition:
-    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background 0.3s ease;
+  transition: background 0.3s ease;
   --a: translateZ(calc(0.5 * var(--w)))
-    translate3d(
-      calc(var(--px) * var(--w)),
-      calc(var(--py) * var(--w)),
-      calc(var(--pz) * var(--w))
-    )
     translateX(calc(var(--x) * var(--t) - 0.5 * var(--fy) * var(--w)))
     translateY(calc(var(--y) * var(--t) - 0.5 * var(--fx) * var(--w)))
     translateZ(
@@ -389,22 +417,8 @@
   transform: var(--a);
 }
 
-/* 推入中：0.3s 缓动推入；未列出 background，被悬停的面瞬时变红 */
-.hero-cube__cube.is-pushed {
-  transition: transform 0.3s ease;
-}
-
 .hero-cube__cube.is-hot {
   background: #f00e;
-}
-
-/* 节拍推入：鼓点起音时快速推入（0.1s），松开后用带回弹的 0.24s 复位，比 hover 推入更干脆 */
-.hero-cube__cube.is-beat {
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.hero-cube__cube.is-beat.is-pushed {
-  transition: transform 0.1s ease-out;
 }
 
 @keyframes hero-cube-spin {
@@ -413,12 +427,6 @@
   }
   to {
     transform: var(--p) rotateZ(360deg) rotateY(720deg) rotateX(360deg);
-  }
-}
-
-@keyframes hero-cube-hue {
-  to {
-    filter: hue-rotate(360deg);
   }
 }
 
