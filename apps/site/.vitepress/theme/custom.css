@@ -318,13 +318,25 @@
 }
 
 .nav-game__bar {
+  /* 顶栏透明覆盖在画布顶部，视觉上游戏画布铺满整个弹窗 */
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 12px 16px 12px 20px;
-  /* 顶栏独立成行位于画布上方，颜色与画布一致，视觉上连成一体且不遮挡游戏画面 */
-  background: var(--vp-c-bg-soft);
+  background: transparent;
+  /* 空白区域不拦截画布的指针事件，保证鼠标在顶栏区域仍能操控高达 */
+  pointer-events: none;
+}
+
+/* 顶栏内的交互元素（提示文字、关闭按钮）恢复指针事件 */
+.nav-game__bar > * {
+  pointer-events: auto;
 }
 
 .nav-game__tip {
@@ -332,30 +344,6 @@
   font-size: 12px;
   line-height: 18px;
   color: var(--vp-c-text-3);
-}
-
-.nav-game__close {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--vp-c-text-2);
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-.nav-game__close:hover {
-  color: var(--vp-c-text-1);
-  background-color: var(--vp-c-default-soft);
 }
 
 .nav-game__stage {
@@ -428,6 +416,41 @@
 .hero-game__hint.is-hidden {
   opacity: 0;
   transform: translate(-50%, 6px);
+}
+
+/* 音效开关：放到原关闭按钮位置（顶栏右侧，透明覆盖在画布上） */
+.hero-game__audio {
+  position: absolute;
+  /* 与原关闭按钮位置对齐：顶栏上 padding 12px / 右 padding 16px */
+  top: 12px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vp-c-bg) 78%, transparent);
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    border-color 0.25s,
+    opacity 0.25s;
+  z-index: 2;
+}
+
+.hero-game__audio:hover {
+  color: var(--vp-c-text-1);
+  background: color-mix(in srgb, var(--vp-c-bg) 94%, transparent);
+  border-color: var(--vp-c-brand-3);
+}
+
+.hero-game__audio.is-muted {
+  opacity: 0.55;
 }
 
 /* ---------- 首页 hero 右侧 3D 立方体 ---------- */
@@ -915,6 +938,12 @@
 
   .nav-game__stage {
     height: clamp(240px, 54vh, 460px);
+  }
+
+  /* 移动端顶栏 padding 收窄为 10px 12px，声音按钮同步对齐到原关闭按钮位置 */
+  .hero-game__audio {
+    top: 10px;
+    right: 12px;
   }
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { GUNDAMS, ZAKUS, type MechSprite } from './mechSprites'
+import { gameAudio } from './gameAudio'
 
 /**
  * 首页 hero 区域的像素机甲小游戏：
@@ -451,6 +452,13 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const containerRef = ref<HTMLDivElement | null>(null)
 const hintVisible = ref(true)
 const isFullscreen = ref(false)
+// 音效开关状态与 gameAudio 单例同步，跨局保留用户偏好
+const audioMuted = ref(gameAudio.isMuted)
+const toggleAudio = () => {
+  // 点击按钮本身也是一次用户手势，顺便解锁音频上下文
+  gameAudio.unlock()
+  audioMuted.value = gameAudio.toggleMuted()
+}
 // 连按两次 F 触发全屏的时间窗口（毫秒）
 const FULLSCREEN_DOUBLE_TAP_MS = 400
 let lastFPressTime = 0
@@ -836,6 +844,8 @@ const updatePointer = (event: PointerEvent) => {
   pointer.x = ((event.clientX - rect.left) / rect.width) * width
   pointer.y = ((event.clientY - rect.top) / rect.height) * height
   following = true
+  // 首次指针事件解锁音频上下文，满足浏览器自动播放策略
+  gameAudio.unlock()
   clampPointer()
 
   if (hintVisible.value) hintVisible.value = false
@@ -1029,6 +1039,8 @@ const spawnBullets = () => {
   const profile = WEAPON_PROFILES[index] ?? WEAPON_PROFILES[0]
   const newBullets = profile(plane, player, extraBulletLines())
   for (const b of newBullets) bullets.push(b)
+  // 一次开火只播一次射击音（多子弹线共享同一次开火），按当前武器选音色
+  gameAudio.shoot(index)
 }
 
 const nextTechName = () => {
@@ -1150,10 +1162,12 @@ const transformPlayer = () => {
   transformCount += 1
   syncBulletColor()
   burst = { age: 0, life: 0.72, spin: Math.random() * Math.PI }
+  gameAudio.transform()
   // 累计变身次数达到 5 的整数倍时，触发一次全屏轰炸
   if (transformCount % BOMBARD_TRANSFORM_COUNT === 0) {
     bombard = { age: 0, life: BOMBARD_DURATION }
     bombardClock = 0
+    gameAudio.bombardStart()
   }
   clampPointer()
   clampPlane()
@@ -1175,10 +1189,16 @@ const handleCollisions = () => {
       ) {
         bullet.hitIds.add(enemy.id)
         enemy.hp -= bullet.damage
+        // 未击落：命中音；击落时改由下面的爆炸音覆盖
+        if (enemy.hp > 0) gameAudio.hit()
         if (enemy.hp <= 0) {
           enemies.splice(e, 1)
           explode(enemy.x, enemy.y)
-          if (Math.random() < DROP_CHANCE) spawnDrop(enemy.x, enemy.y)
+          gameAudio.explode()
+          if (Math.random() < DROP_CHANCE) {
+            spawnDrop(enemy.x, enemy.y)
+            gameAudio.drop()
+          }
           killCount += 1
           if (killCount >= TRANSFORM_KILLS) {
             killCount = 0
@@ -1210,9 +1230,13 @@ const handleCollisions = () => {
     bullets.splice(i, 1)
     const prop = props[propIndex]
     prop.hp -= 1
-    if (prop.hp > 0) continue
+    if (prop.hp > 0) {
+      gameAudio.hitBuilding()
+      continue
+    }
     props.splice(propIndex, 1)
     explode(prop.x, prop.y)
+    gameAudio.explode(true)
     spawnProp()
   }
 }
@@ -1231,6 +1255,7 @@ const handlePlayerCrash = () => {
       enemies.splice(i, 1)
       explode(enemy.x, enemy.y)
       explode(plane.x, plane.y)
+      gameAudio.playerDie()
       respawnClock = RESPAWN_DELAY
       fireClock = 0
       // 爆炸后清空全部增益：射速加成与额外子弹线归零
@@ -1345,10 +1370,12 @@ const update = (dt: number, now: number) => {
         bullet.x = 1
         bullet.vx = Math.abs(bullet.vx)
         bullet.bounces -= 1
+        gameAudio.bounce()
       } else if (bullet.x > width - 1) {
         bullet.x = width - 1
         bullet.vx = -Math.abs(bullet.vx)
         bullet.bounces -= 1
+        gameAudio.bounce()
       }
     }
 
@@ -1425,13 +1452,17 @@ const update = (dt: number, now: number) => {
       for (let i = 0; i < hits; i += 1) {
         explode(Math.random() * width, Math.random() * height)
       }
+      gameAudio.bombardExplosion()
     }
     // 清除全部敌机（不计入击落数、不掉落 logo，单纯清屏）
     for (let i = enemies.length - 1; i >= 0; i -= 1) {
       explode(enemies[i].x, enemies[i].y)
       enemies.splice(i, 1)
     }
-    if (bombard.age >= bombard.life) bombard = null
+    if (bombard.age >= bombard.life) {
+      bombard = null
+      gameAudio.stopBombard()
+    }
   }
 
   if (burst) {
@@ -1955,6 +1986,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stop()
+  gameAudio.dispose()
   resizeObserver?.disconnect()
   intersectionObserver?.disconnect()
   themeObserver?.disconnect()
@@ -1982,6 +2014,47 @@ onBeforeUnmount(() => {
       @pointerdown="updatePointer"
       @pointerleave="onPointerLeave"
     />
+    <button
+      class="hero-game__audio"
+      type="button"
+      :class="{ 'is-muted': audioMuted }"
+      :aria-label="audioMuted ? '开启音效' : '关闭音效'"
+      :title="audioMuted ? '开启音效' : '关闭音效'"
+      @click="toggleAudio"
+    >
+      <svg
+        v-if="!audioMuted"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </svg>
+      <svg
+        v-else
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        <line x1="22" y1="9" x2="16" y2="15" />
+        <line x1="16" y1="9" x2="22" y2="15" />
+      </svg>
+    </button>
     <span class="hero-game__hint" :class="{ 'is-hidden': !hintVisible }">
       Try This Game · Double-tap F for Fullscreen
     </span>
