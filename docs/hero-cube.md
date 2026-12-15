@@ -76,7 +76,7 @@
 | 场景 | 行为 |
 | --- | --- |
 | ≥960px | 立方体在 `.image-container`（高度撑满 hero 文案块）里 flex 居中；`#VPContent .VPHero.has-image .image-container { transform: none }` 去掉 VitePress 给 hero 配图的 `translate(-32px, -32px)` 视觉补偿，避免整体被抬高约 30px |
-| ≤959px | `#VPContent .VPHero.has-image .image { display: none }` 隐藏整个右侧栏；同时把 `.container` 的 `text-align` 恢复为 `left`、`.name` / `.text` / `.tagline` 的 `margin` 归零、`.actions` 的 `justify-content` 恢复为 `flex-start`，保持首页小屏排版与引入组件前完全一致 |
+| ≤959px | `#VPContent .VPHero.has-image .image { display: none }` 隐藏整个右侧栏；同时把 `.container` 的 `text-align` 恢复为 `left`、`.name` / `.text` / `.tagline` 的 `margin` 归零，保持首页小屏排版与引入组件前完全一致（首页 hero 已移除 `.actions` 按钮组，对应规则一并删除） |
 | 横向 | 立方体网格位于 hero 文案右侧，不覆盖标题与标语（实测网格 left 705px > 文案 right 656px） |
 | 纵向 | 网格顶部平均约 130px，hero 文案顶部 144px（视口 1104px 下的实测均值） |
 

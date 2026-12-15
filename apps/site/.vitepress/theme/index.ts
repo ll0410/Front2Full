@@ -3,6 +3,8 @@ import { h } from 'vue'
 import { Button, Input, Select, Dialog } from '@vcl/components'
 import DocBreadcrumb from './components/DocBreadcrumb.vue'
 import NavGameEntry from './components/NavGameEntry.vue'
+import NavSubmenu from './components/NavSubmenu.vue'
+import NavTitleLink from './components/NavTitleLink.vue'
 import HomeColumns from './components/HomeColumns.vue'
 import HeroCube from './components/HeroCube.vue'
 import TopicGrid from './components/TopicGrid.vue'
@@ -15,8 +17,8 @@ export default {
   Layout: () =>
     h(DefaultTheme.Layout, null, {
       'doc-before': () => h(DocBreadcrumb),
-      // 游戏入口悬浮在搜索框旁，挂在布局末尾，不参与导航栏排版
-      'layout-bottom': () => h(NavGameEntry),
+      // 挂在布局末尾的纯行为组件：游戏入口，以及首页标题点击切换主题
+      'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink)],
       // 首页 hero 右侧的装饰性 3D 立方体（仅首页会渲染 VPHero）
       'home-hero-image': () => h(HeroCube)
     }),
@@ -26,6 +28,8 @@ export default {
     if (router) setupRoutePrefetch(router)
     app.component('HomeColumns', HomeColumns)
     app.component('TopicGrid', TopicGrid)
+    // 顶部导航的带二级菜单的一级菜单（导航配置里以 component: 'NavSubmenu' 引用）
+    app.component('NavSubmenu', NavSubmenu)
     app.component('Button', Button)
     app.component('Input', Input)
     app.component('Select', Select)

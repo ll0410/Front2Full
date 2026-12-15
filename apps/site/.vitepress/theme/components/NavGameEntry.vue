@@ -7,8 +7,8 @@ const HeroGame = defineAsyncComponent(() => import('./HeroGame.vue'))
 
 /**
  * 搜索框旁的高达头像游戏入口：
- * 图标悬浮在搜索按钮右边缘外侧，默认被裁在搜索框内不可见；
- * 鼠标悬停（或键盘聚焦）搜索框时图标从左往右滑出，点击后在页面上方打开游戏覆盖层。
+ * 图标悬浮在搜索按钮左边缘外侧，默认被裁在搜索框内不可见；
+ * 鼠标悬停（或键盘聚焦）搜索框时图标从右往左滑出，点击后在页面上方打开游戏覆盖层。
  */
 
 // 头像只截取头部与肩部，让图标接近方形又能看出机型
@@ -186,13 +186,12 @@ const onEntryTransitionEnd = (event: TransitionEvent) => {
 const searchButton = () =>
   document.querySelector<HTMLElement>('#local-search .DocSearch-Button')
 
-// 图标紧贴搜索按钮：桌面端贴右边缘（滑出方向），小屏搜索图标与汉堡按钮相邻，改贴左边缘
+// 图标紧贴搜索按钮左边缘：搜索框位于导航栏右侧，图标向左侧空白处滑出
 const syncPosition = () => {
   const button = searchButton()
   if (!button) return
   const rect = button.getBoundingClientRect()
-  const narrow = window.matchMedia('(max-width: 767px)').matches
-  pos.value = { left: narrow ? rect.left - 40 : rect.right, top: rect.top, height: rect.height }
+  pos.value = { left: rect.left - 40, top: rect.top, height: rect.height }
 }
 
 let hideTimer = 0

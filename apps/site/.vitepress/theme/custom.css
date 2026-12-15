@@ -70,6 +70,35 @@
   filter: invert(1);
 }
 
+/* ---------- 导航栏：专题菜单与搜索框互换位置 ---------- */
+
+/* 默认搜索容器 flex-grow: 1 占满左侧，菜单靠右；
+   互换后菜单占据左侧弹性空间，搜索框回到菜单原来的右侧位置 */
+@media (min-width: 768px) {
+  .VPNavBar .content-body > .VPNavBarMenu {
+    order: -1;
+    flex-grow: 1;
+    padding-left: 24px;
+  }
+
+  .VPNavBar .content-body > .VPNavBarSearch {
+    flex-grow: 0;
+  }
+}
+
+@media (min-width: 960px) {
+  .VPNavBar .content-body > .VPNavBarMenu {
+    padding-left: 32px;
+  }
+}
+
+/* 导航栏主题切换按钮已移除：首页点击站点标题切换明暗（见 NavTitleLink.vue）。
+   768–1279px 时主题切换收在「更多」浮层里，该浮层当前只有主题项，一并隐藏 */
+.VPNavBar .appearance,
+.VPNavBar .extra {
+  display: none;
+}
+
 .vp-doc {
   line-height: 1.75;
 }
@@ -80,7 +109,7 @@
 
 /* ---------- 搜索框旁的高达头像游戏入口 ---------- */
 
-/* 图标悬浮在搜索按钮右边缘外侧；容器裁掉默认位置，收起时完全藏在搜索框内 */
+/* 图标悬浮在搜索按钮左边缘外侧；容器裁掉默认位置，收起时完全藏在搜索框内 */
 .nav-game-reveal {
   position: fixed;
   z-index: 35;
@@ -108,8 +137,8 @@
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
-  /* 默认移到容器左侧之外（被容器裁掉），悬停时滑到 0 位露出 */
-  transform: translateX(-100%);
+  /* 默认移到容器右侧之外（被容器裁掉，藏在搜索框下方），悬停时滑到 0 位露出 */
+  transform: translateX(100%);
   transition:
     transform 0.26s var(--f2f-hover-ease),
     background-color 0.25s;
@@ -156,7 +185,7 @@
   }
 }
 
-/* 触屏设备没有 hover，同样常驻显示在搜索框右侧 */
+/* 触屏设备没有 hover，同样常驻显示在搜索框左侧 */
 @media (hover: none) and (min-width: 768px) {
   .nav-game-reveal {
     visibility: visible;
@@ -465,10 +494,6 @@
   #VPContent .VPHero.has-image .text,
   #VPContent .VPHero.has-image .tagline {
     margin: 0;
-  }
-
-  #VPContent .VPHero.has-image .actions {
-    justify-content: flex-start;
   }
 }
 

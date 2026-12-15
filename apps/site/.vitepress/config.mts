@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 import mathjax3 from 'markdown-it-mathjax3'
 import { fileURLToPath, URL } from 'node:url'
-import { columns } from './data/catalog'
+import { columns, topicPath } from './data/catalog'
 import { buildSidebar } from './utils/sidebar'
 
 // 部署到 GitHub Pages 项目页等子路径时，把 base 改成 '/<repo>/'。
@@ -50,11 +50,19 @@ export default defineConfig({
       level: [2, 3],
       label: '本页目录'
     },
-    // 各专栏平铺在顶部导航，不做下拉折叠。
+    // 各专栏平铺在顶部导航；每个专栏悬停展开二级菜单，列出该专栏下的专题。
     nav: columns.map(column => ({
-      text: column.title,
-      link: `/manual/${column.slug}/`,
-      activeMatch: `/manual/${column.slug}/`
+      component: 'NavSubmenu',
+      props: {
+        text: column.title,
+        link: `/manual/${column.slug}/`,
+        activeMatch: `manual/${column.slug}/`,
+        items: column.topics.map(topic => ({
+          text: topic.title,
+          link: topic.externalUrl ?? topicPath(column.slug, topic.slug),
+          external: Boolean(topic.externalUrl)
+        }))
+      }
     })),
     sidebar: buildSidebar(columns),
     search: {

@@ -49,6 +49,7 @@ const viteQuickStart: Topic = {
 - 卡片会自动带上 `target="_blank"` 与 `rel="noopener noreferrer"`，无需在 Markdown 里手写链接。
 - 不要创建 `apps/site/manual/<column>/<topic>/`：空目录不生成路由，只会留下噪声。
 - 该专题会直接出现在首页与专栏页的专题列表中，并计入卡片统计。
+- 也会自动出现在顶部导航对应专栏的二级菜单里（悬停一级菜单展开），无需手改导航配置；站外专题按 `externalUrl` 新窗口打开。
 
 ## 3. 五步流程
 
