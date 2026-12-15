@@ -204,6 +204,67 @@ function isInsideCube(event: PointerEvent) {
   return dx * dx + dy * dy <= radius * radius
 }
 
+// 磁吸倾斜：指针在立方体范围内时，整体角度朝指针方向轻微偏转
+// 透视只有 260px，倾斜会把近端面的 z 推向 260px 成倍放大，角度超过 10° 容易冒出灰条
+const TILT_MAX = 9
+// 指针偏移达到 2 × 根节点宽度时角度打满，比 hover 保持范围（3 ×）略小，更跟手
+const TILT_RADIUS = 2
+// 每帧向目标角度逼近的比例，形成轻微滞后的磁吸感
+const TILT_EASE = 0.12
+
+let tiltX = 0
+let tiltY = 0
+let targetTiltX = 0
+let targetTiltY = 0
+let tiltFrame = 0
+
+function applyTilt() {
+  rootEl.value?.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`)
+  rootEl.value?.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`)
+}
+
+function tiltTick() {
+  tiltX += (targetTiltX - tiltX) * TILT_EASE
+  tiltY += (targetTiltY - tiltY) * TILT_EASE
+  const done = Math.abs(targetTiltX - tiltX) < 0.01 && Math.abs(targetTiltY - tiltY) < 0.01
+  if (done) {
+    tiltX = targetTiltX
+    tiltY = targetTiltY
+  }
+  applyTilt()
+  if (done) {
+    tiltFrame = 0
+    return
+  }
+  tiltFrame = requestAnimationFrame(tiltTick)
+}
+
+function startTiltLoop() {
+  if (!tiltFrame) tiltFrame = requestAnimationFrame(tiltTick)
+}
+
+// 指针相对立方体中心的位置 → 目标倾斜角；超出磁吸半径时归零
+function trackTilt(event: PointerEvent) {
+  const rect = rootEl.value?.getBoundingClientRect()
+  if (!rect) return
+
+  const dx = event.clientX - (rect.left + rect.width / 2)
+  const dy = event.clientY - (rect.top + rect.height / 2)
+  const radius = rect.width * TILT_RADIUS
+
+  if (dx * dx + dy * dy > radius * radius) {
+    targetTiltX = 0
+    targetTiltY = 0
+  } else {
+    const nx = Math.max(-1, Math.min(1, dx / radius))
+    const ny = Math.max(-1, Math.min(1, dy / radius))
+    // 指针在右 → 右侧面朝观察者转出；指针在下 → 底面朝观察者转出
+    targetTiltY = -nx * TILT_MAX
+    targetTiltX = ny * TILT_MAX
+  }
+  startTiltLoop()
+}
+
 // hover 音效「叮叮叮」：用 Web Audio 现场合成三个上行的短铃音，不额外引入音频文件
 function playDing() {
   const now = performance.now()
@@ -250,10 +311,14 @@ function onPointerMove(event: PointerEvent) {
 function onPointerLeave(event: PointerEvent) {
   if (isInsideCube(event)) return
   active.value = null
+  targetTiltX = 0
+  targetTiltY = 0
+  startTiltLoop()
 }
 
 // 面片滑走后可能不再触发根节点事件，这里兜底：指针移出立方体范围即复位
 function onWindowPointerMove(event: PointerEvent) {
+  trackTilt(event)
   if (!active.value || isInsideCube(event)) return
   active.value = null
 }
@@ -490,6 +555,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onWindowPointerMove)
   window.removeEventListener('pointerdown', unlockAudio)
   window.removeEventListener('keydown', unlockAudio)
+  if (tiltFrame) cancelAnimationFrame(tiltFrame)
+  tiltFrame = 0
   stopBeat()
   bufferSource?.stop()
   bufferSource?.disconnect()
@@ -514,29 +581,31 @@ onBeforeUnmount(() => {
     @keydown.enter.prevent="toggleMusic"
     @keydown.space.prevent="toggleMusic"
   >
-    <div
-      v-for="cell in cells"
-      :key="cell.id"
-      class="hero-cube__cell"
-      aria-hidden="true"
-      :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z }"
-    >
+    <div class="hero-cube__tilt">
       <div
-        class="hero-cube__push"
-        :class="{
-          'is-pushed': cellPush.has(cell.id),
-          'is-beat': beatCells.has(cell.id)
-        }"
-        :style="pushStyleOf(cell.id)"
+        v-for="cell in cells"
+        :key="cell.id"
+        class="hero-cube__cell"
+        aria-hidden="true"
+        :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z }"
       >
         <div
-          v-for="face in cell.faces"
-          :key="face.key"
-          class="hero-cube__cube"
-          :class="{ 'is-hot': face.key === activeKey }"
-          :style="face.style"
-          :data-key="face.key"
-        />
+          class="hero-cube__push"
+          :class="{
+            'is-pushed': cellPush.has(cell.id),
+            'is-beat': beatCells.has(cell.id)
+          }"
+          :style="pushStyleOf(cell.id)"
+        >
+          <div
+            v-for="face in cell.faces"
+            :key="face.key"
+            class="hero-cube__cube"
+            :class="{ 'is-hot': face.key === activeKey }"
+            :style="face.style"
+            :data-key="face.key"
+          />
+        </div>
       </div>
     </div>
   </div>

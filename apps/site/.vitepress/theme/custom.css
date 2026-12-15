@@ -336,6 +336,18 @@
   cursor: pointer;
 }
 
+/* 磁吸倾斜层：只承担整体角度偏移，自转仍在 cell 上。
+   立方体中心位于根节点右下角，所以倾斜原点取 100% 100%；
+   角度由组件写入根节点的 --tilt-x / --tilt-y，平滑过渡由 JS 帧插值负责，这里不加 transition */
+.hero-cube__tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: 100% 100%;
+  pointer-events: none;
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+}
+
 /* 每个网格位置的外壳：承载整体自转。自身是平整盒子，不能拦截面的 hover */
 .hero-cube__cell {
   position: absolute;
