@@ -377,6 +377,40 @@
   transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
 }
 
+/* 入场自转层：挂载后整体绕自身竖直中心轴转一圈（2s，末段减速停下），转完停在随机停靠角度。
+   单独一层而不是改 cell 的 animation 时长：CSS 动画改时长不重启，当前时间按秒保留，
+   停在哪个角度不可控；cell 上那条 20s 动画还要留给播放 / 暂停使用 */
+.hero-cube__intro {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  /* 网格几何中心落在根节点 (0.5w, 0.5w, -0.5w)：cell 的 --p 位移把网格中心从盒子右下角
+     移到根节点中心，再沿 z 后退半个身位。原点必须取这个点，绕中心轴转才是在原地自转，
+     取 50% 50% 0 会让立方体绕着前方一条轴公转、在画面里游走 */
+  transform-origin: 50% 50% calc(var(--w) * -0.5);
+  pointer-events: none;
+}
+
+/* 入场自转：绕 Y 轴（竖直中心轴）转一圈 2s，末段减速到 0 再停下（不会突然刹住）；
+   跑完停在 360°（外观与 0° 一致，移除动画也不跳）。
+   入场期间用户点击时 is-intro-frozen 把它停在当前角度，交给播放态继续转 */
+.hero-cube.is-intro .hero-cube__intro {
+  animation: hero-cube-intro 2s cubic-bezier(0.2, 0.7, 0.25, 1) 1 forwards;
+}
+
+.hero-cube.is-intro-frozen .hero-cube__intro {
+  animation-play-state: paused;
+}
+
+@keyframes hero-cube-intro {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
 /* 每个网格位置的外壳：承载整体自转。自身是平整盒子，不能拦截面的 hover */
 .hero-cube__cell {
   position: absolute;

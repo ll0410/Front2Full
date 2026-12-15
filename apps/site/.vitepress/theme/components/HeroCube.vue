@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
  * 这里把每个网格位置的 6 个面包进一个 cell：cell 承载整体自转，
  * 面只做局部朝向与推入位移，这样面的 transform 不被动画占用，才能用 transition 做推入/回位。
  *
- * 默认静止；点击魔方开始自转并播放音乐（Enter / Space 也可触发），
+ * 挂载后先入场自转一圈（2s，末段减速停下）停在随机倾斜角度；点击魔方开始自转并播放音乐（Enter / Space 也可触发），
  * 同时离线分析整首音频的起音（onset）时间，按播放进度调度方块自动推入与回弹，推入点精确踩在鼓点上。
  */
 
@@ -162,6 +162,10 @@ function pushStyleOf(cellId: string) {
 
 const rootEl = ref<HTMLElement | null>(null)
 const isPlaying = ref(false)
+
+// 入场自转：挂载后整体转一圈（2s，末段减速）再停住，回到随机停靠角度。
+// 用户提前点击时冻结在当前角度（动画暂停），交给播放态继续转，避免角度跳变。
+const introPhase = ref<'idle' | 'running' | 'frozen'>('idle')
 
 // 静止时的停靠角度（秒，映射为自转动画的负 delay）。自转 20s 一圈：X/Z 18°/s、Y 36°/s，
 // 1.1~1.9s 对应 X/Z 20~34°、Y 40~68°，18.1~18.9s 是它的镜像；两个区间随机取，
@@ -511,6 +515,9 @@ function stopSource() {
 
 // 点击魔方切换播放：播放 → 开始自转 + 节拍推入；暂停 → 停转并把方块收回
 async function toggleMusic() {
+  // 入场自转还没走完时点击，冻结在当前角度交给播放态，避免旋转被抹掉产生跳变
+  if (introPhase.value === 'running') introPhase.value = 'frozen'
+
   if (isPlaying.value) {
     stopSource()
     isPlaying.value = false
@@ -542,6 +549,7 @@ async function toggleMusic() {
 
 onMounted(() => {
   spinOffset.value = randomSpinOffset()
+  introPhase.value = 'running'
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
@@ -570,7 +578,11 @@ onBeforeUnmount(() => {
   <div
     ref="rootEl"
     class="hero-cube"
-    :class="{ 'is-spinning': isPlaying }"
+    :class="{
+      'is-spinning': isPlaying,
+      'is-intro': introPhase !== 'idle',
+      'is-intro-frozen': introPhase === 'frozen'
+    }"
     :style="{ '--spin-offset': spinOffset }"
     role="button"
     tabindex="0"
@@ -582,29 +594,31 @@ onBeforeUnmount(() => {
     @keydown.space.prevent="toggleMusic"
   >
     <div class="hero-cube__tilt">
-      <div
-        v-for="cell in cells"
-        :key="cell.id"
-        class="hero-cube__cell"
-        aria-hidden="true"
-        :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z }"
-      >
+      <div class="hero-cube__intro">
         <div
-          class="hero-cube__push"
-          :class="{
-            'is-pushed': cellPush.has(cell.id),
-            'is-beat': beatCells.has(cell.id)
-          }"
-          :style="pushStyleOf(cell.id)"
+          v-for="cell in cells"
+          :key="cell.id"
+          class="hero-cube__cell"
+          aria-hidden="true"
+          :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z }"
         >
           <div
-            v-for="face in cell.faces"
-            :key="face.key"
-            class="hero-cube__cube"
-            :class="{ 'is-hot': face.key === activeKey }"
-            :style="face.style"
-            :data-key="face.key"
-          />
+            class="hero-cube__push"
+            :class="{
+              'is-pushed': cellPush.has(cell.id),
+              'is-beat': beatCells.has(cell.id)
+            }"
+            :style="pushStyleOf(cell.id)"
+          >
+            <div
+              v-for="face in cell.faces"
+              :key="face.key"
+              class="hero-cube__cube"
+              :class="{ 'is-hot': face.key === activeKey }"
+              :style="face.style"
+              :data-key="face.key"
+            />
+          </div>
         </div>
       </div>
     </div>
