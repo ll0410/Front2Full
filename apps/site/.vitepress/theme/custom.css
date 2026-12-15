@@ -91,6 +91,9 @@
   /* 专题卡片 hover 过渡：统一使用缓入缓出的曲线，避免颜色切换时的跳变闪烁 */
   --f2f-hover-duration: 0.36s;
   --f2f-hover-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 导航栏滚动毛玻璃：画布色 72% 不透明，配合 backdrop-filter 模糊背后内容 */
+  --f2f-nav-glass-bg: rgba(245, 246, 242, 0.72);
 }
 
 .dark {
@@ -147,6 +150,9 @@
   --f2f-card-hover-title: #17210d;
   --f2f-card-hover-desc: rgba(23, 33, 13, 0.78);
   --f2f-card-hover-meta: rgba(23, 33, 13, 0.6);
+
+  /* 深色画布 72% 不透明，滚动时毛玻璃 */
+  --f2f-nav-glass-bg: rgba(17, 18, 20, 0.72);
 }
 
 /* 文本选中：参考站的亮青柠标签效果 */
@@ -187,6 +193,24 @@
 .VPNavBar .appearance,
 .VPNavBar .extra {
   display: none;
+}
+
+/* ---------- 导航栏：滚动时透明毛玻璃 ---------- */
+/* VitePress 用 .VPNavBar 上的 .top class 标记「页面在顶部」：滚动后失去 .top，
+   并把导航栏背景设为不透明 --vp-nav-bg-color。这里改为半透明画布色 + backdrop-filter 模糊。
+   毛玻璃统一挂在根 .VPNavBar（占满整条导航栏宽度，含左侧标题区），
+   再清空 .content-body / .title 的背景，避免与根叠加造成双重模糊。
+   用 #app 前缀提升特异性以覆盖 VitePress 组件的 scoped 样式；
+   排除 .screen-open（移动端菜单展开），保持菜单头不透明清晰。 */
+#app .VPNavBar:not(.top):not(.screen-open) {
+  background-color: var(--f2f-nav-glass-bg);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  backdrop-filter: saturate(160%) blur(12px);
+}
+
+#app .VPNavBar:not(.top):not(.screen-open) .content-body,
+#app .VPNavBar:not(.top):not(.screen-open) .title {
+  background-color: transparent;
 }
 
 .vp-doc {
