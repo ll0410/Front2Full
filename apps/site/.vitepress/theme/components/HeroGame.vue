@@ -488,8 +488,8 @@ let invincibleClock = 0
 let walkClock = 0
 
 const palette = {
-  accent: '#18794e',
-  bullet: '#18794e',
+  accent: '#10b981',
+  bullet: '#10b981',
   label: '#7f8f9c',
   bg: '#ffffff'
 }
@@ -541,7 +541,7 @@ const extraBulletLines = () =>
 
 const readPalette = () => {
   const styles = getComputedStyle(document.documentElement)
-  const accent = styles.getPropertyValue('--vp-c-brand-1').trim() || '#18794e'
+  const accent = styles.getPropertyValue('--vp-c-brand-1').trim() || '#10b981'
   palette.accent = accent
   palette.label = styles.getPropertyValue('--vp-c-text-3').trim() || '#7f8f9c'
   // 站点主题背景色，全屏时用它填充画布，保持与页面一致

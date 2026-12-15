@@ -1,28 +1,32 @@
 /**
  * Front2Full 主题变量与组件样式
- * 配色与 pinia.vuejs.org 一致：
- *   light 品牌色为绿色系、dark 品牌色为黄色系，主按钮两态均为黄色。
+ * 品牌色取自 LeaferJS 的绿色（#10b981 / #34d399），明暗两套主题共用同一组品牌色，
+ * 文字品牌色不做深浅区分。
  */
 
 :root {
-  --vp-c-brand-1: #18794e;
-  --vp-c-brand-2: #299764;
-  --vp-c-brand-3: #30a46c;
-  --vp-c-brand-soft: rgba(16, 185, 129, 0.14);
+  --vp-c-brand-1: #10b981;
+  --vp-c-brand-2: #34d399;
+  --vp-c-brand-3: #10b981;
+  --vp-c-brand-soft: rgba(16, 185, 129, 0.1);
 
-  /* 主按钮：Pinia 的黄色按钮，深色文字保证对比度 */
-  --vp-button-brand-border: #ecb732;
-  --vp-button-brand-text: #111827;
-  --vp-button-brand-bg: #ffd859;
-  --vp-button-brand-hover-border: #f7d336;
-  --vp-button-brand-hover-text: #0d121b;
-  --vp-button-brand-hover-bg: #f7d336;
-  --vp-button-brand-active-border: #ecb732;
-  --vp-button-brand-active-text: #0d121b;
-  --vp-button-brand-active-bg: #ffd859;
+  /* 搜索命中高亮与 LeaferJS 一致：底色透明，命中文字用品牌绿 */
+  --vp-local-search-highlight-bg: transparent;
+  --vp-local-search-highlight-text: #10b981;
+
+  /* 主按钮：品牌绿底 + 白色文字 */
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-bg: #10b981;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-bg: #34d399;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-bg: #10b981;
 
   --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(292deg, #52ce63 50%, #8ae99c);
+  --vp-home-hero-name-background: linear-gradient(30deg, #32cd79, #32cd79, #5fd837, #faf339);
 
   --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
     'Microsoft YaHei', sans-serif;
@@ -43,26 +47,24 @@
 }
 
 .dark {
-  --vp-c-brand-1: #ffd859;
-  --vp-c-brand-2: #f7d336;
-  --vp-c-brand-3: #dec96e;
-  --vp-c-brand-soft: rgba(16, 185, 129, 0.16);
+  /* 暗色背景参考 docs.lottiefiles.com：中性灰阶（neutral-950 → 900），
+     背景 #0a0a0a、卡片/浮层 #171717、代码块更深接近纯黑 */
+  --vp-c-bg: #0a0a0a;
+  --vp-c-bg-alt: #0a0a0a;
+  --vp-c-bg-soft: #171717;
+  --vp-c-bg-elv: #171717;
+  --vp-c-text-1: #fafafa;
+  --vp-c-text-2: #a1a1a1;
+  --vp-c-text-3: #737373;
+  --vp-c-border: rgba(255, 255, 255, 0.14);
+  --vp-c-divider: rgba(255, 255, 255, 0.1);
+  --vp-code-block-bg: #000000;
 
-  /* Pinia 的暗色背景偏藏青，而非 VitePress 默认的中性黑 */
-  --vp-c-bg: #111827;
-  --vp-c-bg-alt: #0d121b;
-  --vp-c-bg-soft: #161f32;
-  --vp-c-bg-elv: #161f32;
-  --vp-c-text-1: #d9e6eb;
-  --vp-c-divider: #2e2e32;
-
-  /* 暗色模式下 hover 反转为主题黄色卡片，文字改用深色 */
-  --f2f-card-bg-hover: #ffd859;
+  /* 暗色模式下 hover 反转为主题绿色卡片，文字改用深色 */
+  --f2f-card-bg-hover: #10b981;
   --f2f-card-hover-title: #0d121b;
   --f2f-card-hover-desc: rgba(13, 18, 27, 0.78);
   --f2f-card-hover-meta: rgba(13, 18, 27, 0.6);
-
-  --vp-home-hero-name-background: linear-gradient(78deg, #f7d336 30%, #8ae99c);
 }
 
 /* logo 原图为深色，暗色模式下反转让其在深色导航栏上可见 */
