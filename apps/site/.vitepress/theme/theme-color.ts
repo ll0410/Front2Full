@@ -1,8 +1,8 @@
 /**
  * 独立窗口标题栏颜色跟随站点主题。
- * 读取 --vp-c-bg（浅色 #ffffff / 深色 #0a0a0a），随 html.dark 变化同步到所有 theme-color meta。
+ * 读取 --vp-c-bg（浅色 #f5f6f2 / 深色 #111214），随 html.dark 变化同步到所有 theme-color meta。
  */
-const FALLBACK = { light: '#ffffff', dark: '#0a0a0a' }
+const FALLBACK = { light: '#f5f6f2', dark: '#111214' }
 
 export function setupThemeColor() {
   if (typeof document === 'undefined') return

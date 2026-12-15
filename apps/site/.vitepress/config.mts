@@ -39,8 +39,8 @@ export default defineConfig({
   },
   head: [
     // 首屏（JS 未执行前）按系统偏好给一版正确颜色，避免独立窗口标题栏闪一下
-    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#ffffff' }],
-    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0a0a0a' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f5f6f2' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#111214' }],
     ['link', { rel: 'manifest', href: `${base}manifest.webmanifest` }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }]
   ],

@@ -260,16 +260,16 @@ type Prop = {
 
 // 背景装饰：随机大小与高度的长方形城市写字楼，黑色剪影 + 白色窗户镂空
 // o 楼体/描边，l 亮窗，d 暗窗（熄灯）
-// 颜色随深浅主题切换：浅色模式下用浅灰楼体 + 深色窗洞，避免过重
+// 颜色随深浅主题切换，取站点主题的两套中性色：深色用画布/米白/分割线，浅色用暖灰 + 墨绿
 const BUILDING_COLORS: Record<string, string> = {
-  o: '#1a1a1a',
-  l: '#ffffff',
-  d: '#444444'
+  o: '#1b1d20',
+  l: '#f5f6f2',
+  d: '#3d424a'
 }
 
 const BUILDING_PALETTES = {
-  dark: { o: '#1a1a1a', l: '#ffffff', d: '#444444' },
-  light: { o: '#c2c2c2', l: '#3a3a3a', d: '#9a9a9a' }
+  dark: { o: '#1b1d20', l: '#f5f6f2', d: '#3d424a' },
+  light: { o: '#c9cdc2', l: '#3a4034', d: '#9aa093' }
 }
 
 // 生成一栋写字楼：参考城市剪影风格，黑色楼体上开出规则的白色窗户
@@ -488,10 +488,10 @@ let invincibleClock = 0
 let walkClock = 0
 
 const palette = {
-  accent: '#10b981',
-  bullet: '#10b981',
-  label: '#7f8f9c',
-  bg: '#ffffff'
+  accent: '#c8f560',
+  bullet: '#c8f560',
+  label: '#6b7266',
+  bg: '#f5f6f2'
 }
 
 let ctx: CanvasRenderingContext2D | null = null
@@ -541,11 +541,11 @@ const extraBulletLines = () =>
 
 const readPalette = () => {
   const styles = getComputedStyle(document.documentElement)
-  const accent = styles.getPropertyValue('--vp-c-brand-1').trim() || '#10b981'
+  const accent = styles.getPropertyValue('--vp-c-brand-1').trim() || '#c8f560'
   palette.accent = accent
-  palette.label = styles.getPropertyValue('--vp-c-text-3').trim() || '#7f8f9c'
+  palette.label = styles.getPropertyValue('--vp-c-text-3').trim() || '#6b7266'
   // 站点主题背景色，全屏时用它填充画布，保持与页面一致
-  palette.bg = styles.getPropertyValue('--vp-c-bg').trim() || '#ffffff'
+  palette.bg = styles.getPropertyValue('--vp-c-bg').trim() || '#f5f6f2'
   // 根据当前深浅主题切换写字楼配色；清空缓存让楼体按新颜色重绘
   const isDark = document.documentElement.classList.contains('dark')
   const bp = isDark ? BUILDING_PALETTES.dark : BUILDING_PALETTES.light

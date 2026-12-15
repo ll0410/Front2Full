@@ -1,32 +1,79 @@
 /**
  * Front2Full 主题变量与组件样式
- * 品牌色取自 LeaferJS 的绿色（#10b981 / #34d399），明暗两套主题共用同一组品牌色，
- * 文字品牌色不做深浅区分。
+ * 配色取自参考站（VibeFather AI 工具目录 Demo）的暗色设计：
+ * 画布 #111214、浮层 #1b1d20、高浮层 #25282d，主文字米白 #f5f6f2、次要文字 #b5b9c1，
+ * 分割线 #3d424a，荧光青柠 #c8f560（hover #d5f87f）、淡紫 #b9a6ff、
+ * 青柠块上的墨绿文字 #17210d，错误色 #ff9e9e。
+ * 浅色模式由同一套色板反相派生：米白画布 + 墨绿文字，青柠压深成橄榄青柠用于文字，
+ * 实心青柠块仍配墨绿文字，保留参考站「亮青柠 + 深墨字」的强调关系。
  */
 
 :root {
-  --vp-c-brand-1: #10b981;
-  --vp-c-brand-2: #34d399;
-  --vp-c-brand-3: #10b981;
-  --vp-c-brand-soft: rgba(16, 185, 129, 0.1);
+  /* 浅色：米白画布（参考站主文字色）+ 墨绿文字（参考站 ink） */
+  --vp-c-bg: #f5f6f2;
+  --vp-c-bg-alt: #eef0e9;
+  --vp-c-bg-soft: #e9ebe3;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-text-1: #17210d;
+  --vp-c-text-2: #49503f;
+  --vp-c-text-3: #6b7266;
+  --vp-c-border: #d6d9cd;
+  --vp-c-divider: #e1e3da;
+  --vp-c-gutter: #e1e3da;
+  --vp-code-block-bg: #eceee6;
 
-  /* 搜索命中高亮与 LeaferJS 一致：底色透明，命中文字用品牌绿 */
-  --vp-local-search-highlight-bg: transparent;
-  --vp-local-search-highlight-text: #10b981;
+  /* 中性灰阶：把参考站的中性深色阶反向映射到浅色 */
+  --vp-c-gray-1: #cfd3c7;
+  --vp-c-gray-2: #dde0d5;
+  --vp-c-gray-3: #e9ebe3;
+  --vp-c-gray-soft: rgba(23, 33, 13, 0.06);
 
-  /* 主按钮：品牌绿底 + 白色文字 */
+  /* 品牌青柠：文字用的青柠压深到 #54720c，保证米白底上对比度 ≥ 4.5:1；
+     solid 色块（按钮/命中高亮）仍用参考站的亮青柠 #c8f560 + 墨绿文字 */
+  --vp-c-brand-1: #54720c;
+  --vp-c-brand-2: #5a7a0e;
+  --vp-c-brand-3: #c8f560;
+  --vp-c-brand-soft: rgba(200, 245, 96, 0.32);
+
+  /* 语义色同样落到这套色板上：成功=青柠、重要=淡紫、危险=参考站的错误色 */
+  --vp-c-green-1: #4c6a10;
+  --vp-c-green-2: #5a7a0e;
+  --vp-c-green-3: #c8f560;
+  --vp-c-green-soft: rgba(200, 245, 96, 0.32);
+
+  --vp-c-purple-1: #5b4fb0;
+  --vp-c-purple-2: #6a5cc4;
+  --vp-c-purple-3: #b9a6ff;
+  --vp-c-purple-soft: rgba(185, 166, 255, 0.24);
+
+  --vp-c-yellow-1: #7a5a00;
+  --vp-c-yellow-2: #8a6600;
+  --vp-c-yellow-3: #f2c14e;
+  --vp-c-yellow-soft: rgba(242, 193, 78, 0.2);
+
+  --vp-c-red-1: #b0342f;
+  --vp-c-red-2: #c24540;
+  --vp-c-red-3: #ff9e9e;
+  --vp-c-red-soft: rgba(255, 158, 158, 0.28);
+
+  /* 搜索命中：亮青柠底 + 墨绿文字（参考站的青柠标签） */
+  --vp-local-search-highlight-bg: #c8f560;
+  --vp-local-search-highlight-text: #17210d;
+
+  /* 主按钮：亮青柠底 + 墨绿文字，hover 用参考站的 #d5f87f */
   --vp-button-brand-border: transparent;
-  --vp-button-brand-text: #ffffff;
-  --vp-button-brand-bg: #10b981;
+  --vp-button-brand-text: #17210d;
+  --vp-button-brand-bg: #c8f560;
   --vp-button-brand-hover-border: transparent;
-  --vp-button-brand-hover-text: #ffffff;
-  --vp-button-brand-hover-bg: #34d399;
+  --vp-button-brand-hover-text: #17210d;
+  --vp-button-brand-hover-bg: #d5f87f;
   --vp-button-brand-active-border: transparent;
-  --vp-button-brand-active-text: #ffffff;
-  --vp-button-brand-active-bg: #10b981;
+  --vp-button-brand-active-text: #17210d;
+  --vp-button-brand-active-bg: #b6e94a;
 
+  /* 浅色下 hero 标题：橄榄青柠 → 深淡紫，避免亮色在米白底上失去对比度 */
   --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(30deg, #32cd79, #32cd79, #5fd837, #faf339);
+  --vp-home-hero-name-background: linear-gradient(30deg, #54720c, #5b4fb0);
 
   --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
     'Microsoft YaHei', sans-serif;
@@ -35,11 +82,11 @@
   --f2f-card-radius: 12px;
   --f2f-card-border: var(--vp-c-border);
   --f2f-card-bg: var(--vp-c-bg-soft);
-  /* 浅色模式下 hover 反转为深色卡片（沿用暗色主题的深色底与浅色文字） */
-  --f2f-card-bg-hover: #0d121b;
-  --f2f-card-hover-title: #d9e6eb;
-  --f2f-card-hover-desc: #98a6b3;
-  --f2f-card-hover-meta: #7f8f9c;
+  /* 浅色模式下 hover 反转为参考站的深色画布卡片 */
+  --f2f-card-bg-hover: #111214;
+  --f2f-card-hover-title: #f5f6f2;
+  --f2f-card-hover-desc: #b5b9c1;
+  --f2f-card-hover-meta: #8a909a;
 
   /* 专题卡片 hover 过渡：统一使用缓入缓出的曲线，避免颜色切换时的跳变闪烁 */
   --f2f-hover-duration: 0.36s;
@@ -47,24 +94,65 @@
 }
 
 .dark {
-  /* 暗色背景参考 docs.lottiefiles.com：中性灰阶（neutral-950 → 900），
-     背景 #0a0a0a、卡片/浮层 #171717、代码块更深接近纯黑 */
-  --vp-c-bg: #0a0a0a;
-  --vp-c-bg-alt: #0a0a0a;
-  --vp-c-bg-soft: #171717;
-  --vp-c-bg-elv: #171717;
-  --vp-c-text-1: #fafafa;
-  --vp-c-text-2: #a1a1a1;
-  --vp-c-text-3: #737373;
-  --vp-c-border: rgba(255, 255, 255, 0.14);
-  --vp-c-divider: rgba(255, 255, 255, 0.1);
-  --vp-code-block-bg: #000000;
+  /* 深色：直接采用参考站原色阶，画布 → 浮层 → 高浮层逐级提亮 */
+  --vp-c-bg: #111214;
+  --vp-c-bg-alt: #111214;
+  --vp-c-bg-soft: #1b1d20;
+  --vp-c-bg-elv: #25282d;
+  --vp-c-text-1: #f5f6f2;
+  --vp-c-text-2: #b5b9c1;
+  --vp-c-text-3: #8a909a;
+  --vp-c-border: #3d424a;
+  --vp-c-divider: #2a2d32;
+  --vp-c-gutter: #1b1d20;
+  --vp-code-block-bg: #0b0c0e;
 
-  /* 暗色模式下 hover 反转为主题绿色卡片，文字改用深色 */
-  --f2f-card-bg-hover: #10b981;
-  --f2f-card-hover-title: #0d121b;
-  --f2f-card-hover-desc: rgba(13, 18, 27, 0.78);
-  --f2f-card-hover-meta: rgba(13, 18, 27, 0.6);
+  /* 中性灰阶：参考站的 raised / line 层 */
+  --vp-c-gray-1: #3d424a;
+  --vp-c-gray-2: #31353b;
+  --vp-c-gray-3: #25282d;
+  --vp-c-gray-soft: rgba(181, 185, 193, 0.14);
+
+  /* 品牌青柠：深色下直接用参考站的亮青柠 */
+  --vp-c-brand-1: #c8f560;
+  --vp-c-brand-2: #d5f87f;
+  --vp-c-brand-3: #c8f560;
+  --vp-c-brand-soft: rgba(200, 245, 96, 0.14);
+
+  --vp-c-green-1: #c8f560;
+  --vp-c-green-2: #d5f87f;
+  --vp-c-green-3: #c8f560;
+  --vp-c-green-soft: rgba(200, 245, 96, 0.16);
+
+  --vp-c-purple-1: #b9a6ff;
+  --vp-c-purple-2: #cbbdff;
+  --vp-c-purple-3: #b9a6ff;
+  --vp-c-purple-soft: rgba(185, 166, 255, 0.16);
+
+  --vp-c-yellow-1: #f2c14e;
+  --vp-c-yellow-2: #f7d27a;
+  --vp-c-yellow-3: #e0a92f;
+  --vp-c-yellow-soft: rgba(242, 193, 78, 0.16);
+
+  --vp-c-red-1: #ff9e9e;
+  --vp-c-red-2: #ffb8b8;
+  --vp-c-red-3: #ff9e9e;
+  --vp-c-red-soft: rgba(255, 158, 158, 0.14);
+
+  /* 深色下 hero 标题直接用亮青柠 → 淡紫 */
+  --vp-home-hero-name-background: linear-gradient(30deg, #c8f560, #b9a6ff);
+
+  /* 深色模式下 hover 反转为亮青柠卡片，文字改用墨绿 */
+  --f2f-card-bg-hover: #c8f560;
+  --f2f-card-hover-title: #17210d;
+  --f2f-card-hover-desc: rgba(23, 33, 13, 0.78);
+  --f2f-card-hover-meta: rgba(23, 33, 13, 0.6);
+}
+
+/* 文本选中：参考站的亮青柠标签效果 */
+::selection {
+  background: #c8f560;
+  color: #17210d;
 }
 
 /* logo 原图为深色，暗色模式下反转让其在深色导航栏上可见 */
@@ -494,8 +582,9 @@
   transform: var(--a);
 }
 
+/* 悬停高亮面：改用主题的亮青柠（原来是红色，与新的强调色不统一） */
 .hero-cube__cube.is-hot {
-  background: #f00e;
+  background: rgba(200, 245, 96, 0.92);
 }
 
 @keyframes hero-cube-spin {
