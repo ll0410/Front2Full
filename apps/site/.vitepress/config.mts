@@ -37,6 +37,8 @@ export default defineConfig({
       md.use(mathjax3)
     }
   },
+  // 默认深色主题；用户手动切换后由 VitePress 写入 localStorage，之后以用户偏好为准
+  appearance: 'dark',
   head: [
     // 首屏（JS 未执行前）按系统偏好给一版正确颜色，避免独立窗口标题栏闪一下
     ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f5f6f2' }],
