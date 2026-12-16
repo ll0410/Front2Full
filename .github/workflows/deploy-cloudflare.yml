@@ -34,7 +34,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # wrangler@4 要求 Node ≥ 22.19，故用 24（也消除 Node 20 废弃警告）
+          node-version: 24
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
