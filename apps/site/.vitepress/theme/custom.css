@@ -79,13 +79,13 @@
   --vp-home-hero-name-color: transparent;
   --vp-home-hero-name-background: linear-gradient(30deg, #54720c, #5b4fb0);
 
-  /* hero 站点名翻卡的背面（白纸 + 主题紫字）：黑白两套主题都用同一组值，
-     因为背面固定是白纸，紫色必须用压深过的 #5b4fb0 才能在白底上够对比 */
+  /* hero 站点名翻卡的背面（白纸 + 品牌青柠）：黑白两套主题都用同一组值。
+     白纸上直接用亮青柠 #c8f560 作字对比度不足，沿用项目约定改用压深青柠 #54720c；
+     填充铺满后底色变亮青柠，字再转墨绿 #17210d（与主按钮一致） */
   --f2f-hero-back-bg: #ffffff;
-  --f2f-hero-back-fg: #5b4fb0;
-  /* 翻转完成后自下而上铺满背面的主题色，以及铺满后的文字色 */
-  --f2f-hero-back-fill: #5b4fb0;
-  --f2f-hero-back-fill-fg: #ffffff;
+  --f2f-hero-back-fg: #54720c;
+  --f2f-hero-back-fill: #c8f560;
+  --f2f-hero-back-fill-fg: #17210d;
 
   --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
     'Microsoft YaHei', sans-serif;
@@ -187,7 +187,7 @@
 }
 
 /* hero 站点名做成「纸片翻卡」：正面亮青柠底站点名，hover 时整块绕 Y 轴翻 180°，
-   背面是白纸底 + 主题紫版本号。底色从 .name 移到正面层，翻转过程中才不会露出静止的色块 */
+   背面是白纸底 + 品牌青柠版本号。底色从 .name 移到正面层，翻转过程中才不会露出静止的色块 */
 #VPContent .VPHero .name {
   background: transparent;
   -webkit-background-clip: border-box;
@@ -228,7 +228,7 @@
   background: #c8f560;
 }
 
-/* 背面：白纸底，版本号用主题紫。
+/* 背面：白纸底，版本号用品牌青柠（压深版，保证白底可读）。
    不加 box-shadow：阴影挂在 3D 旋转元素上会跟着透视缩放，翻转时看起来像在抖。
    翻转完成后由 ::before 用主题色自下而上铺满（overflow: hidden 裁掉初始位移到框外的填充层） */
 #VPContent .VPHero .name .f2f-hero-back {
