@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { GUNDAMS, ZAKUS, type MechSprite } from './mechSprites'
 import { gameAudio } from './gameAudio'
+import { gameBgm } from './gameBgm'
+import HeroGameStart from './HeroGameStart.vue'
 
 /**
  * 首页 hero 区域的像素机甲小游戏：
@@ -450,7 +452,11 @@ const ALL_ZAKUS = ZAKUS.map(prepare)
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const containerRef = ref<HTMLDivElement | null>(null)
-const hintVisible = ref(true)
+// 启动界面按空格后才开始游戏；未开始时只滚动背景楼体
+const started = ref(false)
+const hintVisible = ref(false)
+// 底部提示的自动隐藏计时器，开局后才启动
+let hintTimer = 0
 const isFullscreen = ref(false)
 // 音效开关状态与 gameAudio 单例同步，跨局保留用户偏好
 const audioMuted = ref(gameAudio.isMuted)
@@ -458,6 +464,18 @@ const toggleAudio = () => {
   // 点击按钮本身也是一次用户手势，顺便解锁音频上下文
   gameAudio.unlock()
   audioMuted.value = gameAudio.toggleMuted()
+  gameBgm.setMuted(audioMuted.value)
+}
+// 启动界面按空格后正式开局：解锁音频、恢复底部提示，游戏逻辑从下一帧开始
+const beginGame = () => {
+  if (started.value) return
+  started.value = true
+  gameAudio.unlock()
+  hintVisible.value = true
+  window.clearTimeout(hintTimer)
+  hintTimer = window.setTimeout(() => {
+    hintVisible.value = false
+  }, 2000)
 }
 // 连按两次 F 触发全屏的时间窗口（毫秒）
 const FULLSCREEN_DOUBLE_TAP_MS = 400
@@ -1268,7 +1286,26 @@ const handlePlayerCrash = () => {
   }
 }
 
+// 背景装饰向下滚动，出界后在顶部重新投放，保持画面一直在动
+// 启动界面（未开局）与正式游戏共用，只滚动楼体不推进其他逻辑
+const scrollProps = (dt: number) => {
+  for (let i = props.length - 1; i >= 0; i -= 1) {
+    const prop = props[i]
+    prop.y += prop.speed * dt
+    if (prop.y - (prop.sprite.height * visualScale) / 2 > height) {
+      props.splice(i, 1)
+      spawnProp()
+    }
+  }
+}
+
 const update = (dt: number, now: number) => {
+  // 启动界面：游戏逻辑不推进，只让背景楼体继续滚动
+  if (!started.value) {
+    scrollProps(dt)
+    return
+  }
+
   walkClock += dt
 
   // 重生与无敌计时
@@ -1386,14 +1423,7 @@ const update = (dt: number, now: number) => {
   }
 
   // 背景装饰向下滚动，出界后在顶部重新投放，保持画面一直在动
-  for (let i = props.length - 1; i >= 0; i -= 1) {
-    const prop = props[i]
-    prop.y += prop.speed * dt
-    if (prop.y - (prop.sprite.height * visualScale) / 2 > height) {
-      props.splice(i, 1)
-      spawnProp()
-    }
-  }
+  scrollProps(dt)
 
   for (let i = enemies.length - 1; i >= 0; i -= 1) {
     const enemy = enemies[i]
@@ -1790,6 +1820,9 @@ const render = () => {
   // 背景装饰（写字楼）
   drawProps()
 
+  // 启动界面：只保留背景楼体滚动，其余游戏元素一律不绘制
+  if (!started.value) return
+
   // 渣古：按剩余血量削掉机体的角
   enemies.forEach((enemy) => {
     const frame = walkFrame(enemy.walkOffset)
@@ -1976,17 +2009,13 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   document.addEventListener('fullscreenchange', onFullscreenChange)
   syncRunning()
-
-  // 初始提示文案 2 秒后自动隐藏
-  const hintTimer = window.setTimeout(() => {
-    hintVisible.value = false
-  }, 2000)
-  onBeforeUnmount(() => window.clearTimeout(hintTimer))
 })
 
 onBeforeUnmount(() => {
+  window.clearTimeout(hintTimer)
   stop()
   gameAudio.dispose()
+  gameBgm.stop()
   resizeObserver?.disconnect()
   intersectionObserver?.disconnect()
   themeObserver?.disconnect()
@@ -2014,6 +2043,7 @@ onBeforeUnmount(() => {
       @pointerdown="updatePointer"
       @pointerleave="onPointerLeave"
     />
+    <HeroGameStart v-if="!started" @start="beginGame" />
     <button
       class="hero-game__audio"
       type="button"

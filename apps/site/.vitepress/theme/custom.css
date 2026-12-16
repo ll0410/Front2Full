@@ -487,6 +487,68 @@
   opacity: 0.55;
 }
 
+/* ---------- 小游戏启动界面 ---------- */
+
+.hero-game-start {
+  position: absolute;
+  inset: 0;
+  /* 低于音效开关（2），启动界面期间仍可点击音效按钮 */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vmin, 20px);
+  /* 毛玻璃遮罩：半透明站点底色 + 背景模糊，虚化仍在滚动的楼体，让启动界面内容更聚焦 */
+  background: color-mix(in srgb, var(--vp-c-bg) 55%, transparent);
+  -webkit-backdrop-filter: saturate(150%) blur(10px);
+  backdrop-filter: saturate(150%) blur(10px);
+}
+
+/* 头像尺寸随窗口自适应：以 vmin 为主，配合上下限 */
+.hero-game-start__avatar {
+  position: relative;
+  width: clamp(88px, 18vmin, 160px);
+  aspect-ratio: 21 / 18;
+}
+
+/* 矢量头像：任意尺寸放大都保持清晰，不会出现马赛克或插值模糊 */
+.hero-game-start__icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 光束画布放大到头像的 2.5 倍，光束长度按画布对角线比例放大且不被裁切 */
+.hero-game-start__fx {
+  position: absolute;
+  inset: -75%;
+  width: 250%;
+  height: 250%;
+  pointer-events: none;
+}
+
+.hero-game-start__hint {
+  margin: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.12em;
+  color: var(--vp-c-text-2);
+  animation: hero-game-start-hint 0.4s ease 0.25s both;
+}
+
+@keyframes hero-game-start-hint {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- 首页 hero 右侧 3D 立方体 ---------- */
 
 /* 来自 Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/polite-dingo-53
