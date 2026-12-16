@@ -37,7 +37,7 @@ export default defineConfig({
       hero.name =
         `<span class="f2f-hero-name">` +
         `<span class="f2f-hero-front">${hero.name}</span>` +
-        `<span class="f2f-hero-back">${appVersion}</span>` +
+        `<span class="f2f-hero-back"><span class="f2f-hero-ver">${appVersion}</span></span>` +
         `</span>`
     }
   },

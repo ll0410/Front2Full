@@ -83,6 +83,9 @@
      因为背面固定是白纸，紫色必须用压深过的 #5b4fb0 才能在白底上够对比 */
   --f2f-hero-back-bg: #ffffff;
   --f2f-hero-back-fg: #5b4fb0;
+  /* 翻转完成后自下而上铺满背面的主题色，以及铺满后的文字色 */
+  --f2f-hero-back-fill: #5b4fb0;
+  --f2f-hero-back-fill-fg: #ffffff;
 
   --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
     'Microsoft YaHei', sans-serif;
@@ -226,13 +229,15 @@
 }
 
 /* 背面：白纸底，版本号用主题紫。
-   不加 box-shadow：阴影挂在 3D 旋转元素上会跟着透视缩放，翻转时看起来像在抖 */
+   不加 box-shadow：阴影挂在 3D 旋转元素上会跟着透视缩放，翻转时看起来像在抖。
+   翻转完成后由 ::before 用主题色自下而上铺满（overflow: hidden 裁掉初始位移到框外的填充层） */
 #VPContent .VPHero .name .f2f-hero-back {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   transform: rotateY(180deg);
   background: var(--f2f-hero-back-bg);
   color: var(--f2f-hero-back-fg);
@@ -240,6 +245,41 @@
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+
+/* 主题色填充层：默认整个压在框下方（translateY(100%)），hover 且翻转结束后升到 100% 高度。
+   离开时不加延迟、快速落回，保证翻回正面时背面已恢复白底 */
+#VPContent .VPHero .name .f2f-hero-back::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--f2f-hero-back-fill);
+  transform: translateY(100%);
+  transition: transform 0.2s ease;
+}
+
+#VPContent .VPHero .name:hover .f2f-hero-back::before,
+#VPContent .VPHero .name:focus-within .f2f-hero-back::before {
+  transform: translateY(0);
+  /* 0.55s 翻转 + 0.05s 间隔后才开始上铺 */
+  transition: transform 0.42s cubic-bezier(0.2, 0.7, 0.25, 1) 0.6s;
+}
+
+/* 版本号压在填充层之上；填充盖过文字时字色同步转白（延迟到填充经过文字中心附近）。
+   关键：-webkit-text-fill-color 不能直接写变量值——它没有过渡、hover 时会立刻变白，
+   填充还没上来就成了白底白字；改成 currentColor 让它跟随 color 一起过渡 */
+#VPContent .VPHero .name .f2f-hero-ver {
+  position: relative;
+  z-index: 1;
+  color: var(--f2f-hero-back-fg);
+  -webkit-text-fill-color: currentColor;
+  transition: color 0.16s ease;
+}
+
+#VPContent .VPHero .name:hover .f2f-hero-ver,
+#VPContent .VPHero .name:focus-within .f2f-hero-ver {
+  color: var(--f2f-hero-back-fill-fg);
+  transition: color 0.16s ease 0.78s;
 }
 
 @media (min-width: 960px) {
