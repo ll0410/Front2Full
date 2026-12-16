@@ -66,9 +66,19 @@ jobs:
       - name: Install wrangler
         run: pnpm add -w -D wrangler@4
 
+      # wrangler pages deploy 不会自动创建项目（与已废弃的 pages-action 不同），
+      # 需先确保项目存在：list 里没有才 create，已存在则跳过（幂等）。
+      - name: Ensure Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm exec wrangler pages project list 2>/dev/null | grep -qw "${{ env.PROJECT_NAME }}" || \
+            pnpm exec wrangler pages project create "${{ env.PROJECT_NAME }}" --production-branch=main
+
       # 注意：cloudflare/pages-action 已于 2024 年废弃并下线（还存在 CVE-2026-11325 RCE），
       # 官方推荐改用 cloudflare/wrangler-action，通过 `wrangler pages deploy` 部署；
-      # 项目不存在时 wrangler 会自动创建，main 分支推送即生产部署。
+      # main 分支推送即生产部署（项目已由上一步 Ensure 步骤确保存在）。
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
