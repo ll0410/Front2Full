@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { GUNDAMS, ZAKUS, type MechSprite } from './mechSprites'
 import { gameAudio } from './gameAudio'
 import { gameBgm } from './gameBgm'
+import { DEFAULT_DIFFICULTY, getDifficulty, type DifficultyId } from './difficulty'
 import HeroGameStart from './HeroGameStart.vue'
 import HeroGameOver from './HeroGameOver.vue'
 
@@ -57,7 +58,8 @@ const REFERENCE_HEIGHT = 60
 let speedScale = 1
 // 仅用于尺寸的视觉缩放：在 speedScale（随画布高度缩放节奏）基础上再乘整体画面缩放倍率
 let visualScale = 1
-const MAX_ENEMIES = 3
+// 同屏渣古上限、刷怪间隔、渣古移速等难度参数不在此写死，
+// 统一按当前难度从 difficulty.ts 的 DIFFICULTIES 预设读取
 // 每击落这么多台渣古才变身一次
 const TRANSFORM_KILLS = 10
 // 累计变身次数达到该值（及整数倍）时触发一次全屏轰炸
@@ -193,13 +195,10 @@ const SHOULDER_JOINT_PX = 2
 // 允许向内越过身体中线 ENEMY_ARM_INWARD（刚好覆盖正下方），右臂镜像
 const ENEMY_ARM_SWING = 78
 const ENEMY_ARM_INWARD = 12
-// 渣古开火间隔（秒）：两只手臂同时判定，单臂单发，节奏明显慢于玩家
-const ENEMY_FIRE_INTERVAL = 2.1
-// 渣古子弹速度相对基准的倍率（比玩家慢，留出躲避时间）
-const ENEMY_BULLET_SPEED_RATIO = 0.42
-// 场上敌弹数量上限，避免多台渣古同屏时糊成一片
-const ENEMY_BULLET_LIMIT = 10
-// 渣古锁定玩家后的移动速度倍率：锁定即加速到默认下降速度的 2 倍（增加一倍）
+// 渣古开火间隔 / 子弹速度倍率 / 场上敌弹上限均为难度参数，
+// 统一收敛在 difficulty.ts 的 DIFFICULTIES 预设中（菜鸟=历史标准值）
+// 渣古锁定玩家后的移动速度倍率：锁定即加速到默认下降速度的 2 倍（增加一倍）。
+// 该倍率两模式共享，基拉的追踪压力通过预设里更高的基础移速体现
 const ENEMY_CHASE_SPEED_RATIO = 2
 // 机体部件被炸飞：初速范围（块/秒）、重力、每秒阻尼、寿命范围（秒）与自转角速度上限（度/秒）
 const DEBRIS_SPEED_MIN = 14
@@ -733,6 +732,10 @@ const ALL_ZAKUS = ZAKUS.map(prepare)
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const containerRef = ref<HTMLDivElement | null>(null)
+// 当前难度：启动界面选择，开局后一局内不变；关闭弹窗组件卸载后回到默认菜鸟
+const difficulty = ref<DifficultyId>(DEFAULT_DIFFICULTY)
+// 当前难度的完整数值预设；循环 / 生成逻辑统一从这里取渣古参数
+const difficultyPreset = computed(() => getDifficulty(difficulty.value))
 // 启动界面按空格后才开始游戏；未开始时只滚动背景楼体
 const started = ref(false)
 // 单局结算：死亡后进入结算界面，按空格重开一局
@@ -764,6 +767,9 @@ const beginGame = () => {
   if (started.value) return
   started.value = true
   gameAudio.unlock()
+  // 按所选难度重置刷怪计时：首只渣古的出现时机也走难度预设
+  spawnClock = 0
+  nextSpawn = difficultyPreset.value.firstSpawn
   hintVisible.value = true
   window.clearTimeout(hintTimer)
   hintTimer = window.setTimeout(() => {
@@ -1509,6 +1515,8 @@ const updateEnemyArms = (enemy: Enemy, dt: number) => {
   const inRange = locked && dist <= fireRange
   const bearing = bearingToPlayer(enemy)
   const ease = Math.min(1, dt * ARM_TRACK_EASE)
+  // 开火间隔 / 敌弹上限 / 弹速倍率全部取当前难度预设
+  const preset = difficultyPreset.value
   let anyFire = false
 
   for (const side of ['left', 'right'] as const) {
@@ -1526,10 +1534,10 @@ const updateEnemyArms = (enemy: Enemy, dt: number) => {
   }
 
   enemy.fireClock += dt
-  if (enemy.fireClock < ENEMY_FIRE_INTERVAL) return
+  if (enemy.fireClock < preset.fireInterval) return
   enemy.fireClock = 0
   // 两只手臂都没有够得着的目标就不开火（也不放空枪）
-  if (!anyFire || enemyBullets.length >= ENEMY_BULLET_LIMIT) return
+  if (!anyFire || enemyBullets.length >= preset.bulletLimit) return
 
   const w = enemy.sprite.width * enemyScale
   const h = enemy.sprite.height * enemyScale
@@ -1542,7 +1550,7 @@ const updateEnemyArms = (enemy: Enemy, dt: number) => {
     // 出膛方向取真实的瞄准方位角，保证朝玩家打
     const { vx, vy } = velFromAngle(
       normalizeDeg(enemy.aim[side]),
-      BULLET_SPEED * ENEMY_BULLET_SPEED_RATIO * speedScale
+      BULLET_SPEED * preset.bulletSpeedRatio * speedScale
     )
     enemyBullets.push(
       makeBullet(muzzle.x, muzzle.y, vx, vy, {
@@ -1715,6 +1723,8 @@ const spawnEnemy = () => {
   const minX = Math.min(half + 2, width / 2)
   const maxX = Math.max(width - half - 2, width / 2)
   const baseX = minX + Math.random() * (maxX - minX)
+  // 移速区间与初始开火错峰时长都按当前难度预设
+  const preset = difficultyPreset.value
 
   enemies.push({
     id: nextEnemyId++,
@@ -1723,7 +1733,7 @@ const spawnEnemy = () => {
     baseX,
     amp: 2 + Math.random() * 3,
     phase: Math.random() * Math.PI * 2,
-    speed: (9 + Math.random() * 7) * speedScale,
+    speed: (preset.enemySpeedMin + Math.random() * preset.enemySpeedJitter) * speedScale,
     name,
     sprite,
     halfW,
@@ -1738,8 +1748,8 @@ const spawnEnemy = () => {
     },
     rot: { left: 0, right: 0 },
     canFire: { left: false, right: false },
-    // 各自错开开火节奏
-    fireClock: Math.random() * ENEMY_FIRE_INTERVAL,
+    // 各自错开开火节奏（初始时钟落在一个开火间隔内）
+    fireClock: Math.random() * preset.fireInterval,
     chasing: false
   })
 }
@@ -2124,7 +2134,8 @@ const restartRound = () => {
   invincibleClock = INVINCIBLE_TIME
   fireClock = 0
   spawnClock = 0
-  nextSpawn = 0.9
+  // 重开沿用当前难度：首只渣古时机取该难度预设
+  nextSpawn = difficultyPreset.value.firstSpawn
   burst = null
   bombard = null
   bombardClock = 0
@@ -2405,8 +2416,10 @@ const update = (dt: number, now: number) => {
   spawnClock += dt
   if (spawnClock >= nextSpawn) {
     spawnClock = 0
-    nextSpawn = 1.8 + Math.random() * 1.6
-    if (enemies.length < MAX_ENEMIES) spawnEnemy()
+    // 刷怪间隔与同屏上限取当前难度预设（菜鸟=1.8~3.4s、上限 3）
+    const spawnPreset = difficultyPreset.value
+    nextSpawn = spawnPreset.spawnMin + Math.random() * spawnPreset.spawnJitter
+    if (enemies.length < spawnPreset.maxEnemies) spawnEnemy()
   }
 
   // 掉落的 logo 缓慢下落并横摆，高达碰到就吃掉并触发一次变身
@@ -3072,7 +3085,12 @@ onBeforeUnmount(() => {
       @pointerdown="updatePointer"
       @pointerleave="onPointerLeave"
     />
-    <HeroGameStart v-if="!started" @start="beginGame" />
+    <HeroGameStart
+      v-if="!started"
+      :mode="difficulty"
+      @select="difficulty = $event"
+      @start="beginGame"
+    />
     <HeroGameOver
       v-if="roundOver"
       mode="over"
@@ -3089,6 +3107,15 @@ onBeforeUnmount(() => {
       :taunt="pauseTaunt"
       @proceed="togglePause"
     />
+    <!-- 当前难度徽标：紧贴音效按钮左侧，容器风格与音效按钮一致；
+         纯展示（span + pointer-events:none），不拦截画布指针，避免形成操控死区 -->
+    <span
+      class="hero-game__mode-badge"
+      :title="`当前难度：${difficultyPreset.label}`"
+      aria-label="当前难度"
+    >
+      {{ difficultyPreset.label }}
+    </span>
     <button
       class="hero-game__audio"
       type="button"

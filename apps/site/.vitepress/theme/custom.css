@@ -626,6 +626,34 @@
   opacity: 0.55;
 }
 
+/* 当前难度徽标：紧贴声音按钮左侧，容器视觉语言与声音按钮完全一致。
+   用 span 而非按钮：纯展示、不可聚焦；pointer-events:none 让鼠标事件穿透给画布，
+   避免徽标挡住指针形成操控死区（或触发 canvas pointerleave 使高达停火）。
+   right 与声音按钮位置强耦合：声音按钮 right:16 + 宽 30 + 间距 6 = 52；
+   移动端声音按钮为 right:12，对应 right:48（见下方 640px 媒体查询）。 */
+.hero-game__mode-badge {
+  position: absolute;
+  top: 12px;
+  right: 52px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vp-c-bg) 78%, transparent);
+  color: var(--vp-c-text-2);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
 /* ---------- 小游戏启动界面 ---------- */
 
 .hero-game-start {
@@ -710,6 +738,57 @@
   width: 250%;
   height: 250%;
   pointer-events: none;
+}
+
+/* 难度选择分段控件：两个胶囊按钮并排，鼠标点击或方向键切换 */
+.hero-game-start__modes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  animation: hero-game-start-hint 0.4s ease 0.15s both;
+}
+
+.hero-game-start__mode {
+  appearance: none;
+  min-width: 84px;
+  padding: 7px 18px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vp-c-bg) 78%, transparent);
+  color: var(--vp-c-text-2);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.hero-game-start__mode:hover {
+  color: var(--vp-c-text-1);
+  border-color: var(--vp-c-brand-3);
+}
+
+.hero-game-start__mode:active {
+  transform: scale(0.96);
+}
+
+.hero-game-start__mode:focus-visible {
+  outline: 2px solid var(--f2f-brand-vivid);
+  outline-offset: 2px;
+}
+
+/* 选中项：明暗模式都用实心亮青柠 + 墨绿文字（与导航入口 hover 同一套品牌反色） */
+.hero-game-start__mode.is-active {
+  background: #c8f560;
+  border-color: #c8f560;
+  color: #17210d;
+  font-weight: 700;
 }
 
 .hero-game-start__hint {
@@ -1325,3 +1404,9 @@
     transform: none;
   }
 }
+
+  /* 难度徽标跟随声音按钮：right = 12 + 30 + 6 = 48 */
+  .hero-game__mode-badge {
+    top: 10px;
+    right: 48px;
+  }
