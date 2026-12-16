@@ -28,13 +28,17 @@ export default defineConfig({
     }
   },
   cleanUrls: true,
-  // 首页 hero 大标题右侧追加自动版本号（v<major>.<minor>.<提交数>），
-  // hero.name 由 VPHero 以 v-html 渲染，因此这里拼接带 class 的 span；
-  // 外层 f2f-hero-name 用 nowrap 把「名称 + 版本」锁成一行，避免窄屏被折行。
+  // 首页 hero 大标题做成纸片翻卡：正面是站点名，背面是自动版本号（v<major>.<minor>.<提交数>）。
+  // hero.name 由 VPHero 以 v-html 渲染，因此这里拼接正反面两层 span；
+  // 外层 f2f-hero-name 承载 3D 翻转，nowrap 保证窄屏不折行。
   transformPageData(pageData) {
     const hero = pageData.frontmatter?.hero
     if (hero?.name) {
-      hero.name = `<span class="f2f-hero-name">${hero.name}<span class="f2f-version">${appVersion}</span></span>`
+      hero.name =
+        `<span class="f2f-hero-name">` +
+        `<span class="f2f-hero-front">${hero.name}</span>` +
+        `<span class="f2f-hero-back">${appVersion}</span>` +
+        `</span>`
     }
   },
   // 新仓库暂无提交历史，git 时间戳不可用；原文更新日期在专题首页标注。

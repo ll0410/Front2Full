@@ -79,6 +79,11 @@
   --vp-home-hero-name-color: transparent;
   --vp-home-hero-name-background: linear-gradient(30deg, #54720c, #5b4fb0);
 
+  /* hero 站点名翻卡的背面（白纸 + 主题紫字）：黑白两套主题都用同一组值，
+     因为背面固定是白纸，紫色必须用压深过的 #5b4fb0 才能在白底上够对比 */
+  --f2f-hero-back-bg: #ffffff;
+  --f2f-hero-back-fg: #5b4fb0;
+
   --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
     'Microsoft YaHei', sans-serif;
   --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -178,27 +183,62 @@
   color: #17210d;
 }
 
-/* hero 标题右侧的自动版本号：小一号、半透明，跟在站点名后面形成「名称 + 版本」的徽章。
-   色块本身左右都紧贴文字（原有设计），这里不额外加内边距以保持对称。
-   外层 f2f-hero-name 用 nowrap 保证窄屏下版本号不会折到第二行 */
+/* hero 站点名做成「纸片翻卡」：正面亮青柠底站点名，hover 时整块绕 Y 轴翻 180°，
+   背面是白纸底 + 主题紫版本号。底色从 .name 移到正面层，翻转过程中才不会露出静止的色块 */
+#VPContent .VPHero .name {
+  background: transparent;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: #17210d;
+  color: #17210d;
+  perspective: 800px;
+}
+
 #VPContent .VPHero .name .f2f-hero-name {
+  position: relative;
   display: inline-block;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+
+#VPContent .VPHero .name .f2f-hero-name:hover,
+#VPContent .VPHero .name .f2f-hero-name:focus-visible {
+  transform: rotateY(180deg);
+}
+
+#VPContent .VPHero .name .f2f-hero-front,
+#VPContent .VPHero .name .f2f-hero-back {
+  display: block;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   white-space: nowrap;
 }
 
-#VPContent .VPHero .name .f2f-version {
-  display: inline-block;
-  margin-left: 0.55em;
+/* 正面：沿用原来的亮青柠底 + 墨绿字 */
+#VPContent .VPHero .name .f2f-hero-front {
+  background: #c8f560;
+}
+
+/* 背面：白纸底，版本号用主题紫；翻过来之后纸张略微浮起 */
+#VPContent .VPHero .name .f2f-hero-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotateY(180deg);
+  background: var(--f2f-hero-back-bg);
+  color: var(--f2f-hero-back-fg);
+  -webkit-text-fill-color: var(--f2f-hero-back-fg);
   font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-  white-space: nowrap;
-  vertical-align: middle;
-  opacity: 0.62;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 
 @media (min-width: 960px) {
-  #VPContent .VPHero .name .f2f-version {
+  #VPContent .VPHero .name .f2f-hero-back {
     font-size: 15px;
   }
 }
