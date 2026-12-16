@@ -2,6 +2,15 @@
 
 一个从前端出发、沿技术栈走向全栈的开发手册与工程实践集合。项目采用「专题文章 + 配套工程实践」的形式，既可作为日常开发手册，也可作为完整工程实现的参考。
 
+## 在线访问
+
+| 站点 | 地址 | 说明 |
+| --- | --- | --- |
+| Cloudflare Pages | https://front2full.pages.dev/ | 主站，全球 CDN、HTTP/3、Brotli，国内可直连 |
+| GitHub Pages | https://ll0410.github.io/Front2Full/ | 镜像，部署在子路径 `/Front2Full/` 下 |
+
+两个站点由同一份代码构建：Cloudflare Pages 走根路径 `/`，GitHub Pages 走 `/Front2Full/` 子路径。
+
 ## 项目内容
 
 - **专题手册**：按专栏组织 Agent、LLM、数学、计算机编程、工具、应用框架与工程实践等专题。
@@ -131,4 +140,11 @@ pnpm --filter @front2full/site build
 apps/site/.vitepress/dist/
 ```
 
-该目录可直接发布到任意静态托管服务。当前 `apps/site/.vitepress/config.mts` 中的 `base` 为 `/Front2Full/`，用于 GitHub Pages 项目页；如果部署到自定义域名或站点根路径，应将其改为 `/`。
+该目录可直接发布到任意静态托管服务。
+
+站点 `base` 由环境变量 `SITE_BASE` 驱动（`config.mts` 中 `process.env.SITE_BASE ?? '/'`），无需手改：
+
+- **Cloudflare Pages**：`.github/workflows/deploy-cloudflare.yml`，不设 `SITE_BASE` → 根路径 `/`，push `main` 自动部署
+- **GitHub Pages**：`.github/workflows/deploy-pages.yml`，构建时注入 `SITE_BASE=/Front2Full/` → 子路径
+
+需要凭据 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`（GitHub Secrets），项目名在 workflow 的 `env.PROJECT_NAME` 配置。
