@@ -20,6 +20,10 @@ env:
   PROJECT_NAME: front2full
   # 不设 SITE_BASE → 站点部署在域名根路径 '/'（Cloudflare 自有域名）
   NODE_OPTIONS: --max-old-space-size=8192
+  # wrangler-action 内部会执行 `pnpm add wrangler` 来安装 wrangler，
+  # 但 pnpm workspace 默认禁止向 root 写依赖（ERR_PNPM_ADDING_TO_ROOT），
+  # 此变量解除该限制；CI runner 用完即弃，不会污染仓库依赖
+  PNPM_IGNORE_WORKSPACE_ROOT_CHECK: "true"
 
 jobs:
   deploy:
