@@ -1,6 +1,6 @@
-/*
-  Cache-Control: public, max-age=0, must-revalidate
-
+# 注意：Cloudflare Pages 的 _headers 多条匹配规则会合并而非覆盖，
+# 因此不要用 /* 设通用 Cache-Control，否则会附加到 /assets/* 和 *.mp3 上，
+# 导致 max-age=0 污染长缓存。HTML 默认即走 must-revalidate，无需显式设置。
 /*.mp3
   Cache-Control: public, max-age=86400
 
