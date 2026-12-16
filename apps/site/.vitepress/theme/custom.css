@@ -248,7 +248,11 @@
 }
 
 /* 主题色填充层：默认整个压在框下方（translateY(100%)），hover 且翻转结束后升到 100% 高度。
-   离开时不加延迟、快速落回，保证翻回正面时背面已恢复白底 */
+   离开时不加延迟、快速落回，保证翻回正面时背面已恢复白底。
+   这里用 animation 而不是 transition：背面带 backface-visibility: hidden，
+   在翻转前半程不可见，不可见元素上的延迟过渡会被浏览器直接跳到终态，
+   表现为「一开始就是填充好的」；animation + fill-mode: both 在延迟期间
+   强制锁定起始帧，与元素是否可见无关 */
 #VPContent .VPHero .name .f2f-hero-back::before {
   content: '';
   position: absolute;
@@ -260,10 +264,18 @@
 
 #VPContent .VPHero .name:hover .f2f-hero-back::before,
 #VPContent .VPHero .name:focus-within .f2f-hero-back::before {
-  transform: translateY(0);
   /* 翻转是 0.55s，但 ease 前段快、末段几乎静止，视觉上约 0.4s 就落定；
      延迟取 0.4s 让填充紧接翻转收势，避免中间出现一段静止空档 */
-  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.25, 1) 0.4s;
+  animation: f2f-hero-fill 0.4s cubic-bezier(0.2, 0.7, 0.25, 1) 0.4s both;
+}
+
+@keyframes f2f-hero-fill {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 /* 版本号压在填充层之上；填充盖过文字时字色同步转白（延迟到填充经过文字中心附近）。
@@ -286,11 +298,20 @@
   flex: none;
 }
 
+/* 字色同样用 animation + both，保证填充到位前文字一定还是压深青柠 */
 #VPContent .VPHero .name:hover .f2f-hero-ver,
 #VPContent .VPHero .name:focus-within .f2f-hero-ver {
-  color: var(--f2f-hero-back-fill-fg);
   /* 填充 0.4s 起跑、0.4s 铺完，经过文字中心约在 0.6s，字色在此刻切换 */
-  transition: color 0.16s ease 0.58s;
+  animation: f2f-hero-ver-color 0.16s ease 0.58s both;
+}
+
+@keyframes f2f-hero-ver-color {
+  from {
+    color: var(--f2f-hero-back-fg);
+  }
+  to {
+    color: var(--f2f-hero-back-fill-fg);
+  }
 }
 
 @media (min-width: 960px) {
