@@ -178,6 +178,31 @@
   color: #17210d;
 }
 
+/* hero 标题右侧的自动版本号：小一号、半透明，跟在站点名后面形成「名称 + 版本」的徽章。
+   色块本身左右都紧贴文字（原有设计），这里不额外加内边距以保持对称。
+   外层 f2f-hero-name 用 nowrap 保证窄屏下版本号不会折到第二行 */
+#VPContent .VPHero .name .f2f-hero-name {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+#VPContent .VPHero .name .f2f-version {
+  display: inline-block;
+  margin-left: 0.55em;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+  vertical-align: middle;
+  opacity: 0.62;
+}
+
+@media (min-width: 960px) {
+  #VPContent .VPHero .name .f2f-version {
+    font-size: 15px;
+  }
+}
+
 /* logo 原图为深色，暗色模式下反转让其在深色导航栏上可见 */
 .dark .VPNavBarTitle .logo {
   filter: invert(1);

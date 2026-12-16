@@ -30,6 +30,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # 首页版本号取 git 提交总数，浅克隆会只剩 1 条提交，必须拉完整历史
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
