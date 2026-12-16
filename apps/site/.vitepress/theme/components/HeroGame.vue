@@ -21,9 +21,14 @@ import HeroGameOver from './HeroGameOver.vue'
  */
 
 const UNIT = 4
-// 整体画面缩放倍率：所有可视元素（机体、楼体、子弹、logo、粒子）的尺寸统一乘以该系数；
-// 移动速度不参与缩放，保证全屏与非全屏的游戏节奏不变
-const VIEW_SCALE = 0.55
+// ──────────────────────────────────────────────────────────────────────────
+// 可调参数（单一旋钮）：想整体放大 / 缩小游戏画面，只改下面这一个值。
+// 所有可视元素（机体 / 楼体 / 子弹 / logo / 粒子）的尺寸都乘以 VIEW_SCALE；
+// 移动速度不参与缩放，保证全屏与非全屏的游戏节奏不变。
+// 机体的动态缩放系数（playerScale / enemyScale）、缩放上下限也都由它派生，
+// 改这里即可全局生效，无需再动其它地方。
+// ──────────────────────────────────────────────────────────────────────────
+const VIEW_SCALE = 0.495
 // 高达与渣古的缩放系数会根据画布高度动态计算，保证在不同尺寸的容器里
 // 机体占场地的比例稳定，不会在窄屏里过大、宽屏里过小。
 // 目标占画布高度的比例：玩家 24%，敌机 17%
@@ -37,8 +42,10 @@ const PLAYER_SCALE_MIN = 0.3
 const PLAYER_SCALE_MAX = 0.9
 const ENEMY_SCALE_MIN = 0.22
 const ENEMY_SCALE_MAX = 0.7
-let playerScale = 0.55
-let enemyScale = 0.4
+// 初始值取缩放下限（由 VIEW_SCALE 派生，避免与整体缩放脱节）；
+// onMounted 首次 resize 时 computeScales() 会按画布高度重算并覆盖
+let playerScale = PLAYER_SCALE_MIN * VIEW_SCALE
+let enemyScale = ENEMY_SCALE_MIN * VIEW_SCALE
 // 初始射击间隔；每次变身射速 +15%，叠加封顶 +200%（最快为初始的 3 倍）
 const FIRE_INTERVAL = 0.16
 const FIRE_RATE_STEP = 0.15
@@ -733,6 +740,13 @@ const roundOver = ref(false)
 const roundTime = ref('0:00')
 const roundKills = ref(0)
 const roundTaunt = ref('')
+// 游戏进行中按空格暂停：冻结战斗，画面复用结算布局（mode='pause'）
+const paused = ref(false)
+const pauseTaunt = ref('')
+// 暂停瞬间的战斗时长与击落数快照：roundTime/roundKills 只在结算时赋值，
+// 暂停遮罩不能复用它们（否则显示上一局残留值），必须从 battleClock/totalKills 取实时值
+const pauseTime = ref('0:00')
+const pauseKills = ref(0)
 const hintVisible = ref(false)
 // 底部提示的自动隐藏计时器，开局后才启动
 let hintTimer = 0
@@ -756,6 +770,21 @@ const beginGame = () => {
     hintVisible.value = false
   }, 2000)
 }
+// 游戏进行中按空格切换暂停：仅在已开局且未结算时生效；
+// 暂停时 update 直接 return 冻结所有战斗状态，再次按空格恢复
+const togglePause = () => {
+  if (!started.value || roundOver.value) return
+  paused.value = !paused.value
+  if (paused.value) {
+    // 定格当前真实战斗数据：battleClock 与 totalKills 是模块级累计变量，
+    // 暂停时取快照赋给响应式 ref，遮罩才能显示进入暂停那一瞬间的正确数值
+    pauseTime.value = formatRoundTime(battleClock)
+    pauseKills.value = totalKills
+    pauseTaunt.value = PAUSE_TAUNTS[Math.floor(Math.random() * PAUSE_TAUNTS.length)]
+  } else {
+    pauseTaunt.value = ''
+  }
+}
 // 连按两次 F 触发全屏的时间窗口（毫秒）
 const FULLSCREEN_DOUBLE_TAP_MS = 400
 let lastFPressTime = 0
@@ -770,6 +799,16 @@ const ROUND_TAUNTS = [
   '渣古都学会追踪了，你还在原地转圈。',
   '再来一局吧，反正也活不过一首歌。',
   '这局唯一的战术就是送。'
+]
+// 暂停界面的嘲讽语，调侃玩家暂停游戏，每次暂停随机挑一句
+const PAUSE_TAUNTS = [
+  '暂停？是手冷了还是心虚了？',
+  '按空格那一下挺果断，躲子弹怎么没这反应。',
+  '战场不等人，你先喘口气，我等你。',
+  '暂停键按得比开火还熟练。',
+  '别暂停了，渣古都快等睡着了。',
+  '这暂停是给你整理遗言用的吗？',
+  '你暂停的功夫，我已经重开三盘了。'
 ]
 
 const plane = { x: 0, y: 0 }
@@ -1232,6 +1271,15 @@ const toggleFullscreen = async () => {
 
 // 键盘监听：仅在鼠标正在画布内跟随时，连按两次 F 切换全屏
 const onKeydown = (e: KeyboardEvent) => {
+  // 空格：游戏进行中切换暂停（启动/结算遮罩若已处理空格则跳过）
+  if (e.key === ' ' || e.code === 'Space') {
+    if (e.defaultPrevented) return
+    if (e.target instanceof HTMLElement && e.target.closest('button')) return
+    if (!started.value || roundOver.value) return
+    e.preventDefault()
+    togglePause()
+    return
+  }
   if (!following) return
   if (e.key !== 'f' && e.key !== 'F') return
   if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -2038,6 +2086,8 @@ const formatRoundTime = (seconds: number) => {
 // 本局结束：冻结战斗，把战斗时长与击落数交给结算界面
 const endRound = () => {
   if (roundOver.value) return
+  paused.value = false
+  pauseTaunt.value = ''
   roundTime.value = formatRoundTime(battleClock)
   roundKills.value = totalKills
   roundTaunt.value = ROUND_TAUNTS[Math.floor(Math.random() * ROUND_TAUNTS.length)]
@@ -2051,6 +2101,8 @@ const restartRound = () => {
   roundTime.value = '0:00'
   roundKills.value = 0
   roundTaunt.value = ''
+  paused.value = false
+  pauseTaunt.value = ''
 
   bullets.length = 0
   enemyBullets.length = 0
@@ -2181,6 +2233,9 @@ const update = (dt: number, now: number) => {
     scrollProps(dt)
     return
   }
+
+  // 暂停：冻结一切战斗逻辑（背景楼体也停止滚动），仅保留 render 重绘冻结帧
+  if (paused.value) return
 
   // 结算界面：战斗全部冻结，只让背景与已经飞出去的碎片、粒子把动画演完
   if (roundOver.value) {
@@ -3020,10 +3075,19 @@ onBeforeUnmount(() => {
     <HeroGameStart v-if="!started" @start="beginGame" />
     <HeroGameOver
       v-if="roundOver"
+      mode="over"
       :time="roundTime"
       :kills="roundKills"
       :taunt="roundTaunt"
-      @restart="restartRound"
+      @proceed="restartRound"
+    />
+    <HeroGameOver
+      v-if="paused"
+      mode="pause"
+      :time="pauseTime"
+      :kills="pauseKills"
+      :taunt="pauseTaunt"
+      @proceed="togglePause"
     />
     <button
       class="hero-game__audio"

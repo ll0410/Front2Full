@@ -82,8 +82,8 @@
 
 | 参数 | 高达 | 渣古 |
 | --- | --- | --- |
-| 目标占画布高度 | 24% × 0.55 ≈ 13.2%（`PLAYER_HEIGHT_RATIO` × `VIEW_SCALE`） | 17% × 0.55 ≈ 9.35%（`ENEMY_HEIGHT_RATIO` × `VIEW_SCALE`） |
-| 缩放范围 | 0.165 ~ 0.495 | 0.121 ~ 0.385 |
+| 目标占画布高度 | 24% × 0.495 ≈ 11.88%（`PLAYER_HEIGHT_RATIO` × `VIEW_SCALE`） | 17% × 0.495 ≈ 8.42%（`ENEMY_HEIGHT_RATIO` × `VIEW_SCALE`） |
+| 缩放范围 | 0.1485 ~ 0.4455 | 0.1089 ~ 0.3465 |
 | 参考 sprite 高度 | 48 px | 45 px |
 
 ## 4. 战斗数值
@@ -127,7 +127,7 @@
 - **一臂一目标一弹道**：每只手臂同一时刻只锁定**一台**渣古、只有一个瞄准角、只出一条弹道（一帧最多 2 颗子弹），不会同时朝多台渣古或一个扇形里散开射击；武器之间的差异体现在弹速、尺寸、伤害与穿透/反弹/追踪等行为上。
 - **肩炮机体**：G4（43×61）没有人形手臂，取第 0~26 行**最外侧两个独立 run**（两肩巨型炮管）当双臂；支点在炮管根部、炮口在顶端，默认方位角约 ∓21°、可达区间 ∓`[0°, 51°]`。
 
-**尺寸与速度随画布高度等比缩放**：子弹/楼体的**速度**乘以 `speedScale = height / REFERENCE_HEIGHT`（`REFERENCE_HEIGHT = 60` 块），保证全屏与非全屏下游戏节奏一致；它们的**绘制尺寸**再额外乘以整体画面缩放 `VIEW_SCALE = 0.55`（即 `visualScale = speedScale × VIEW_SCALE`），机体尺寸同样按目标占比乘以 `VIEW_SCALE`。`resize` 时会按新旧 `speedScale` 比值缩放已在场的子弹速度向量、敌机/楼体/drop 速度。
+**尺寸与速度随画布高度等比缩放**：子弹/楼体的**速度**乘以 `speedScale = height / REFERENCE_HEIGHT`（`REFERENCE_HEIGHT = 60` 块），保证全屏与非全屏下游戏节奏一致；它们的**绘制尺寸**再额外乘以整体画面缩放 `VIEW_SCALE = 0.495`（即 `visualScale = speedScale × VIEW_SCALE`），机体尺寸同样按目标占比乘以 `VIEW_SCALE`。`resize` 时会按新旧 `speedScale` 比值缩放已在场的子弹速度向量、敌机/楼体/drop 速度。
 
 **射速加成整合**：射速加成（见 4.2）只缩短开火间隔，不再增加子弹线——每臂始终只有一条弹道。
 
@@ -182,6 +182,15 @@
 - **按空格重开**：空格监听放在 `HeroGameOver.vue` 内（组件 `v-if` 卸载即自动移除），触发后调用 `restartRound()`：清空子弹 / 敌弹 / 敌机 / 碎片 / 粒子 / 掉落物与手上锁定，`killCount`、`totalKills`、`transformCount`、`battleClock`、射击与刷怪计时全部归零，`burst` / `bombard` 清除，给 1.2 秒无敌，高达落到鼠标当前位置（从未移动指针则落在画布下半部中央），并重新亮出底部操作提示 2 秒。
 - **音效开关不受影响**：焦点在音效按钮上时按空格只切换音效，不会误触发重开（与启动界面同一套判断）。
 
+### 4.7 暂停系统（游戏中按空格）
+
+游戏进行中（已开局且未结算）按**空格**即可暂停，再次按空格继续：
+
+- **冻结范围**：`paused` 为 true 时 `update()` 在启动界面分支之后直接 `return`，战斗时钟、刷怪、射击、碰撞、背景楼体滚动、粒子与碎片**全部冻结**；rAF 循环仍运行，`render()` 重绘冻结帧，画面静止在暂停瞬间。
+- **界面复用**：暂停画面**复用结算组件** `HeroGameOver.vue`，传入 `mode="pause"`：标题显示 `PAUSED`、提示文案为 `Press Space to Resume`、展示当前 `TIME` / `KILLS`；仅**嘲讽语换源**——从 `PAUSE_TAUNTS`（7 句，调侃玩家暂停）随机挑一句，而非结算用的 `ROUND_TAUNTS`。`TIME` / `KILLS` 不能复用结算用的 `roundTime` / `roundKills`（只在 `endRound()` 赋值），必须在 `togglePause()` 暂停瞬间从 `battleClock` / `totalKills` 取实时快照（`pauseTime` / `pauseKills`）。
+- **空格分发**：空格键在 `HeroGame.vue` 的 `onKeydown` 最前面优先处理并 `return`，避免落入 F 键全屏逻辑；通过 `e.defaultPrevented` 守卫，启动/结算遮罩已处理空格时不再重复触发；`togglePause()` 内部守卫 `started && !roundOver`，启动界面与结算界面不会误切换暂停。
+- **音效按钮**：焦点在音效开关上时按空格只切换音效，不切换暂停（同一套 `closest('button')` 判断）。
+
 ## 5. 全屏轰炸
 
 ### 5.1 触发条件
@@ -221,7 +230,7 @@
 | 楼体宽度 | 10~21 块（绘制尺寸乘以 `visualScale`） |
 | 楼体高度 | 12~27 块（绘制尺寸乘以 `visualScale`） |
 
-> 楼体的**绘制尺寸与碰撞盒**乘以 `visualScale = speedScale × VIEW_SCALE`（随画布高度缩放并叠加整体画面缩放倍率 0.55），**滚动速度**乘以 `speedScale`，保证全屏与非全屏下节奏一致、相对比例稳定。
+> 楼体的**绘制尺寸与碰撞盒**乘以 `visualScale = speedScale × VIEW_SCALE`（随画布高度缩放并叠加整体画面缩放倍率 0.495），**滚动速度**乘以 `speedScale`，保证全屏与非全屏下节奏一致、相对比例稳定。
 
 #### 造型细节
 
@@ -337,6 +346,7 @@ Auth.js, NextAuth, Clerk, JWT
 | `pointerleave` | 停止跟随，高达**停留在最后位置**，不再回到初始待机位 |
 | 启动界面按空格 | 开局（监听在 `HeroGameStart.vue` 内） |
 | 结算界面按空格 | 重开一局（监听在 `HeroGameOver.vue` 内，焦点在音效按钮上时不触发） |
+| 游戏进行中按空格 | 切换暂停/继续（监听在 `HeroGame.vue` 内；焦点在音效按钮上时不触发） |
 | 页面隐藏/切换标签 | 暂停游戏循环 |
 | 画布离开视口 | 暂停游戏循环 |
 | 主题切换 | 重算配色与楼体缓存 |
@@ -395,12 +405,19 @@ Auth.js, NextAuth, Clerk, JWT
 - 空格监听只存在于结算界面组件内，随组件 `v-if` 卸载自动移除；`restartRound()` 负责清空上一局状态并复位计时与增益。
 - 战斗时长说明：`battleClock` 只在「已开局且未结算」的帧累加，结算界面停留期间暂停计时，因此挂机看结算不会把时长越拉越长。
 
+### 9.10 暂停界面
+
+- 与结算界面**复用同一组件** `HeroGameOver.vue`，通过 `mode` prop 区分：`mode="over"` 为结算（`GAME OVER` / `Press Space to Continue` / `ROUND_TAUNTS`），`mode="pause"` 为暂停（`PAUSED` / `Press Space to Resume` / `PAUSE_TAUNTS`）；毛玻璃遮罩、`z-index: 1`、拦截指针行为与结算界面完全一致。
+- 游戏 rAF 循环照常运行，`HeroGame` 用 `paused` 状态分流：暂停时 `update()` 直接 `return`（比结算更彻底，连背景楼体与粒子都冻结），`render()` 仍绘制高达与全部战斗元素的冻结帧。
+- 空格监听在 `HeroGame.vue` 内（`onKeydown` 最前面），而非暂停组件内——因为暂停是全局状态切换，放在父组件可统一守卫启动/结算态；暂停组件的 `@proceed` 仅作兜底，父组件先处理时会 `preventDefault` 让组件跳过。
+- `togglePause()` 与 `restartRound()`、`endRound()` 互相复位：重开或结算时都会把 `paused` 置回 false，避免状态残留。
+
 ## 10. 关键常量速查表
 
 | 常量 | 值 | 含义 |
 | --- | --- | --- |
 | `UNIT` | 4 | 1 像素块 = 4 CSS 像素 |
-| `VIEW_SCALE` | 0.55 | 整体画面缩放倍率：所有可视元素尺寸乘以该系数，速度不受影响 |
+| `VIEW_SCALE` | 0.495 | 整体画面缩放倍率：所有可视元素尺寸乘以该系数，速度不受影响 |
 | `TRANSFORM_KILLS` | 10 | 击落多少台渣古变身一次 |
 | `BOMBARD_TRANSFORM_COUNT` | 5 | 累计变身几次触发轰炸 |
 | `BOMBARD_DURATION` | 5 | 轰炸持续秒数 |
@@ -435,6 +452,7 @@ Auth.js, NextAuth, Clerk, JWT
 | `WALK_STEP_TIME` | 0.15 | 每帧时长（秒） |
 | `FULLSCREEN_DOUBLE_TAP_MS` | 400 | 连按 F 触发全屏的时间窗口（毫秒） |
 | `ROUND_TAUNTS` | 8 句 | 结算界面的嘲讽语池，每次死亡随机挑一句 |
+| `PAUSE_TAUNTS` | 7 句 | 暂停界面的嘲讽语池，调侃玩家暂停，每次暂停随机挑一句 |
 | `BEAM_DELAY` | 300 | 启动界面头像出现后播放眼睛光束的延时（毫秒） |
 | `REFERENCE_HEIGHT` | 60 | 画布参考高度（块），用于计算 `speedScale` |
 | `ARM_INWARD_MAX` | 14 | 人形手臂向内越过竖直的最大余量（度），即可达方位角收到 `−14°`/`+14°` |
@@ -460,7 +478,7 @@ Auth.js, NextAuth, Clerk, JWT
 7. 鼠标移出画布后高达**停留在最后跟随的位置**，不回到初始位置。
 8. 全屏轰炸的红色暗角 vignette 当前**关闭**（`BOMBARD_VIGNETTE = false`），代码保留可恢复。
 9. 鼠标跟随状态下**连按两次 F 键**切换全屏，ESC 退出，画布由 `ResizeObserver` 自动适配全屏分辨率。
-10. 所有子弹/楼体的**速度**随画布高度等比缩放（`speedScale = height / REFERENCE_HEIGHT`），**尺寸**在 `speedScale` 基础上再乘以整体画面缩放 `VIEW_SCALE = 0.55`（`visualScale`），机体尺寸同样乘以 `VIEW_SCALE`，全屏与非全屏节奏一致、相对比例稳定。
+10. 所有子弹/楼体的**速度**随画布高度等比缩放（`speedScale = height / REFERENCE_HEIGHT`），**尺寸**在 `speedScale` 基础上再乘以整体画面缩放 `VIEW_SCALE = 0.495`（`visualScale`），机体尺寸同样乘以 `VIEW_SCALE`，全屏与非全屏节奏一致、相对比例稳定。
 11. 进入全屏时画布用站点主题背景色（`--vp-c-bg`）填充，退出全屏后画布恢复透明。
 12. G3 红甲追踪火箭弹（导弹）尺寸比原始值缩小 **30%**。
 13. 游戏音效全部由 **Web Audio 程序化合成**，不引入外部音频文件；首次用户手势解锁 AudioContext；高频触发音效带最小间隔节流防爆音；关闭覆盖层时释放音频上下文。
@@ -570,7 +588,7 @@ Auth.js, NextAuth, Clerk, JWT
 - **现象**：游戏画面里的机体、楼体、子弹、logo 相对画布偏大，场地显得拥挤。
 - **当时误判**：想分别去调 `PLAYER_HEIGHT_RATIO`、`ENEMY_HEIGHT_RATIO`、`LOGO_SIZE`、子弹尺寸等多个常量。
 - **真实根因**：所有可视元素尺寸本来就已经统一乘以整体缩放倍率 `VIEW_SCALE`，只需改这一个常量即可整体缩放，逐个改反而容易破坏各元素之间的相对比例。
-- **之后必须遵守的规矩**：调整游戏画面元素大小只改 `VIEW_SCALE`（当前 0.55）；不要让它参与速度计算，速度只走 `speedScale`，否则全屏与非全屏节奏会不一致。
+- **之后必须遵守的规矩**：调整游戏画面元素大小只改 `VIEW_SCALE`（当前 0.495）；不要让它参与速度计算，速度只走 `speedScale`，否则全屏与非全屏节奏会不一致。
 
 ### 13.6 眼睛光束放大后变成扇形
 
@@ -651,3 +669,11 @@ Auth.js, NextAuth, Clerk, JWT
 - **真实根因**：同一个字段被两套语义共用——变身需要「距上次变身以来的击落数」，结算需要「本局累计击落数」，二者生命周期不同，共用必然导致结算数字周期性归零（KILLS 只会在 0~9 之间跳）。
 - **之后必须遵守的规矩**：①一个有清零逻辑的计数**不能直接拿去当累计值**，结算/统计类数据一律另开独立变量（`totalKills`），并在击落处同时自增两个计数；②同理，战斗时长用一个只增不清的 `battleClock`，不要用 `walkClock` 之类会跨局延续或带偏移的时钟；③新增任何「展示给玩家的数据」先确认它在整局内单调、不会被任何分支重置。
 - **附带的编辑事故**：插入 `ROUND_TAUNTS` 时用整段替换把紧邻的 `FULLSCREEN_DOUBLE_TAP_MS` / `lastFPressTime` 声明一起删掉了（`onKeydown` 仍在引用）。教训是：**用「整段替换」插入新代码时，old_string 里不要夹带不相干的相邻声明**；改完立刻 `pnpm build`，TS 的 `Cannot find name` 会在编译期兜住这类误删。
+
+### 13.17 暂停界面显示的战斗时长与击落数是旧值
+
+- **现象**：游戏进行中按空格暂停，暂停遮罩里的 `TIME` 显示 `0:00`（或上一局结算的残留时长）、`KILLS` 显示 `0`（或上一局残留击落数），不是当前这一局打到一半的真实数据。
+- **当时误判**：以为是 `update()` 暂停后数据不再推进导致的——但暂停本来就该冻结，数据不该变；真正的问题是**数据源绑错了**。
+- **真实根因**：暂停遮罩复用了结算组件，图省事把 `:time` / `:kills` 直接绑到了结算专用的 `roundTime` / `roundKills`。这两个 ref **只在 `endRound()` 里赋值一次**，游戏进行中从不更新，所以暂停时读到的是上一局结算残留（首次开局前是初始值 `0:00` / `0`）。真实累计在模块级的 `battleClock`（`update` 中累加）与 `totalKills`（击落时自增）里，但它们是普通 `let`，不是响应式，直接绑模板也不会刷新。
+- **修复**：暂停瞬间在 `togglePause()` 里把 `formatRoundTime(battleClock)` 与 `totalKills` 快照到独立的响应式 ref `pauseTime` / `pauseKills`，暂停遮罩只绑这两个快照；结算遮罩继续用 `roundTime` / `roundKills`，两套数据源各管各的。
+- **之后必须遵守的规矩**：复用某组件展示数据时，先确认该组件原有的 props 数据源的**赋值时机**——结算/通关类数据往往只在终态赋值一次，不能拿去当实时展示值；需要实时定格的数据，必须在进入该状态的瞬间从真实累计变量取快照赋给响应式 ref，而不是复用终态才更新的 ref。
