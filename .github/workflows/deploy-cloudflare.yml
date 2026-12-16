@@ -20,10 +20,6 @@ env:
   PROJECT_NAME: front2full
   # 不设 SITE_BASE → 站点部署在域名根路径 '/'（Cloudflare 自有域名）
   NODE_OPTIONS: --max-old-space-size=8192
-  # wrangler-action 内部会执行 `pnpm add wrangler` 来安装 wrangler，
-  # 但 pnpm workspace 默认禁止向 root 写依赖（ERR_PNPM_ADDING_TO_ROOT），
-  # 此变量解除该限制；CI runner 用完即弃，不会污染仓库依赖
-  PNPM_IGNORE_WORKSPACE_ROOT_CHECK: "true"
 
 jobs:
   deploy:
@@ -62,6 +58,12 @@ jobs:
 
       - name: Build site
         run: pnpm --filter @front2full/site build
+
+      # 显式把 wrangler 装到 workspace root（-w 明确指定 root），否则
+      # wrangler-action 内部的 `pnpm add wrangler` 会因 pnpm workspace 禁止
+      # 写 root 而失败（ERR_PNPM_ADDING_TO_ROOT）；CI runner 用完即弃。
+      - name: Install wrangler
+        run: pnpm add -w -D wrangler@4
 
       # 注意：cloudflare/pages-action 已于 2024 年废弃并下线（还存在 CVE-2026-11325 RCE），
       # 官方推荐改用 cloudflare/wrangler-action，通过 `wrangler pages deploy` 部署；
