@@ -204,15 +204,32 @@
   -webkit-transform-style: preserve-3d;
   /* 提前提升为合成层：翻转过程中不再逐帧重栅格化文字，避免边缘抖动/闪烁 */
   will-change: transform;
-  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 
 /* hover 必须挂在不参与变换的 .name 上：若写在正在旋转的 .f2f-hero-name 上，
    卡片转到 90° 时投影宽度趋近 0，鼠标瞬间脱离命中区 → 失去 hover → 往回翻 → 反复触发，
-   表现为抖动；父元素的命中盒恒定，翻转全程 hover 状态稳定 */
+   表现为抖动；父元素的命中盒恒定，翻转全程 hover 状态稳定。
+   transition 只写在 hover 态：离开时不走过渡，改由 .is-spinning-back 的动画接手回旋 */
 #VPContent .VPHero .name:hover .f2f-hero-name,
 #VPContent .VPHero .name:focus-within .f2f-hero-name {
   transform: rotateY(180deg);
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+
+/* 鼠标移出时继续同向多转一圈再缓停：180° → 720°（即回到正面后再多一整圈）。
+   末态 720° 与静止态 0° 视觉一致，动画结束后由脚本摘掉类，不会产生跳变。
+   纯 CSS 无法区分「页面刚加载」与「鼠标移出」，所以这个类由 heroFlip.ts 挂钩 */
+#VPContent .VPHero .name .f2f-hero-name.is-spinning-back {
+  animation: f2f-hero-spin-back 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes f2f-hero-spin-back {
+  from {
+    transform: rotateY(180deg);
+  }
+  to {
+    transform: rotateY(720deg);
+  }
 }
 
 #VPContent .VPHero .name .f2f-hero-front,
@@ -564,7 +581,9 @@
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  /* 鼠标移入画布即隐藏系统光标：高达跟随鼠标，光标冗余；
+     启动/结算遮罩与音效按钮在画布之上，各自保留正常光标 */
+  cursor: none;
   /* 放大像素块时保持硬边 */
   image-rendering: pixelated;
   /* 允许纵向滚动页面，横向拖动交给飞机 */

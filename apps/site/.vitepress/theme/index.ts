@@ -10,6 +10,7 @@ import HeroCube from './components/HeroCube.vue'
 import TopicGrid from './components/TopicGrid.vue'
 import { setupThemeColor } from './theme-color'
 import { setupRoutePrefetch } from '../utils/prefetch'
+import { setupHeroFlip } from '../utils/heroFlip'
 import './custom.css'
 
 export default {
@@ -24,6 +25,8 @@ export default {
     }),
   enhanceApp({ app, router }: { app: import('vue').App; router?: Parameters<typeof setupRoutePrefetch>[0] }) {
     setupThemeColor()
+    // hero 翻卡移出时多转一圈的回旋（只在客户端生效）
+    setupHeroFlip()
     // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待
     if (router) setupRoutePrefetch(router)
     app.component('HomeColumns', HomeColumns)
