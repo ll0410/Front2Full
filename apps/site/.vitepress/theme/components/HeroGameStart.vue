@@ -8,8 +8,9 @@ import GundamAvatarIcon from './GundamAvatarIcon.vue'
 /**
  * 小游戏启动界面：
  * 打开覆盖层后游戏不自动开始，先停在这里等待玩家。
- * 头像居中显示，出现后播放一次眼睛光束；头像与开始提示之间是难度选择
- * （菜鸟 / 基拉），支持鼠标点击与方向键切换，最后按空格以当前难度开始。
+ * 头像居中显示，出现后播放一次眼睛光束；头像与开始提示之间是纵向难度菜单
+ * （菜鸟 / 基拉）：「难度 + 箭头」游标在两行间上下滑动，选中模式名以青柠文字高亮，
+ * 支持鼠标点击与方向键切换，最后按空格以当前难度开始。
  */
 
 const props = defineProps<{
@@ -132,8 +133,27 @@ onBeforeUnmount(() => {
       <canvas ref="fxRef" class="hero-game-start__fx" aria-hidden="true" />
     </div>
     <div class="hero-game-start__modes" role="radiogroup" aria-label="难度选择">
+      <!-- 滑动游标：固定的「难度」文案 + 右向箭头作为一个整体，随选中项在两行间上下移动。
+           纯展示（aria-hidden），选中状态以各 radio 按钮的 aria-checked / 青柠文字为准；
+           pointer-events:none 后由跨满两列的模式按钮承接整行点击。 -->
+      <span
+        class="hero-game-start__cursor"
+        :class="`hero-game-start__cursor--${mode}`"
+        aria-hidden="true"
+      >
+        <span class="hero-game-start__cursor-label">难度</span>
+        <svg
+          class="hero-game-start__cursor-arrow"
+          viewBox="0 0 12 12"
+          width="10"
+          height="10"
+          focusable="false"
+        >
+          <path d="M2.6 1.6 8.2 6l-5.6 4.4Z" fill="currentColor" />
+        </svg>
+      </span>
       <button
-        v-for="item in DIFFICULTIES"
+        v-for="(item, index) in DIFFICULTIES"
         :key="item.id"
         type="button"
         role="radio"
@@ -141,6 +161,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-active': mode === item.id }"
         :aria-checked="mode === item.id"
         :data-mode="item.id"
+        :style="{ gridRow: index + 1 }"
         :tabindex="mode === item.id ? 0 : -1"
         @click="emit('select', item.id)"
       >

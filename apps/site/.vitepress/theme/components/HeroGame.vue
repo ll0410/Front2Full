@@ -736,6 +736,14 @@ const containerRef = ref<HTMLDivElement | null>(null)
 const difficulty = ref<DifficultyId>(DEFAULT_DIFFICULTY)
 // 当前难度的完整数值预设；循环 / 生成逻辑统一从这里取渣古参数
 const difficultyPreset = computed(() => getDifficulty(difficulty.value))
+// 启动界面切换难度：仅在选中项真正变化时更新并播放游标音。
+// 鼠标点击当前已选行（id 不变）直接忽略，避免「游标没动却响一声」的误导反馈；
+// 键盘方向键在两项间循环，每次 emit 的 id 都不同，因此每次切换都有音。
+const handleSelectDifficulty = (id: DifficultyId) => {
+  if (difficulty.value === id) return
+  difficulty.value = id
+  gameAudio.uiSelect()
+}
 // 启动界面按空格后才开始游戏；未开始时只滚动背景楼体
 const started = ref(false)
 // 单局结算：死亡后进入结算界面，按空格重开一局
@@ -3088,7 +3096,7 @@ onBeforeUnmount(() => {
     <HeroGameStart
       v-if="!started"
       :mode="difficulty"
-      @select="difficulty = $event"
+      @select="handleSelectDifficulty"
       @start="beginGame"
     />
     <HeroGameOver
