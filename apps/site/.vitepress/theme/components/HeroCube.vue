@@ -40,10 +40,12 @@ const PUSH: Array<[number, number, number]> = [
 // 曲目信息，用于根节点的 aria-label：Boombap Type Beat "Straight" - 房间里的大象
 // （https://music.163.com/song?id=1456500419）
 const TRACK_TITLE = 'Boombap Type Beat “Straight” · 房间里的大象'
-// 音频外链：jsDelivr 引用仓库里带音频的 commit（自带 CORS，允许跨域 fetch 解码）。
-// 仓库工作区不再放 mp3；该 commit 仍在 Git 历史中，CDN 可长期取到。
-// 两个节点互为备份：国内网络对 jsDelivr 的访问不稳定，按顺序尝试，单个源 20s 超时即换源。
+// 音频随 public/ 一起部署，由站点同源（Cloudflare Pages）分发——国内走同一 CDN 源最快；
+// jsDelivr 历史 commit 链接作兜底（自带 CORS，允许跨域 fetch 解码），按顺序尝试，单个源 20s 超时即换源。
+// 同源路径用 import.meta.env.BASE_URL 前缀，兼容 '/' 与 '/Front2Full/'。
+const BASE = import.meta.env.BASE_URL
 const MUSIC_SOURCES = [
+  `${BASE}straight.mp3`,
   'https://testingcf.jsdelivr.net/gh/ll0410/Front2Full@171973e/apps/site/public/straight.mp3',
   'https://cdn.jsdelivr.net/gh/ll0410/Front2Full@171973e/apps/site/public/straight.mp3'
 ]

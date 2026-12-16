@@ -158,7 +158,7 @@
 | 换入场旋转的轴 | 改 `hero-cube-intro` 的 `rotateY`：`rotateX` 绕水平轴、`rotateZ` 绕正对相机的轴，原点不用动（`50% 50% calc(--w * -0.5)` 就是网格几何中心，三条轴都过这个点）；角度保持一整圈，转完才会回到原角度 |
 | 取消 / 恢复入场旋转 | 删掉组件的 `introPhase`、`onMounted` 里的 `introPhase.value = 'running'`、`toggleMusic` 开头的打断，以及 `custom.css` 里 `is-intro` / `is-intro-frozen` 与 `hero-cube-intro` 相关规则，即回到「默认静止」 |
 | 关闭 / 调整音效 | 删掉 `onPointerMove` 里的 `playDing()` 调用即可静音；音高改 `notes` 数组，节奏改 `index * 0.07`，音量改包络峰值 `0.25`，最小触发间隔改 `180` |
-| 换歌 / 换音频路径 | 改组件 `MUSIC_SOURCES` 数组（当前为 jsDelivr 双节点，任意允许跨域 GET 的 mp3 直链都可以，必须带 CORS 头才能 `fetch` 解码）；曲目信息在 `TRACK_TITLE`，根节点 `aria-label` 同步 |
+| 换歌 / 换音频路径 | 改组件 `MUSIC_SOURCES` 数组（首项为同源 `${import.meta.env.BASE_URL}straight.mp3`，由站点 CDN 分发；其后为 jsDelivr 兜底节点，必须带 CORS 头才能 `fetch` 解码）；曲目信息在 `TRACK_TITLE`，根节点 `aria-label` 同步 |
 | 调节拍疏密 | 改 `detectOnsets`：`0.16` 是两次起音的最小间隔（秒），`(sum / count) * 1.6` 是相对局部均值的峰值倍数（调大更稀疏），`value < 0.2` 是起音强度绝对下限 |
 | 调节拍推入的速度与停留 | 推入 / 回弹时长改 `.hero-cube__push.is-beat` 两条 transition；停留改 `triggerBeatPush` 里 `setTimeout(..., 120)`（松开）与 `380`（清空）；触发提前量改 `startBeatLoop` 里的 `position + 0.05`，听觉对齐由 `audiblePosition` 里的 `outputLatency` 补偿 |
 | 换配色 | 改 `.hero-cube__cube` 的 `background` 与 `.hero-cube__cube.is-hot` 的 `background`，两侧主题共享 |

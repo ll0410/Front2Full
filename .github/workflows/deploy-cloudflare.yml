@@ -1,0 +1,70 @@
+name: Deploy Site to Cloudflare Pages
+
+# 一次配置 Cloudflare 密钥后，后续每次 push main 自动构建并部署到 Cloudflare Pages，
+# 国内可直连（*.pages.dev），无需再碰 Cloudflare 控制台。
+# 需要的 GitHub Secrets：
+#   CLOUDFLARE_API_TOKEN  —— Cloudflare API Token（Workers & Pages 编辑权限）
+#   CLOUDFLARE_ACCOUNT_ID —— Cloudflare Account ID
+# 项目名（决定 <name>.pages.dev 域名）在下方 env.PROJECT_NAME 配置，首次部署会自动创建。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+env:
+  # Cloudflare Pages 项目名，对应 https://<PROJECT_NAME>.pages.dev；被占用时改这里即可
+  PROJECT_NAME: front2full
+  # 不设 SITE_BASE → 站点部署在域名根路径 '/'（Cloudflare 自有域名）
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+          run_install: false
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-pnpm-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build site
+        run: pnpm --filter @front2full/site build
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: ${{ env.PROJECT_NAME }}
+          directory: apps/site/.vitepress/dist
+          # production branch（main 推送即生产部署）；留空时 Cloudflare 默认也按生产处理
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

@@ -2,11 +2,15 @@ import { gameAudio } from './gameAudio'
 
 /**
  * 小游戏 BGM：
- * 与首页 hero 立方体音乐同一套外链策略——音频不打进站点部署，统一通过 jsDelivr
- * 引用仓库中含音频的历史 commit（testingcf 优先、cdn 备份，单源 20s 无响应换源）。
+ * 音频随 public/ 一起部署，由站点同源（Cloudflare Pages）分发——国内走同一 CDN 源，
+ * 最快且无 CORS 问题；jsDelivr 历史 commit 链接作为兜底，同源失败/超时时按序回退。
+ * 同源路径用 import.meta.env.BASE_URL 前缀，兼容 '/'（Cloudflare）与 '/Front2Full/'（GitHub Pages）。
  * 启动界面出现即自动循环播放，音效开关同时控制 BGM。
  */
+// import.meta.env.BASE_URL 末尾自带 '/'，与部署 base 一致
+const BASE = import.meta.env.BASE_URL
 const BGM_SOURCES = [
+  `${BASE}Gundam-00-bgm.mp3`,
   'https://testingcf.jsdelivr.net/gh/ll0410/Front2Full@9229cc0/apps/site/public/Gundam-00-bgm.mp3',
   'https://cdn.jsdelivr.net/gh/ll0410/Front2Full@9229cc0/apps/site/public/Gundam-00-bgm.mp3'
 ]

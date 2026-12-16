@@ -4,8 +4,10 @@ import { fileURLToPath, URL } from 'node:url'
 import { columns, topicPath } from './data/catalog'
 import { buildSidebar } from './utils/sidebar'
 
-// 部署到 GitHub Pages 项目页等子路径时，把 base 改成 '/<repo>/'。
-const base = '/Front2Full/'
+// base 由环境变量 SITE_BASE 驱动：
+// - Cloudflare Pages（主站，根域名 *.pages.dev）不设该变量 → '/'
+// - GitHub Pages（项目页镜像，ll0410.github.io/Front2Full/）在 workflow 注入 SITE_BASE=/Front2Full/
+const base = process.env.SITE_BASE ?? '/'
 
 // 组件库实践项目的源码入口，供 Markdown 中的 <Button /> 等示例直接渲染。
 const componentsEntry = fileURLToPath(

@@ -50,6 +50,8 @@ jobs:
         run: pnpm --filter @front2full/site build
         env:
           NODE_OPTIONS: --max-old-space-size=8192
+          # GitHub Pages 项目页部署在子路径 /Front2Full/；Cloudflare Pages 不设此变量，默认 '/'
+          SITE_BASE: /Front2Full/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
