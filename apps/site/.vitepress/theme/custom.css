@@ -596,6 +596,93 @@
   }
 }
 
+/* ---------- 小游戏结算界面 ---------- */
+
+/* 与启动界面同一套毛玻璃遮罩，视觉上属于同一层，只是内容换成结算数据 */
+.hero-game-over {
+  position: absolute;
+  inset: 0;
+  /* 低于音效开关（2），结算界面期间仍可点击音效按钮 */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.6vmin, 16px);
+  background: color-mix(in srgb, var(--vp-c-bg) 55%, transparent);
+  -webkit-backdrop-filter: saturate(150%) blur(10px);
+  backdrop-filter: saturate(150%) blur(10px);
+  animation: hero-game-over-in 0.24s ease both;
+}
+
+@keyframes hero-game-over-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hero-game-over__title {
+  margin: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: clamp(20px, 4.2vmin, 34px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.18em;
+  color: var(--f2f-brand-vivid);
+}
+
+.hero-game-over__stats {
+  display: flex;
+  gap: clamp(20px, 5vmin, 44px);
+  margin: clamp(2px, 0.8vmin, 6px) 0 0;
+}
+
+.hero-game-over__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hero-game-over__stat dt {
+  font-family: var(--vp-font-family-mono);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.16em;
+  color: var(--vp-c-text-3);
+}
+
+.hero-game-over__stat dd {
+  margin: 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: clamp(16px, 3vmin, 24px);
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--vp-c-text-1);
+}
+
+.hero-game-over__taunt {
+  margin: clamp(4px, 1.2vmin, 10px) 0 0;
+  max-width: 80%;
+  font-size: clamp(11px, 1.9vmin, 14px);
+  line-height: 1.6;
+  text-align: center;
+  color: var(--vp-c-text-2);
+}
+
+.hero-game-over__hint {
+  margin: clamp(2px, 0.8vmin, 6px) 0 0;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.12em;
+  color: var(--vp-c-text-2);
+  animation: hero-game-start-hint 0.4s ease 0.25s both;
+}
+
 /* ---------- 首页 hero 右侧 3D 立方体 ---------- */
 
 /* 来自 Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/polite-dingo-53

@@ -337,6 +337,17 @@ class GameAudio {
     this.tone(520, 60, 0.55, 'sawtooth', 0.15)
   }
 
+  /** 单局结算：四连下行「GAME OVER」段 + 低沉尾音，比死亡音更「落幕」 */
+  gameOver() {
+    this.unlock()
+    const notes = [523, 415, 330, 220]
+    notes.forEach((f, i) => {
+      this.tone(f, f * 0.98, 0.24, 'triangle', 0.12, 0.01, i * 0.19)
+    })
+    // 尾音：低频正弦缓慢下沉，收束整段
+    this.tone(120, 55, 0.95, 'sine', 0.16, 0.02, 0.72)
+  }
+
   /** 反弹弹撞墙：金属反弹「カッ」，带节流 */
   bounce() {
     const now = this.now()

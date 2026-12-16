@@ -4,6 +4,7 @@ import { GUNDAMS, ZAKUS, type MechSprite } from './mechSprites'
 import { gameAudio } from './gameAudio'
 import { gameBgm } from './gameBgm'
 import HeroGameStart from './HeroGameStart.vue'
+import HeroGameOver from './HeroGameOver.vue'
 
 /**
  * 首页 hero 区域的像素机甲小游戏：
@@ -12,7 +13,8 @@ import HeroGameStart from './HeroGameStart.vue'
  * 高达就在原地爆发一圈光芒并随机变身成另一台，同时弹出 TRANS-AM 高亮文字。
  * 渣古被击落后有 30% 概率掉落站点 logo，高达吃掉 logo 也会触发一次变身。
  * 每次变身射速加快 15%，累计最多加快 200%；加成达到 30%/60%/90% 时各多一条子弹线。
- * 高达与渣古相撞时两台都爆炸（不计入击落数），复活后所有增益清零。
+ * 高达被撞毁或击毁后本局立即结束：弹出结算界面（战斗时长、击落数、一句嘲讽），
+ * 按空格重开一局，所有增益清零。
  * 背景有少量像素写字楼向下滚动，用来制造场景移动的速度感；它们也能被子弹击中，
  * 被击中 10 次就会炸掉，每命中一次楼体就缺掉一角。
  * 画布内部以 4px 为一个像素块绘制，机甲 sprite 每个像素按各自的缩放系数换算。
@@ -41,8 +43,6 @@ let enemyScale = 0.4
 const FIRE_INTERVAL = 0.16
 const FIRE_RATE_STEP = 0.15
 const FIRE_RATE_MAX_BONUS = 2
-// 射速加成达到这些档位时，各增加一条子弹线
-const FIRE_RATE_LINE_THRESHOLDS = [0.3, 0.6, 0.9]
 const BULLET_SPEED = 46
 // 非全屏时画布的典型高度（块），用于把「块/秒」速度按画布高度等比缩放，
 // 保证全屏后物体穿越屏幕的耗时不变，游戏节奏不随画布大小变化
@@ -63,8 +63,7 @@ const BOMBARD_VIGNETTE = false
 const DROP_CHANCE = 0.3
 // 掉落的 logo 边长（像素块）
 const LOGO_SIZE = 8
-// 高达与渣古相撞后：双方爆炸，高达消失这么久再原地复活，复活后短暂无敌
-const RESPAWN_DELAY = 0.8
+// 重开一局后的短暂无敌时间（秒）：刚开局就有渣古贴着玩家也不至于瞬间再死一次
 const INVINCIBLE_TIME = 1.2
 // 变身光芒的放射光线数量
 const RAY_COUNT = 14
@@ -162,6 +161,53 @@ const PART_RIGHT_ARM = 2
 const PART_LEFT_LEG = 3
 const PART_RIGHT_LEG = 4
 
+// 没有常规人形手臂的机体（按 宽x高 命中）：G4 43×61 巨型机的两肩炮管即双臂，
+// 自动检测到的「手臂」其实是腿甲外侧裙板，必须换一条识别路径
+const CANNON_ARM_SPRITES = new Set(['43x61'])
+// 肩炮路径的扫描行范围（G4 两肩炮管占第 0~26 行，第 27 行起与躯干合并）
+const CANNON_ARM_ROW_END = 27
+
+// 手臂向外可达水平线（方位角 ±90°），再往里收 ARM_INWARD_MAX 就停在略过竖直的位置；
+// 朝上的肩炮反过来：能收到竖直（方位角 0），向外只能放平 ARM_CANNON_OUTWARD_MAX
+const ARM_INWARD_MAX = 14
+// 朝上的肩炮向外放平的最大摆角（它们的默认姿态已经接近竖直，向外只是略微放平）
+const ARM_CANNON_OUTWARD_MAX = 30
+// 射程：进入这个距离才会真正开火，取画布较短边的 60%（同类俯视/横版射击游戏的
+// 自动索敌与武器射程通常取画幅的 1/3~1/2，这里放宽到接近整屏高度）
+const ARM_FIRE_RANGE_RATIO = 0.6
+// 锁定（跟随瞄准）范围是射程的 2 倍：手臂会先把远处渣古瞄住，等它进射程再开火
+const ARM_LOCK_RANGE_FACTOR = 2
+// 瞄准角每秒收敛速率（越大跟得越紧）与开火方向上限（不允许朝下打）
+const ARM_TRACK_EASE = 12
+const ARM_AIM_MAX = 88
+// 旋转后肩部会露出缺口，用关节色补一小块（sprite 像素）
+const SHOULDER_JOINT_PX = 2
+// 渣古的手臂射界：以默认垂手姿态为 0，左臂朝左下外摆 ENEMY_ARM_SWING、
+// 允许向内越过身体中线 ENEMY_ARM_INWARD（刚好覆盖正下方），右臂镜像
+const ENEMY_ARM_SWING = 78
+const ENEMY_ARM_INWARD = 12
+// 渣古开火间隔（秒）：两只手臂同时判定，单臂单发，节奏明显慢于玩家
+const ENEMY_FIRE_INTERVAL = 2.1
+// 渣古子弹速度相对基准的倍率（比玩家慢，留出躲避时间）
+const ENEMY_BULLET_SPEED_RATIO = 0.42
+// 场上敌弹数量上限，避免多台渣古同屏时糊成一片
+const ENEMY_BULLET_LIMIT = 10
+// 渣古锁定玩家后的移动速度倍率：锁定即加速到默认下降速度的 2 倍（增加一倍）
+const ENEMY_CHASE_SPEED_RATIO = 2
+// 机体部件被炸飞：初速范围（块/秒）、重力、每秒阻尼、寿命范围（秒）与自转角速度上限（度/秒）
+const DEBRIS_SPEED_MIN = 14
+const DEBRIS_SPEED_MAX = 34
+const DEBRIS_GRAVITY = 52
+const DEBRIS_DRAG = 0.55
+const DEBRIS_LIFE_MIN = 1.3
+const DEBRIS_LIFE_MAX = 2.1
+const DEBRIS_SPIN_MAX = 560
+// 同屏部件数量上限：全屏轰炸连续清屏时不至于让部件堆满画面
+const DEBRIS_LIMIT = 60
+// 碎片二次伤害：大块（像素面积占机体 ≥ 22%）撞到必伤，小块要飞得够快（≥ 24 块/秒）才算命中
+const DEBRIS_BIG_AREA_RATIO = 0.22
+const DEBRIS_HIT_MIN_SPEED = 24
+
 // 子弹：每台高达有独立武器配置，子弹携带速度、形状、穿透/反弹/追踪等属性
 type Bullet = {
   x: number
@@ -205,6 +251,13 @@ type Enemy = {
   walkOffset: number
   // 剩余可承受的子弹数，归零即爆炸
   hp: number
+  // 手臂瞄准与开火状态：aim 为瞄准方位角、rot 为绘制旋转角、canFire 为本帧能否开火
+  aim: { left: number; right: number }
+  rot: { left: number; right: number }
+  canFire: { left: boolean; right: boolean }
+  fireClock: number
+  // 是否正处于「追踪玩家」状态，用于从追踪切回默认路线时重新锚定横摆基准
+  chasing: boolean
 }
 type Particle = {
   x: number
@@ -216,6 +269,20 @@ type Particle = {
   size: number
   color: string
 }
+// 一只手臂的几何：肩关节旋转支点、子弹出膛的炮口、肩部补缝色
+type ArmSpec = {
+  pivot: { x: number; y: number }
+  muzzle: { x: number; y: number }
+  jointColor: string
+  // 手臂是否朝上（肩炮机体），旋转方向与下垂手臂相反
+  pointsUp: boolean
+  // 默认姿态下「肩→炮口」的方位角（0 = 正上方，正 = 右）。
+  // 绘制时的旋转角必须减去它：手臂是从默认姿态转起来的，不能直接把瞄准方位角当旋转角
+  axisBearing: number
+  // 该手臂能指向的方位角区间（度），超出即够不着
+  bearingMin: number
+  bearingMax: number
+}
 type RenderSprite = {
   width: number
   height: number
@@ -225,12 +292,40 @@ type RenderSprite = {
   legTop: number
   splitX: number
   part: Uint8Array
+  arms: { left: ArmSpec; right: ArmSpec }
 }
 // 变身时以高达为中心四散的光芒
 type Burst = {
   age: number
   life: number
   spin: number
+}
+// 高达爆炸时被炸飞的机体部件（头/胸/四肢各自一整块精灵图）
+type Debris = {
+  canvas: HTMLCanvasElement
+  w: number
+  h: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  // 当前旋转角与角速度（度、度/秒）
+  angle: number
+  spin: number
+  age: number
+  life: number
+  scale: number
+  // 是否属于「大块」（头/胸/整条腿），大块撞到玩家必伤，小块要够快才伤
+  big: boolean
+}
+// 预渲染好的部件图：canvas + 部件中心相对机体中心的偏移（sprite 像素）
+type DebrisPiece = {
+  canvas: HTMLCanvasElement
+  w: number
+  h: number
+  cx: number
+  cy: number
+  big: boolean
 }
 // 全屏轰炸：记录已持续时间，期间持续在画面各处引发爆炸并清屏
 type Bombard = {
@@ -380,7 +475,9 @@ const filledAt = (grid: number[][], x: number, y: number) => {
 const detectParts = (grid: number[][], width: number, height: number) => {
   const splitX = Math.floor(width / 2)
   const part = new Uint8Array(width * height)
+  const cannonArms = CANNON_ARM_SPRITES.has(`${width}x${height}`)
 
+  // 双腿之间的空隙定位腿部分界线（肩炮机体同样需要腿部动画）
   let legTop = height
   for (let y = height - 1; y >= 0; y -= 1) {
     const split = !filledAt(grid, splitX, y) && !filledAt(grid, splitX - 1, y)
@@ -394,32 +491,60 @@ const detectParts = (grid: number[][], width: number, height: number) => {
   // 腿部太矮就不做抬脚动画，避免只挪动一两行像素
   if (height - legTop < 3) legTop = height
 
-  const bandTop = Math.max(0, legTop - 14)
-  for (let y = bandTop; y < legTop; y += 1) {
-    const runs: [number, number][] = []
-    let start = -1
-    for (let x = 0; x <= width; x += 1) {
-      const on = x < width && filledAt(grid, x, y)
-      if (on && start < 0) start = x
-      if (!on && start >= 0) {
-        runs.push([start, x - 1])
-        start = -1
+  if (cannonArms) {
+    // 肩炮机体：第 0~26 行最外侧的两个独立 run 就是左右两只「手臂」，
+    // 与躯干合并成单个 run 的行自然跳过
+    for (let y = 0; y < Math.min(CANNON_ARM_ROW_END, height); y += 1) {
+      const runs: [number, number][] = []
+      let start = -1
+      for (let x = 0; x <= width; x += 1) {
+        const on = x < width && filledAt(grid, x, y)
+        if (on && start < 0) start = x
+        if (!on && start >= 0) {
+          runs.push([start, x - 1])
+          start = -1
+        }
       }
-    }
-    const torso = runs.find(([from, to]) => from <= splitX && to >= splitX)
-    if (!torso) continue
-    // 宽度至少 2、与躯干间距不超过 9 的外侧 run 视为手臂
-    const leftArm = runs.find(
-      ([from, to]) => to < torso[0] - 1 && to - from + 1 >= 2 && torso[0] - to - 1 <= 9
-    )
-    const rightArm = runs.find(
-      ([from, to]) => from > torso[1] + 1 && to - from + 1 >= 2 && from - torso[1] - 1 <= 9
-    )
-    if (leftArm) {
+      if (runs.length < 2) continue
+      const leftArm = runs[0]
+      const rightArm = runs[runs.length - 1]
       for (let x = leftArm[0]; x <= leftArm[1]; x += 1) part[y * width + x] = PART_LEFT_ARM
-    }
-    if (rightArm) {
       for (let x = rightArm[0]; x <= rightArm[1]; x += 1) part[y * width + x] = PART_RIGHT_ARM
+    }
+  } else {
+    const bandTop = Math.max(0, legTop - 14)
+    for (let y = bandTop; y < legTop; y += 1) {
+      const runs: [number, number][] = []
+      let start = -1
+      for (let x = 0; x <= width; x += 1) {
+        const on = x < width && filledAt(grid, x, y)
+        if (on && start < 0) start = x
+        if (!on && start >= 0) {
+          runs.push([start, x - 1])
+          start = -1
+        }
+      }
+      const torso = runs.find(([from, to]) => from <= splitX && to >= splitX)
+      if (!torso) continue
+      // 宽度至少 2、与躯干间距不超过 12 的 run 视为手臂；
+      // 同一行里可能还有胯甲/裙甲这类「贴着躯干的小 run」，手臂一定在**最外侧**，
+      // 所以左臂取最左、右臂取最右的那个候选，避免把躯干零件当成手臂一起转走
+      const armRuns = (outer: 'left' | 'right') => {
+        const list = runs.filter(([from, to]) =>
+          outer === 'left'
+            ? to < torso[0] - 1 && to - from + 1 >= 2 && torso[0] - to - 1 <= 12
+            : from > torso[1] + 1 && to - from + 1 >= 2 && from - torso[1] - 1 <= 12
+        )
+        return outer === 'left' ? list[0] : list[list.length - 1]
+      }
+      const leftArm = armRuns('left')
+      const rightArm = armRuns('right')
+      if (leftArm) {
+        for (let x = leftArm[0]; x <= leftArm[1]; x += 1) part[y * width + x] = PART_LEFT_ARM
+      }
+      if (rightArm) {
+        for (let x = rightArm[0]; x <= rightArm[1]; x += 1) part[y * width + x] = PART_RIGHT_ARM
+      }
     }
   }
 
@@ -430,7 +555,134 @@ const detectParts = (grid: number[][], width: number, height: number) => {
     }
   }
 
+  // 逐行取 run 会把「贴着躯干、但其实是胯甲/大腿顶端」的小段也收进手臂，
+  // 手臂一转它们就跟着飞走，留下缺口和游离色块。手臂本身一定是连成一块的，
+  // 所以只保留与最上面一行手臂像素连通的那一块，其余退回躯干层
+  for (const armId of [PART_LEFT_ARM, PART_RIGHT_ARM]) {
+    let seedX = -1
+    let seedY = -1
+    for (let y = 0; y < height && seedY < 0; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (part[y * width + x] === armId) {
+          seedX = x
+          seedY = y
+          break
+        }
+      }
+    }
+    if (seedY < 0) continue
+    const keep = new Set<number>([seedY * width + seedX])
+    const stack = [seedY * width + seedX]
+    while (stack.length) {
+      const at = stack.pop() as number
+      const x = at % width
+      const y = (at - x) / width
+      const neighbours = [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1]
+      ]
+      for (const [nx, ny] of neighbours) {
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+        const next = ny * width + nx
+        if (part[next] !== armId || keep.has(next)) continue
+        keep.add(next)
+        stack.push(next)
+      }
+    }
+    for (let at = 0; at < part.length; at += 1) {
+      if (part[at] === armId && !keep.has(at)) part[at] = PART_BODY
+    }
+  }
+
   return { legTop, splitX, part }
+}
+
+// 由手臂像素包围盒推导肩关节支点（靠躯干一侧的上端）与炮口（底边中心）
+const armSpecFromPixels = (
+  grid: number[][],
+  colors: string[],
+  width: number,
+  part: Uint8Array,
+  partId: number,
+  side: 'left' | 'right',
+  pointsUp: boolean
+): ArmSpec => {
+  let minX = width
+  let maxX = -1
+  let minY = grid.length
+  let maxY = -1
+  for (let y = 0; y < grid.length; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (part[y * width + x] !== partId) continue
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  }
+  // 没识别到手臂时退化为机体中心，保证不会算出 NaN
+  if (maxX < 0) {
+    const fallback = { x: width / 2, y: grid.length / 2 }
+    return {
+      pivot: fallback,
+      muzzle: fallback,
+      jointColor: colors[colors.length - 1] ?? '#1d1d1d',
+      pointsUp,
+      axisBearing: 0,
+      bearingMin: -90,
+      bearingMax: 90
+    }
+  }
+  // 取某一行里属于该手臂的像素中点
+  const rowCenter = (y: number) => {
+    let from = -1
+    let to = -1
+    for (let x = 0; x < width; x += 1) {
+      if (part[y * width + x] !== partId) continue
+      if (from < 0) from = x
+      to = x
+    }
+    return from < 0 ? (minX + maxX) / 2 : (from + to) / 2
+  }
+  let pivotX: number
+  let pivotY: number
+  let muzzleX: number
+  let muzzleY: number
+  if (pointsUp) {
+    // 肩炮朝上：支点在炮管根部（最下一行），炮口在顶端（最上一行）
+    pivotX = rowCenter(maxY)
+    pivotY = maxY
+    muzzleX = rowCenter(minY)
+    muzzleY = minY
+  } else {
+    // 人形手臂朝下：支点在靠躯干一侧的上端，炮口在底边中心
+    pivotX = side === 'left' ? maxX : minX
+    pivotY = minY + 1
+    muzzleX = (minX + maxX) / 2
+    muzzleY = maxY + 1
+  }
+  const pivotIndex = grid[Math.min(pivotY, grid.length - 1)][Math.round(pivotX)]
+  // 默认姿态下「肩→炮口」的方位角：0 = 正上，正 = 右。
+  // 下垂手臂约 ∓168°（几乎朝正下），朝上的肩炮约 ∓20°；绘制旋转角要以此为基准。
+  // 注意：这里在模块初始化（prepare）阶段执行，不能用后面才声明的 clamp（TDZ）
+  const axisBearing =
+    (Math.atan2(muzzleX - pivotX, -(muzzleY - pivotY)) * 180) / Math.PI
+  // 该手臂能指向的方位角区间：人形手臂向外可达水平（±90°）、向内略过竖直（14°）；
+  // 朝上的肩炮向内收到竖直（0°）、向外只能放平 30°（方位角沿默认方向继续偏）
+  const sign = axisBearing < 0 ? -1 : 1
+  const innerEdge = pointsUp ? 0 : -sign * ARM_INWARD_MAX
+  const outerEdge = pointsUp ? axisBearing + sign * ARM_CANNON_OUTWARD_MAX : sign * 90
+  return {
+    pivot: { x: pivotX, y: pivotY },
+    muzzle: { x: muzzleX, y: muzzleY },
+    jointColor: colors[pivotIndex] ?? colors[colors.length - 1] ?? '#1d1d1d',
+    pointsUp,
+    axisBearing,
+    bearingMin: Math.min(innerEdge, outerEdge),
+    bearingMax: Math.max(innerEdge, outerEdge)
+  }
 }
 
 const prepare = (sprite: MechSprite): RenderSprite => {
@@ -438,12 +690,34 @@ const prepare = (sprite: MechSprite): RenderSprite => {
   const grid = sprite.rows.map((row) =>
     Array.from(row, (ch) => (ch === '.' ? -1 : CHARSET.indexOf(ch)))
   )
+  const parts = detectParts(grid, sprite.width, sprite.height)
+  const pointsUp = CANNON_ARM_SPRITES.has(`${sprite.width}x${sprite.height}`)
   return {
     width: sprite.width,
     height: sprite.height,
     colors: sprite.colors,
     grid,
-    ...detectParts(grid, sprite.width, sprite.height)
+    ...parts,
+    arms: {
+      left: armSpecFromPixels(
+        grid,
+        sprite.colors,
+        sprite.width,
+        parts.part,
+        PART_LEFT_ARM,
+        'left',
+        pointsUp
+      ),
+      right: armSpecFromPixels(
+        grid,
+        sprite.colors,
+        sprite.width,
+        parts.part,
+        PART_RIGHT_ARM,
+        'right',
+        pointsUp
+      )
+    }
   }
 }
 
@@ -454,6 +728,11 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const containerRef = ref<HTMLDivElement | null>(null)
 // 启动界面按空格后才开始游戏；未开始时只滚动背景楼体
 const started = ref(false)
+// 单局结算：死亡后进入结算界面，按空格重开一局
+const roundOver = ref(false)
+const roundTime = ref('0:00')
+const roundKills = ref(0)
+const roundTaunt = ref('')
 const hintVisible = ref(false)
 // 底部提示的自动隐藏计时器，开局后才启动
 let hintTimer = 0
@@ -481,13 +760,30 @@ const beginGame = () => {
 const FULLSCREEN_DOUBLE_TAP_MS = 400
 let lastFPressTime = 0
 
+// 结算界面的嘲讽语，每次死亡随机挑一句
+const ROUND_TAUNTS = [
+  '就这？渣古都替你尴尬。',
+  '你这操作，建议还是回去写文档。',
+  '躲子弹不是选修课，菜鸟。',
+  '高达是被你开坏的，不是被打坏的。',
+  '屏幕都替你疼了一下。',
+  '渣古都学会追踪了，你还在原地转圈。',
+  '再来一局吧，反正也活不过一首歌。',
+  '这局唯一的战术就是送。'
+]
+
 const plane = { x: 0, y: 0 }
 const pointer = { x: 0, y: 0 }
 const bullets: Bullet[] = []
+// 渣古射向玩家的子弹：与玩家子弹分开管理，互不参与对方的命中判定
+const enemyBullets: Bullet[] = []
 const enemies: Enemy[] = []
 const particles: Particle[] = []
+// 高达爆炸后被炸飞的机体部件；预渲染的部件图按机体缓存
+const debris: Debris[] = []
+const debrisPieces = new Map<RenderSprite, DebrisPiece[]>()
 const techQueue: string[] = []
-const walkFrames = new Map<RenderSprite, HTMLCanvasElement[]>()
+const walkFrames = new Map<RenderSprite, FrameLayers[]>()
 const props: Prop[] = []
 const propImages = new Map<PropSprite, HTMLCanvasElement>()
 const drops: Drop[] = []
@@ -500,6 +796,10 @@ let logoTinted: HTMLCanvasElement | null = null
 let player = ALL_GUNDAMS[Math.floor(Math.random() * ALL_GUNDAMS.length)]
 // 距离变身已累计的击落数
 let killCount = 0
+// 本局累计击落数（不随变身清零，用于结算）
+let totalKills = 0
+// 本局战斗时间（秒，仅在战斗推进时累加，结算界面期间暂停）
+let battleClock = 0
 // 已变身次数，用来逐次提升射速
 let transformCount = 0
 let burst: Burst | null = null
@@ -507,8 +807,7 @@ let burst: Burst | null = null
 let bombard: Bombard | null = null
 // 轰炸内部的下一次爆炸计时
 let bombardClock = 0
-// 重生倒计时（>0 表示高达已被撞毁）与复活后的无敌倒计时
-let respawnClock = 0
+// 复活后的无敌倒计时（重开一局时给一小段保护，避免刚开局就被贴脸击毁）
 let invincibleClock = 0
 // 行走动画时钟，待机时也继续推进
 let walkClock = 0
@@ -516,6 +815,8 @@ let walkClock = 0
 const palette = {
   accent: '#c8f560',
   bullet: '#c8f560',
+  // 渣古子弹用固定的警示红，和玩家子弹（取机体主色）区分开
+  foe: '#ff5a4d',
   label: '#6b7266',
   bg: '#f5f6f2'
 }
@@ -560,10 +861,6 @@ const fireRateBonus = () =>
 
 // 当前射击间隔：射速加成越高间隔越短
 const fireInterval = () => FIRE_INTERVAL / (1 + fireRateBonus())
-
-// 射速加成达到 30%/60%/90% 时各多一条子弹线
-const extraBulletLines = () =>
-  FIRE_RATE_LINE_THRESHOLDS.filter((threshold) => fireRateBonus() >= threshold).length
 
 const readPalette = () => {
   const styles = getComputedStyle(document.documentElement)
@@ -646,8 +943,41 @@ const tintLogo = () => {
   logoTinted = image
 }
 
-// 预渲染每台机甲的 4 帧行走图
-const walkFrameImage = (sprite: RenderSprite, frame: number) => {
+// 一帧的四种图层：整机（敌机用）、躯干、左臂、右臂（玩家双臂绕肩旋转用）
+type FrameLayers = {
+  full: HTMLCanvasElement
+  body: HTMLCanvasElement
+  left: HTMLCanvasElement
+  right: HTMLCanvasElement
+}
+
+// 把色号数组铺成同尺寸的小 canvas
+const paintCells = (cells: Int16Array, w: number, h: number, colors: string[]) => {
+  const image = document.createElement('canvas')
+  image.width = w
+  image.height = h
+  const painter = image.getContext('2d')
+  if (painter) {
+    const colorCache = new Map<number, string>()
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const index = cells[y * w + x]
+        if (index < 0) continue
+        let color = colorCache.get(index)
+        if (!color) {
+          color = colors[index]
+          colorCache.set(index, color)
+        }
+        painter.fillStyle = color
+        painter.fillRect(x, y, 1, 1)
+      }
+    }
+  }
+  return image
+}
+
+// 预渲染每台机甲的 4 帧行走图，同时拆出躯干与左右手臂图层
+const buildFrameLayers = (sprite: RenderSprite, frame: number): FrameLayers => {
   let frames = walkFrames.get(sprite)
   if (!frames) {
     frames = []
@@ -658,15 +988,27 @@ const walkFrameImage = (sprite: RenderSprite, frame: number) => {
 
   const { width: w, height: h, grid, part, colors } = sprite
   const offsets = WALK_OFFSETS[frame]
-  // 先用色号数组拼出整张帧，再统一铺到画布上
+  // 整机帧：腿位移 + 手臂外铺 + 胯部补缝
   const cells = new Int16Array(w * h).fill(-1)
+  // 玩家用：躯干帧剔除手臂像素，左右手臂帧只放原始手臂像素（不做外铺，摆动交给旋转）
+  const bodyCells = new Int16Array(w * h).fill(-1)
+  const leftCells = new Int16Array(w * h).fill(-1)
+  const rightCells = new Int16Array(w * h).fill(-1)
 
-  // 双腿整体上移，脚底随之离地
+  // 双腿整体上移，脚底随之离地；手臂单独拆到手臂图层
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
       const index = grid[y][x]
       if (index < 0) continue
       const partId = part[y * w + x]
+      if (partId === PART_LEFT_ARM) {
+        leftCells[y * w + x] = index
+        continue
+      }
+      if (partId === PART_RIGHT_ARM) {
+        rightCells[y * w + x] = index
+        continue
+      }
       const dy =
         partId === PART_LEFT_LEG
           ? offsets.leftLeg
@@ -674,11 +1016,14 @@ const walkFrameImage = (sprite: RenderSprite, frame: number) => {
             ? offsets.rightLeg
             : 0
       const ty = y + dy
-      if (ty >= 0 && ty < h) cells[ty * w + x] = index
+      if (ty < 0 || ty >= h) continue
+      cells[ty * w + x] = index
+      bodyCells[ty * w + x] = index
     }
   }
 
-  // 手臂向身体外侧补一列像素，靠拉伸表现摆动；只加不减，关节不会出现缺口
+  // 手臂向身体外侧补一列像素，靠拉伸表现摆动；只加不减，关节不会出现缺口。
+  // 只作用于敌机使用的整机帧，玩家手臂靠旋转摆动，补列会与旋转叠加成变形
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
       const index = grid[y][x]
@@ -700,37 +1045,34 @@ const walkFrameImage = (sprite: RenderSprite, frame: number) => {
   for (let y = 1; y < h - 1; y += 1) {
     for (let x = 0; x < w; x += 1) {
       const at = y * w + x
-      if (cells[at] >= 0) continue
+      const missingFull = cells[at] < 0
+      const missingBody = bodyCells[at] < 0
+      if (!missingFull && !missingBody) continue
       const index = grid[y][x]
       if (index < 0) continue
       const partId = part[at]
       if (partId !== PART_LEFT_LEG && partId !== PART_RIGHT_LEG) continue
-      if (cells[at - w] >= 0 && cells[at + w] >= 0) cells[at] = index
-    }
-  }
-
-  const image = document.createElement('canvas')
-  image.width = w
-  image.height = h
-  const painter = image.getContext('2d')
-  if (painter) {
-    const colorCache = new Map<number, string>()
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) {
-        const index = cells[y * w + x]
-        if (index < 0) continue
-        let color = colorCache.get(index)
-        if (!color) {
-          color = colors[index]
-          colorCache.set(index, color)
-        }
-        painter.fillStyle = color
-        painter.fillRect(x, y, 1, 1)
+      const filled = (target: Int16Array) =>
+        target[at - w] >= 0 && target[at + w] >= 0 ? index : -1
+      if (missingFull) {
+        const value = filled(cells)
+        if (value >= 0) cells[at] = value
+      }
+      if (missingBody) {
+        const value = filled(bodyCells)
+        if (value >= 0) bodyCells[at] = value
       }
     }
   }
-  frames[frame] = image
-  return image
+
+  const layers: FrameLayers = {
+    full: paintCells(cells, w, h, colors),
+    body: paintCells(bodyCells, w, h, colors),
+    left: paintCells(leftCells, w, h, colors),
+    right: paintCells(rightCells, w, h, colors)
+  }
+  frames[frame] = layers
+  return layers
 }
 
 // 装饰图预渲染成小 canvas，滚动时直接 drawImage
@@ -913,13 +1255,6 @@ const velFromAngle = (angleDeg: number, speed: number) => {
   return { vx: Math.sin(rad) * speed, vy: -Math.cos(rad) * speed }
 }
 
-// 生成 n 个在 [min, max] 间均匀分布的值
-const linspace = (min: number, max: number, n: number) => {
-  if (n <= 1) return [(min + max) / 2]
-  const step = (max - min) / (n - 1)
-  return Array.from({ length: n }, (_, i) => min + step * i)
-}
-
 // 构造一颗子弹的公共字段
 const makeBullet = (
   x: number,
@@ -953,110 +1288,347 @@ const makeBullet = (
   return bullet
 }
 
+// 每只手臂的瞄准状态：aim 为瞄准方位角（0 = 正上方，正 = 右），rot 为 canvas 旋转角（正 = 炮口向左摆）
+// target 为当前锁定的渣古：只有它被消灭或脱离锁定范围才会解除锁定；
+// canFire 表示本帧是否满足「已锁定 + 在手臂可达范围内 + 进入射程」
+type ArmAim = { aim: number; rot: number; canFire: boolean; target: Enemy | null }
+const armState: { left: ArmAim; right: ArmAim } = {
+  left: { aim: 0, rot: 0, canFire: false, target: null },
+  right: { aim: 0, rot: 0, canFire: false, target: null }
+}
+// 手臂的候选目标：渣古本身与它到机体中心的距离
+type Pick = { enemy: Enemy; dist: number }
+
+// 每只手的出膛点与开火方向（块坐标 + 角度，角度约定同 velFromAngle：0 = 正上，正 = 右）
+type Muzzle = { x: number; y: number; aim: number }
+
+// 手臂绘制与出膛点共用同一套机体换算，保证手臂与身体不脱节
+const mechOrigin = () => {
+  const w = player.width * playerScale
+  const h = player.height * playerScale
+  return {
+    w,
+    h,
+    dx: snapCss(plane.x - w / 2),
+    dy: snapCss(plane.y - h / 2 + walkBob(0))
+  }
+}
+
+// 把手部炮口按当前旋转角绕肩关节转到世界坐标
+const armMuzzle = (spec: ArmSpec, rotDeg: number, aim: number): Muzzle => {
+  const { dx, dy } = mechOrigin()
+  return {
+    ...armMuzzleAt(dx, dy, playerScale, spec, rotDeg),
+    aim
+  }
+}
+
+// 通用的炮口换算：给定机体绘制原点与缩放，绕肩支点旋转后的炮口世界坐标
+const armMuzzleAt = (
+  dx: number,
+  dy: number,
+  scale: number,
+  spec: ArmSpec,
+  rotDeg: number
+) => {
+  const pvx = dx + spec.pivot.x * scale
+  const pvy = dy + spec.pivot.y * scale
+  const vx = (spec.muzzle.x - spec.pivot.x) * scale
+  const vy = (spec.muzzle.y - spec.pivot.y) * scale
+  const rad = (rotDeg * Math.PI) / 180
+  const c = Math.cos(rad)
+  const s = Math.sin(rad)
+  return { x: pvx + vx * c - vy * s, y: pvy + vx * s + vy * c }
+}
+
+// 瞄准方位角：相对正上方，顺时针为正
+const bearingTo = (enemy: Enemy) => {
+  const deg = (Math.atan2(enemy.x - plane.x, plane.y - enemy.y) * 180) / Math.PI
+  return clamp(deg, -ARM_AIM_MAX, ARM_AIM_MAX)
+}
+
+// 手臂把炮口转向某方位角所需的旋转角，以及该角度是否落在「手臂可抬起范围」内
+// 把炮口转向某方位角所需的旋转角（相对默认姿态），以及该方位角是否落在手臂可达区间内
+const armRotFor = (spec: ArmSpec, bearing: number) => ({
+  // 旋转角必须减去默认姿态的方位角，否则手臂只会从下垂位置摆到水平
+  rot: bearing - spec.axisBearing,
+  reachable: bearing >= spec.bearingMin && bearing <= spec.bearingMax
+})
+
+// 每帧更新两臂瞄准：只有「在手臂可抬起范围内」且「进入射程」的渣古才会被锁定与开火
+const updateArms = (dt: number) => {
+  // 未开局或已进入结算：手臂回正、解除锁定、不开火
+  if (!started.value || roundOver.value) {
+    for (const side of ['left', 'right'] as const) {
+      armState[side].aim = 0
+      armState[side].rot = 0
+      armState[side].canFire = false
+      armState[side].target = null
+    }
+    return
+  }
+
+  // 射程按画布较短边等比取比例：全屏与非全屏下「可交火距离」观感一致；
+  // 锁定范围是射程的 2 倍，进入锁定范围先瞄准跟随，进入射程才真正开火
+  const fireRange = Math.min(width, height) * ARM_FIRE_RANGE_RATIO
+  const lockRange = fireRange * ARM_LOCK_RANGE_FACTOR
+  // 某只手臂能否锁定某个渣古：在锁定范围内、且该方位角落在手臂可达区间内
+  const canLock = (side: 'left' | 'right', enemy: Enemy): Pick | null => {
+    const dist = Math.hypot(enemy.x - plane.x, enemy.y - plane.y)
+    if (dist > lockRange) return null
+    if (!armRotFor(player.arms[side], bearingTo(enemy)).reachable) return null
+    return { enemy, dist }
+  }
+  // 已锁定的渣古是否仍然有效（还被锁着的前提：它还在场上、还在锁定范围内）
+  const keepLock = (side: 'left' | 'right'): Pick | null => {
+    const target = armState[side].target
+    if (!target || !enemies.includes(target)) return null
+    return canLock(side, target)
+  }
+
+  let leftPick = keepLock('left')
+  let rightPick = keepLock('right')
+
+  // 只有锁定失效（目标被消灭或跑出锁定范围）时才重新选目标：锁定范围内取最近的；
+  // 若最近那台已被另一只手臂锁定，就取次近的另一台，尽量让两臂打不同方向的目标
+  const relock = (side: 'left' | 'right', other: Pick | null): Pick | null => {
+    const list: Pick[] = []
+    for (const enemy of enemies) {
+      const pick = canLock(side, enemy)
+      if (pick) list.push(pick)
+    }
+    list.sort((a, b) => a.dist - b.dist)
+    return list.find((p) => p.enemy !== other?.enemy) ?? list[0] ?? null
+  }
+  if (!leftPick) leftPick = relock('left', rightPick)
+  if (!rightPick) rightPick = relock('right', leftPick)
+
+  armState.left.target = leftPick?.enemy ?? null
+  armState.right.target = rightPick?.enemy ?? null
+
+  const ease = Math.min(1, dt * ARM_TRACK_EASE)
+  // 只有「已锁定 + 进入射程」才开火；锁定了但还没进射程时只跟随瞄准。
+  // 回正目标取「默认姿态的方位角」——这样减掉基准后旋转角正好回到 0（垂手）
+  armState.left.canFire = !!leftPick && leftPick.dist <= fireRange
+  armState.right.canFire = !!rightPick && rightPick.dist <= fireRange
+  const desiredLeft = leftPick ? bearingTo(leftPick.enemy) : player.arms.left.axisBearing
+  const desiredRight = rightPick ? bearingTo(rightPick.enemy) : player.arms.right.axisBearing
+  armState.left.aim += (desiredLeft - armState.left.aim) * ease
+  armState.right.aim += (desiredRight - armState.right.aim) * ease
+
+  // 旋转角一律以该手臂的默认姿态为基准（肩→炮口方位角），
+  // 直接把瞄准方位角当旋转角会少掉约 100°~170° 的基准偏置，手臂最多只抬到水平
+  armState.left.rot = armRotFor(player.arms.left, armState.left.aim).rot
+  armState.right.rot = armRotFor(player.arms.right, armState.right.aim).rot
+}
+
+// 把角度归一到 (-180, 180]，用于「以默认姿态为基准」的差值计算
+const normalizeDeg = (deg: number) => {
+  let value = deg
+  while (value > 180) value -= 360
+  while (value <= -180) value += 360
+  return value
+}
+
+// 渣古到玩家的方位角（0 = 正上，正 = 右）。渣古在上方，所以通常接近 ±180（朝下）
+const bearingToPlayer = (enemy: Enemy) =>
+  (Math.atan2(plane.x - enemy.x, enemy.y - plane.y) * 180) / Math.PI
+
+// 渣古手臂的射界：以垂手姿态为 0，左臂只能朝左下外摆、允许向内越过身体中线，
+// 右臂完全镜像。向内余量要保证「玩家在正下方」时至少有一只手臂够得着，
+// 所以由默认姿态反推（手臂下垂得越开，需要的内收余量越大）
+const enemyArmRot = (side: 'left' | 'right', spec: ArmSpec, bearing: number) => {
+  const rot = normalizeDeg(bearing - spec.axisBearing)
+  const inward = Math.max(ENEMY_ARM_INWARD, 180 - Math.abs(spec.axisBearing) + 6)
+  const reachable =
+    side === 'left'
+      ? rot >= -inward && rot <= ENEMY_ARM_SWING
+      : rot >= -ENEMY_ARM_SWING && rot <= inward
+  return { rot, reachable }
+}
+
+// 渣古的瞄准与开火：与玩家同一套两级判定（锁定范围内瞄准、射程内开火、超射界不锁）
+// 渣古与玩家的锁定关系：玩家活着且在锁定范围内才算锁定（手臂瞄准与追踪移动共用）
+const enemyLock = (enemy: Enemy) => {
+  const dist = Math.hypot(enemy.x - plane.x, enemy.y - plane.y)
+  const fireRange = Math.min(width, height) * ARM_FIRE_RANGE_RATIO
+  const lockRange = fireRange * ARM_LOCK_RANGE_FACTOR
+  return { dist, fireRange, locked: !roundOver.value && dist <= lockRange }
+}
+
+const updateEnemyArms = (enemy: Enemy, dt: number) => {
+  const { dist, fireRange, locked } = enemyLock(enemy)
+  const inRange = locked && dist <= fireRange
+  const bearing = bearingToPlayer(enemy)
+  const ease = Math.min(1, dt * ARM_TRACK_EASE)
+  let anyFire = false
+
+  for (const side of ['left', 'right'] as const) {
+    const spec = enemy.sprite.arms[side]
+    const { reachable } = enemyArmRot(side, spec, bearing)
+    // 锁定且在射界内就转向玩家，否则回正到垂手姿态
+    const desired = locked && reachable ? bearing : spec.axisBearing
+    // 差角要先归一，否则跨 ±180 时手臂会绕一大圈
+    enemy.aim[side] = normalizeDeg(
+      enemy.aim[side] + normalizeDeg(desired - enemy.aim[side]) * ease
+    )
+    enemy.rot[side] = enemyArmRot(side, spec, enemy.aim[side]).rot
+    enemy.canFire[side] = inRange && reachable
+    if (enemy.canFire[side]) anyFire = true
+  }
+
+  enemy.fireClock += dt
+  if (enemy.fireClock < ENEMY_FIRE_INTERVAL) return
+  enemy.fireClock = 0
+  // 两只手臂都没有够得着的目标就不开火（也不放空枪）
+  if (!anyFire || enemyBullets.length >= ENEMY_BULLET_LIMIT) return
+
+  const w = enemy.sprite.width * enemyScale
+  const h = enemy.sprite.height * enemyScale
+  const dx = snapCss(enemy.x - w / 2)
+  const dy = snapCss(enemy.y - h / 2 + walkBob(enemy.walkOffset))
+  for (const side of ['left', 'right'] as const) {
+    if (!enemy.canFire[side]) continue
+    const spec = enemy.sprite.arms[side]
+    const muzzle = armMuzzleAt(dx, dy, enemyScale, spec, enemy.rot[side])
+    // 出膛方向取真实的瞄准方位角，保证朝玩家打
+    const { vx, vy } = velFromAngle(
+      normalizeDeg(enemy.aim[side]),
+      BULLET_SPEED * ENEMY_BULLET_SPEED_RATIO * speedScale
+    )
+    enemyBullets.push(
+      makeBullet(muzzle.x, muzzle.y, vx, vy, {
+        shape: 'rect',
+        w: 1.2,
+        h: 3,
+        color: palette.foe,
+        life: 4.5
+      })
+    )
+  }
+}
+
 // 6 台高达各自的武器配置：根据当前高达选择弹道形态
-// 每个 profile 接收 (plane, player, extraLines) 返回本帧生成的子弹数组
-type WeaponProfile = (
-  planePos: { x: number; y: number },
-  playerSprite: RenderSprite,
-  extraLines: number
-) => Bullet[]
+// 每个 profile 接收两只手臂的炮口（含各自瞄准角）与两只手臂本帧能否开火；
+// 每只手臂只有一条弹道 —— 一帧最多两颗子弹，各沿自己锁定目标的瞄准角直射
+type WeaponProfile = (muzzles: [Muzzle, Muzzle], active: readonly boolean[]) => Bullet[]
 
 const WEAPON_PROFILES: WeaponProfile[] = [
-  // G0 经典 RX-78：散射光束 — 小角度扇形，标准伤害，均衡型
-  (planePos, playerSprite, extraLines) => {
-    const y = planePos.y - (playerSprite.height * playerScale) / 2
-    const total = 3 + extraLines
-    const angles = linspace(-8, 8, total)
-    return angles.map((angle) => {
-      const { vx, vy } = velFromAngle(angle, BULLET_SPEED * speedScale)
-      return makeBullet(planePos.x, y, vx, vy, { shape: 'rect', w: 1, h: 3 })
+  // G0 经典 RX-78：标准光束，单发直射、均衡型
+  (muzzles, active) => {
+    const shots: Bullet[] = []
+    muzzles.forEach((muzzle, i) => {
+      // 本帧该手臂没有「够得着且在射程内」的渣古就不开火
+      if (!active[i]) return
+      const { vx, vy } = velFromAngle(muzzle.aim, BULLET_SPEED * speedScale)
+      shots.push(makeBullet(muzzle.x, muzzle.y, vx, vy, { shape: 'rect', w: 1, h: 3 }))
     })
+    return shots
   },
 
   // G1 蓝白：穿透光束 — 较粗的直射光束，可穿透多台渣古
-  (planePos, playerSprite, extraLines) => {
-    const y = planePos.y - (playerSprite.height * playerScale) / 2
-    const halfSpan = (playerSprite.width * playerScale * 0.85) / 2
-    const total = 2 + extraLines
-    const offsets = linspace(-halfSpan, halfSpan, total)
-    return offsets.map((offset) =>
-      makeBullet(planePos.x + offset, y, 0, -BULLET_SPEED * 1.1 * speedScale, {
-        shape: 'beam',
-        w: 2,
-        h: 5,
-        pierce: 2,
-        color: palette.bullet
-      })
-    )
+  (muzzles, active) => {
+    const shots: Bullet[] = []
+    muzzles.forEach((muzzle, i) => {
+      // 本帧该手臂没有「够得着且在射程内」的渣古就不开火
+      if (!active[i]) return
+      const { vx, vy } = velFromAngle(muzzle.aim, BULLET_SPEED * 1.1 * speedScale)
+      shots.push(
+        makeBullet(muzzle.x, muzzle.y, vx, vy, {
+          shape: 'beam',
+          w: 2,
+          h: 5,
+          pierce: 2,
+          color: palette.bullet
+        })
+      )
+    })
+    return shots
   },
 
   // G2 灰紫：反弹弹 — 圆形弹，撞左右墙可反弹 2 次
-  (planePos, playerSprite, extraLines) => {
-    const y = planePos.y - (playerSprite.height * playerScale) / 2
-    const total = 4 + extraLines
-    const angles = linspace(-20, 20, total)
-    return angles.map((angle) => {
-      const { vx, vy } = velFromAngle(angle, BULLET_SPEED * 0.9 * speedScale)
-      return makeBullet(planePos.x, y, vx, vy, {
-        shape: 'round',
-        w: 2,
-        h: 2,
-        bounces: 2
-      })
+  (muzzles, active) => {
+    const shots: Bullet[] = []
+    muzzles.forEach((muzzle, i) => {
+      // 本帧该手臂没有「够得着且在射程内」的渣古就不开火
+      if (!active[i]) return
+      const { vx, vy } = velFromAngle(muzzle.aim, BULLET_SPEED * 0.9 * speedScale)
+      shots.push(
+        makeBullet(muzzle.x, muzzle.y, vx, vy, {
+          shape: 'round',
+          w: 2,
+          h: 2,
+          bounces: 2
+        })
+      )
     })
+    return shots
   },
 
-  // G3 红甲：追踪弹 — 慢速弹，会朝最近渣古转向，带拖尾
-  (planePos, playerSprite, extraLines) => {
-    const y = planePos.y - (playerSprite.height * playerScale) / 2
-    const halfSpan = (playerSprite.width * playerScale * 0.6) / 2
-    const total = 2 + extraLines
-    const offsets = linspace(-halfSpan, halfSpan, total)
-    return offsets.map((offset) =>
-      makeBullet(planePos.x + offset, y, 0, -BULLET_SPEED * 0.65 * speedScale, {
-        shape: 'rocket',
-        w: 1.75,
-        h: 3.15,
-        homing: 3,
-        trail: true,
-        life: 2.8
-      })
-    )
-  },
-
-  // G4 蓝重：双管重炮 — 机身两翼的大型慢速弹，伤害 2
-  (planePos, playerSprite, extraLines) => {
-    const y = planePos.y - (playerSprite.height * playerScale) / 2
-    const halfSpan = (playerSprite.width * playerScale * 0.9) / 2
-    const total = 2 + extraLines
-    const offsets = linspace(-halfSpan, halfSpan, total)
-    return offsets.map((offset) =>
-      makeBullet(planePos.x + offset, y, 0, -BULLET_SPEED * 0.6 * speedScale, {
-        shape: 'rect',
-        w: 2.5,
-        h: 4,
-        damage: 2
-      })
-    )
-  },
-
-  // G5 青绿：三向射击 — 正上 + 左右 30°，覆盖范围广
-  (planePos, playerSprite, extraLines) => {
-    const y = planePos.y - (playerSprite.height * playerScale) / 2
-    const total = 3 + extraLines
-    const angles = linspace(-30, 30, total)
-    return angles.map((angle) => {
-      const { vx, vy } = velFromAngle(angle, BULLET_SPEED * 0.96 * speedScale)
-      return makeBullet(planePos.x, y, vx, vy, { shape: 'rect', w: 1, h: 3 })
+  // G3 红甲：追踪弹 — 慢速弹，朝瞄准方向出膛后朝最近渣古转向，带拖尾
+  (muzzles, active) => {
+    const shots: Bullet[] = []
+    muzzles.forEach((muzzle, i) => {
+      // 本帧该手臂没有「够得着且在射程内」的渣古就不开火
+      if (!active[i]) return
+      const { vx, vy } = velFromAngle(muzzle.aim, BULLET_SPEED * 0.65 * speedScale)
+      shots.push(
+        makeBullet(muzzle.x, muzzle.y, vx, vy, {
+          shape: 'rocket',
+          w: 1.75,
+          h: 3.15,
+          homing: 3,
+          trail: true,
+          life: 2.8
+        })
+      )
     })
+    return shots
+  },
+
+  // G4 蓝重：重炮 — 大型慢速弹，伤害 2
+  (muzzles, active) => {
+    const shots: Bullet[] = []
+    muzzles.forEach((muzzle, i) => {
+      // 本帧该手臂没有「够得着且在射程内」的渣古就不开火
+      if (!active[i]) return
+      const { vx, vy } = velFromAngle(muzzle.aim, BULLET_SPEED * 0.6 * speedScale)
+      shots.push(
+        makeBullet(muzzle.x, muzzle.y, vx, vy, {
+          shape: 'rect',
+          w: 2.5,
+          h: 4,
+          damage: 2
+        })
+      )
+    })
+    return shots
+  },
+
+  // G5 青绿：单发直射（原三向射击会在一只手臂上开出三条弹道，与「每臂一条弹道」冲突）
+  (muzzles, active) => {
+    const shots: Bullet[] = []
+    muzzles.forEach((muzzle, i) => {
+      // 本帧该手臂没有「够得着且在射程内」的渣古就不开火
+      if (!active[i]) return
+      const { vx, vy } = velFromAngle(muzzle.aim, BULLET_SPEED * 0.96 * speedScale)
+      shots.push(makeBullet(muzzle.x, muzzle.y, vx, vy, { shape: 'rect', w: 1, h: 3 }))
+    })
+    return shots
   }
 ]
 
 const spawnBullets = () => {
   const index = ALL_GUNDAMS.indexOf(player)
   const profile = WEAPON_PROFILES[index] ?? WEAPON_PROFILES[0]
-  const newBullets = profile(plane, player, extraBulletLines())
-  for (const b of newBullets) bullets.push(b)
+  const active: [boolean, boolean] = [armState.left.canFire, armState.right.canFire]
+  // 两只手臂都没有「够得着且在射程内」的渣古时整帧不开火，也不播音效
+  if (!active[0] && !active[1]) return
+  const muzzles: [Muzzle, Muzzle] = [
+    armMuzzle(player.arms.left, armState.left.rot, armState.left.aim),
+    armMuzzle(player.arms.right, armState.right.rot, armState.right.aim)
+  ]
+  for (const b of profile(muzzles, active)) bullets.push(b)
   // 一次开火只播一次射击音（多子弹线共享同一次开火），按当前武器选音色
   gameAudio.shoot(index)
 }
@@ -1110,7 +1682,17 @@ const spawnEnemy = () => {
     halfH,
     // 错开步频，多台渣古不会整齐划一地迈步
     walkOffset: Math.random() * WALK_STEP_TIME * WALK_FRAMES,
-    hp: ENEMY_HP
+    hp: ENEMY_HP,
+    // 手臂初始停在默认垂手姿态（方位角 = 该手臂的 axisBearing 时旋转角为 0）
+    aim: {
+      left: sprite.arms.left.axisBearing,
+      right: sprite.arms.right.axisBearing
+    },
+    rot: { left: 0, right: 0 },
+    canFire: { left: false, right: false },
+    // 各自错开开火节奏
+    fireClock: Math.random() * ENEMY_FIRE_INTERVAL,
+    chasing: false
   })
 }
 
@@ -1212,12 +1794,16 @@ const handleCollisions = () => {
         if (enemy.hp <= 0) {
           enemies.splice(e, 1)
           explode(enemy.x, enemy.y)
+          // 渣古同样炸成头/胸/四肢，参数与高达完全一套（仅缩放换成敌机缩放）
+          spawnDebris(enemy.sprite, enemy.x, enemy.y, enemyScale)
           gameAudio.explode()
           if (Math.random() < DROP_CHANCE) {
             spawnDrop(enemy.x, enemy.y)
             gameAudio.drop()
           }
+          // 连续击落数（决定变身）与本局累计击落数（结算用）分开维护
           killCount += 1
+          totalKills += 1
           if (killCount >= TRANSFORM_KILLS) {
             killCount = 0
             transformPlayer()
@@ -1259,9 +1845,274 @@ const handleCollisions = () => {
   }
 }
 
-// 高达与渣古相撞：两台都爆炸，不计入击落数也不掉落 logo，高达稍后原地复活
+// 把机体某个部件（按像素条件筛出）预渲染成一张小 canvas，并记下它相对机体中心的偏移
+const makeDebrisPiece = (
+  sprite: RenderSprite,
+  keep: (x: number, y: number, partId: number) => boolean
+): DebrisPiece | null => {
+  let minX = sprite.width
+  let minY = sprite.height
+  let maxX = -1
+  let maxY = -1
+  let piecePixels = 0
+  let totalPixels = 0
+  for (let y = 0; y < sprite.height; y += 1) {
+    for (let x = 0; x < sprite.width; x += 1) {
+      if (sprite.grid[y][x] < 0) continue
+      totalPixels += 1
+      if (!keep(x, y, sprite.part[y * sprite.width + x])) continue
+      piecePixels += 1
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  }
+  if (maxX < 0) return null
+  const w = maxX - minX + 1
+  const h = maxY - minY + 1
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const painter = canvas.getContext('2d')
+  if (!painter) return null
+  for (let y = minY; y <= maxY; y += 1) {
+    for (let x = minX; x <= maxX; x += 1) {
+      const index = sprite.grid[y][x]
+      if (index < 0) continue
+      if (!keep(x, y, sprite.part[y * sprite.width + x])) continue
+      painter.fillStyle = sprite.colors[index] ?? '#ffffff'
+      painter.fillRect(x - minX, y - minY, 1, 1)
+    }
+  }
+  return {
+    canvas,
+    w,
+    h,
+    cx: (minX + maxX + 1) / 2 - sprite.width / 2,
+    cy: (minY + maxY + 1) / 2 - sprite.height / 2,
+    // 大面积部件（头/胸/整条腿）在像素上占机体比例更高，视为「大块」
+    big: totalPixels > 0 && piecePixels / totalPixels >= DEBRIS_BIG_AREA_RATIO
+  }
+}
+
+// 把机体拆成「头 / 胸 / 左右臂 / 左右腿」六块，按机体缓存，避免每次爆炸都重算
+const debrisPiecesOf = (sprite: RenderSprite) => {
+  const cached = debrisPieces.get(sprite)
+  if (cached) return cached
+  // 头部取腿部分界线以上约 1/3 的高度，其余躯干算「胸部」
+  const headBottom = Math.max(2, Math.round(sprite.legTop * 0.35))
+  const pieces = [
+    makeDebrisPiece(sprite, (_x, y, id) => id === PART_BODY && y < headBottom),
+    makeDebrisPiece(sprite, (_x, y, id) => id === PART_BODY && y >= headBottom),
+    makeDebrisPiece(sprite, (_x, _y, id) => id === PART_LEFT_ARM),
+    makeDebrisPiece(sprite, (_x, _y, id) => id === PART_RIGHT_ARM),
+    makeDebrisPiece(sprite, (_x, _y, id) => id === PART_LEFT_LEG),
+    makeDebrisPiece(sprite, (_x, _y, id) => id === PART_RIGHT_LEG)
+  ].filter((piece): piece is DebrisPiece => !!piece)
+  debrisPieces.set(sprite, pieces)
+  return pieces
+}
+
+// 机体被炸开：每块部件单独随机初速方向、速度、自转角与寿命。
+// 高达与渣古共用，传入各自的机体图、中心坐标与缩放
+const spawnDebris = (sprite: RenderSprite, cx: number, cy: number, scale: number) => {
+  // 同时在场上的部件过多时不再新增，避免全屏轰炸时部件糊满画面
+  if (debris.length >= DEBRIS_LIMIT) return
+  const pieces = debrisPiecesOf(sprite)
+  for (const piece of pieces) {
+    // 以「从机体中心向外」为基准方向，再叠加 ±42° 随机，保证四散而不是齐飞
+    const outward = Math.atan2(piece.cy, piece.cx)
+    const angle = outward + ((Math.random() - 0.5) * 84 * Math.PI) / 180
+    // 随机速度，并整体带一点向上抛的初速
+    const speed = (DEBRIS_SPEED_MIN + Math.random() * (DEBRIS_SPEED_MAX - DEBRIS_SPEED_MIN)) * speedScale
+    debris.push({
+      canvas: piece.canvas,
+      w: piece.w,
+      h: piece.h,
+      // 部件中心的世界坐标（与机体绘制同一套原点换算）
+      x: cx + piece.cx * scale,
+      y: cy + piece.cy * scale,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 10 * speedScale,
+      angle: Math.random() * 360,
+      spin: (Math.random() - 0.5) * 2 * DEBRIS_SPIN_MAX,
+      age: 0,
+      life: DEBRIS_LIFE_MIN + Math.random() * (DEBRIS_LIFE_MAX - DEBRIS_LIFE_MIN),
+      // 部件图是按 sprite 像素 1:1 画的，绘制时按机体缩放放大
+      scale,
+      big: piece.big
+    })
+  }
+}
+
+// 高达是否处于免伤状态：开局/重开后的无敌时间，以及**变身光芒期间**（变身状态免疫一切伤害）
+const playerInvulnerable = () => invincibleClock > 0 || burst !== null
+
+const updateDebris = (dt: number) => {
+  const halfW = playerWidth() / 2
+  const halfH = playerHeight() / 2
+  // 只有高达「活着且不在免伤」时碎片才有伤害（结算界面里机体已经炸了，不再重复受击）
+  const vulnerable = !roundOver.value && !playerInvulnerable()
+  for (let i = debris.length - 1; i >= 0; i -= 1) {
+    const piece = debris[i]
+    piece.age += dt
+    if (piece.age >= piece.life || piece.y - piece.h > height + 20) {
+      debris.splice(i, 1)
+      continue
+    }
+    // 重力下坠 + 每秒衰减的水平速度，读起来像被炸飞的零件
+    piece.vy += DEBRIS_GRAVITY * speedScale * dt
+    const drag = 1 - Math.min(1, dt * DEBRIS_DRAG)
+    piece.vx *= drag
+    piece.vy *= drag
+    piece.x += piece.vx * dt
+    piece.y += piece.vy * dt
+    piece.angle += piece.spin * dt
+
+    if (!vulnerable) continue
+    // 伤害判定：大块（头/胸/整条腿）撞到必伤；小块要飞得够快才算命中，
+    // 慢速小块视作「擦过」，不做处理（否则碎片会变成随机秒杀）
+    const speed = Math.hypot(piece.vx, piece.vy)
+    if (!piece.big && speed < DEBRIS_HIT_MIN_SPEED * speedScale) continue
+    // 碎片按旋转后的外接方框做近似 AABB 判定，半径取短边的一半
+    const radius = (Math.min(piece.w, piece.h) * piece.scale) / 2
+    if (
+      Math.abs(piece.x - plane.x) > halfW + radius ||
+      Math.abs(piece.y - plane.y) > halfH + radius
+    ) {
+      continue
+    }
+    // 命中：碎片被撞碎 + 几声火花，高达按「被击中」处理（与撞机/中弹同一套死亡流程）
+    debris.splice(i, 1)
+    for (let k = 0; k < 5; k += 1) {
+      const angle = Math.random() * Math.PI * 2
+      const spread = (5 + Math.random() * 12) * speedScale
+      particles.push({
+        x: piece.x,
+        y: piece.y,
+        vx: Math.cos(angle) * spread,
+        vy: Math.sin(angle) * spread,
+        age: 0,
+        life: 0.2 + Math.random() * 0.25,
+        size: 1 * VIEW_SCALE,
+        color: EXPLOSION_COLORS[k % EXPLOSION_COLORS.length]
+      })
+    }
+    gameAudio.hit()
+    killPlayer()
+    // 高达已进入死亡流程，本帧不再处理剩下的碎片
+    break
+  }
+}
+
+const drawDebris = () => {
+  if (!ctx) return
+  for (const piece of debris) {
+    // 尾段 35% 逐渐淡出
+    const left = piece.life - piece.age
+    ctx.globalAlpha = left < piece.life * 0.35 ? Math.max(0, left / (piece.life * 0.35)) : 1
+    ctx.save()
+    ctx.translate(piece.x, piece.y)
+    ctx.rotate((piece.angle * Math.PI) / 180)
+    ctx.drawImage(
+      piece.canvas,
+      (-piece.w * piece.scale) / 2,
+      (-piece.h * piece.scale) / 2,
+      piece.w * piece.scale,
+      piece.h * piece.scale
+    )
+    ctx.restore()
+  }
+  ctx.globalAlpha = 1
+}
+
+// 战斗时长格式化成 m:ss（分钟数不截断，超过 60 分钟就继续累加）
+const formatRoundTime = (seconds: number) => {
+  const total = Math.max(0, Math.floor(seconds))
+  const mm = Math.floor(total / 60)
+  const ss = total % 60
+  return `${mm}:${ss.toString().padStart(2, '0')}`
+}
+
+// 本局结束：冻结战斗，把战斗时长与击落数交给结算界面
+const endRound = () => {
+  if (roundOver.value) return
+  roundTime.value = formatRoundTime(battleClock)
+  roundKills.value = totalKills
+  roundTaunt.value = ROUND_TAUNTS[Math.floor(Math.random() * ROUND_TAUNTS.length)]
+  roundOver.value = true
+  gameAudio.gameOver()
+}
+
+// 结算界面按空格后重开一局：上一局的战斗状态与数据全部清零
+const restartRound = () => {
+  roundOver.value = false
+  roundTime.value = '0:00'
+  roundKills.value = 0
+  roundTaunt.value = ''
+
+  bullets.length = 0
+  enemyBullets.length = 0
+  enemies.length = 0
+  debris.length = 0
+  particles.length = 0
+  drops.length = 0
+  for (const side of ['left', 'right'] as const) {
+    armState[side].aim = 0
+    armState[side].rot = 0
+    armState[side].canFire = false
+    armState[side].target = null
+  }
+
+  killCount = 0
+  totalKills = 0
+  transformCount = 0
+  battleClock = 0
+  invincibleClock = INVINCIBLE_TIME
+  fireClock = 0
+  spawnClock = 0
+  nextSpawn = 0.9
+  burst = null
+  bombard = null
+  bombardClock = 0
+
+  // 高达落回鼠标当前所在位置（从未移动过指针时落在画布下半部中央）
+  if (pointer.x === 0 && pointer.y === 0) {
+    pointer.x = width / 2
+    pointer.y = height * 0.62
+  }
+  plane.x = pointer.x
+  plane.y = pointer.y
+  clampPlane()
+  syncBulletColor()
+
+  // 重新亮出底部操作提示，提醒这一局怎么玩
+  hintVisible.value = true
+  window.clearTimeout(hintTimer)
+  hintTimer = window.setTimeout(() => {
+    hintVisible.value = false
+  }, 2000)
+}
+
+// 高达被击毁：爆炸、清空全部增益，并立即进入本局结算（撞渣古与被渣古击中都用它）
+const killPlayer = () => {
+  if (roundOver.value) return
+  explode(plane.x, plane.y)
+  spawnDebris(player, plane.x, plane.y, playerScale)
+  gameAudio.playerDie()
+  fireClock = 0
+  // 爆炸后清空全部增益：射速加成与额外子弹线归零
+  transformCount = 0
+  // 变身光芒与全屏轰炸随爆炸一起消失
+  burst = null
+  bombard = null
+  endRound()
+}
+
+// 高达与渣古相撞：两台都爆炸，不计入击落数也不掉落 logo，随后进入结算
 const handlePlayerCrash = () => {
-  if (respawnClock > 0 || invincibleClock > 0) return
+  if (playerInvulnerable()) return
   const halfW = playerWidth() / 2
   const halfH = playerHeight() / 2
   for (let i = enemies.length - 1; i >= 0; i -= 1) {
@@ -1272,15 +2123,40 @@ const handlePlayerCrash = () => {
     ) {
       enemies.splice(i, 1)
       explode(enemy.x, enemy.y)
-      explode(plane.x, plane.y)
-      gameAudio.playerDie()
-      respawnClock = RESPAWN_DELAY
-      fireClock = 0
-      // 爆炸后清空全部增益：射速加成与额外子弹线归零
-      transformCount = 0
-      // 变身光芒与全屏轰炸随爆炸一起消失
-      burst = null
-      bombard = null
+      spawnDebris(enemy.sprite, enemy.x, enemy.y, enemyScale)
+      killPlayer()
+      break
+    }
+  }
+}
+
+// 渣古射出的子弹：向下飞、飞出画面即回收；命中未被无敌保护的高达就击毁高达
+const updateEnemyBullets = (dt: number) => {
+  const halfW = playerWidth() / 2
+  const halfH = playerHeight() / 2
+  for (let i = enemyBullets.length - 1; i >= 0; i -= 1) {
+    const bullet = enemyBullets[i]
+    bullet.age += dt
+    bullet.x += bullet.vx * dt
+    bullet.y += bullet.vy * dt
+    if (
+      bullet.age >= bullet.life ||
+      bullet.y - bullet.h > height + 4 ||
+      bullet.y < -height ||
+      bullet.x < -6 ||
+      bullet.x > width + 6
+    ) {
+      enemyBullets.splice(i, 1)
+      continue
+    }
+    if (playerInvulnerable()) continue
+    if (
+      Math.abs(bullet.x - plane.x) <= halfW &&
+      Math.abs(bullet.y - plane.y) <= halfH
+    ) {
+      enemyBullets.splice(i, 1)
+      killPlayer()
+      // 玩家已被击毁并进入结算，本帧不再处理后续子弹
       break
     }
   }
@@ -1306,13 +2182,21 @@ const update = (dt: number, now: number) => {
     return
   }
 
-  walkClock += dt
+  // 结算界面：战斗全部冻结，只让背景与已经飞出去的碎片、粒子把动画演完
+  if (roundOver.value) {
+    walkClock += dt
+    scrollProps(dt)
+    updateParticles(dt)
+    updateDebris(dt)
+    return
+  }
 
-  // 重生与无敌计时
-  if (respawnClock > 0) {
-    respawnClock = Math.max(0, respawnClock - dt)
-    if (respawnClock === 0) invincibleClock = INVINCIBLE_TIME
-  } else if (invincibleClock > 0) {
+  walkClock += dt
+  // 战斗时长只在真正推进战斗时累加，结算界面停留期间计时暂停
+  battleClock += dt
+
+  // 复活后的无敌倒计时
+  if (invincibleClock > 0) {
     invincibleClock = Math.max(0, invincibleClock - dt)
   }
 
@@ -1354,8 +2238,11 @@ const update = (dt: number, now: number) => {
   }
   clampPlane()
 
-  // 只有鼠标在画布内跟随时才射击，待机或重生等待期间不开火
-  if (following && respawnClock <= 0) {
+  // 两臂先各自瞄准渣古，再按当前瞄准方向开火
+  updateArms(dt)
+
+  // 只有鼠标在画布内跟随时才射击，待机时不开火
+  if (following) {
     fireClock += dt
     const interval = fireInterval()
     while (fireClock >= interval) {
@@ -1427,14 +2314,36 @@ const update = (dt: number, now: number) => {
 
   for (let i = enemies.length - 1; i >= 0; i -= 1) {
     const enemy = enemies[i]
-    enemy.y += enemy.speed * dt
-    enemy.x = clamp(
-      enemy.baseX + Math.sin(enemy.phase + enemy.y * 0.12) * enemy.amp,
-      enemy.halfW,
-      width - enemy.halfW
-    )
-    if (enemy.y - enemy.halfH > height + 4) enemies.splice(i, 1)
+    // 玩家进入锁定范围且活着：渣古不再走默认路线，而是朝玩家实时位置追踪移动；
+    // 玩家死亡（重生等待）或跑出锁定范围则回到默认的下降 + 横摆路线
+    if (enemyLock(enemy).locked) {
+      const dx = plane.x - enemy.x
+      const dy = plane.y - enemy.y
+      const len = Math.hypot(dx, dy) || 1
+      const step = enemy.speed * ENEMY_CHASE_SPEED_RATIO * dt
+      enemy.x += (dx / len) * step
+      enemy.y += (dy / len) * step
+      enemy.chasing = true
+    } else {
+      // 从追踪切回默认路线时，把横摆基准重新锚到当前位置，避免横向瞬移
+      if (enemy.chasing) {
+        enemy.chasing = false
+        const sway = Math.sin(enemy.phase + enemy.y * 0.12) * enemy.amp
+        enemy.baseX = clamp(enemy.x - sway, enemy.halfW, width - enemy.halfW)
+      }
+      enemy.y += enemy.speed * dt
+      enemy.x = enemy.baseX + Math.sin(enemy.phase + enemy.y * 0.12) * enemy.amp
+    }
+    enemy.x = clamp(enemy.x, enemy.halfW, width - enemy.halfW)
+    if (enemy.y - enemy.halfH > height + 4) {
+      enemies.splice(i, 1)
+      continue
+    }
+    // 渣古也用「锁定 → 瞄准 → 进射程再开火」的同一套手臂逻辑攻击玩家
+    updateEnemyArms(enemy, dt)
   }
+
+  updateEnemyBullets(dt)
 
   handlePlayerCrash()
 
@@ -1460,7 +2369,6 @@ const update = (dt: number, now: number) => {
       continue
     }
     if (
-      respawnClock <= 0 &&
       Math.abs(drop.x - plane.x) <= playerWidth() / 2 + dropHalf &&
       Math.abs(drop.y - plane.y) <= playerHeight() / 2 + dropHalf
     ) {
@@ -1487,6 +2395,7 @@ const update = (dt: number, now: number) => {
     // 清除全部敌机（不计入击落数、不掉落 logo，单纯清屏）
     for (let i = enemies.length - 1; i >= 0; i -= 1) {
       explode(enemies[i].x, enemies[i].y)
+      spawnDebris(enemies[i].sprite, enemies[i].x, enemies[i].y, enemyScale)
       enemies.splice(i, 1)
     }
     if (bombard.age >= bombard.life) {
@@ -1501,6 +2410,15 @@ const update = (dt: number, now: number) => {
     if (burst.age >= burst.life) burst = null
   }
 
+  // 爆炸粒子
+  updateParticles(dt)
+
+  // 被炸飞的机体部件继续翻滚下落
+  updateDebris(dt)
+}
+
+// 爆炸粒子：逐渐减速并淡出，年龄到期后回收（战斗中与结算界面共用）
+const updateParticles = (dt: number) => {
   for (let i = particles.length - 1; i >= 0; i -= 1) {
     const particle = particles[i]
     particle.age += dt
@@ -1561,27 +2479,47 @@ const clipDamageCorners = (
   ctx.clip('evenodd')
 }
 
-const drawMech = (
-  sprite: RenderSprite,
-  cx: number,
-  cy: number,
-  frame: number,
-  bob: number,
-  scale: number,
-  damage = 0
+// 机体手臂：按缩放把手臂层绕肩关节旋转绘制（玩家与渣古共用）
+const drawArm = (
+  image: HTMLCanvasElement,
+  spec: ArmSpec,
+  rotDeg: number,
+  dx: number,
+  dy: number,
+  w: number,
+  h: number,
+  scale: number
 ) => {
   if (!ctx) return
-  const w = sprite.width * scale
-  const h = sprite.height * scale
-  const dx = snapCss(cx - w / 2)
-  const dy = snapCss(cy - h / 2 + bob)
-  if (damage > 0) {
-    ctx.save()
-    // 机体的头部约占顶部 1/4，从肩部开始削角
-    clipDamageCorners(dx, dy, w, h, damage, h * 0.25, Math.max(1, Math.round(Math.min(w, h) / 7)))
-  }
-  ctx.drawImage(walkFrameImage(sprite, frame), dx, dy, w, h)
-  if (damage > 0) ctx.restore()
+  const px = dx + spec.pivot.x * scale
+  const py = dy + spec.pivot.y * scale
+  ctx.save()
+  ctx.translate(px, py)
+  ctx.rotate((rotDeg * Math.PI) / 180)
+  ctx.drawImage(image, -spec.pivot.x * scale, -spec.pivot.y * scale, w, h)
+  ctx.restore()
+  // 旋转后肩部会露出缺口，用关节色补一小块把它堵上
+  const joint = SHOULDER_JOINT_PX * scale
+  ctx.fillStyle = spec.jointColor
+  ctx.fillRect(px - joint / 2, py - joint / 2, joint, joint)
+}
+
+const drawPlayer = (frame: number) => {
+  if (!ctx) return
+  const { w, h, dx, dy } = mechOrigin()
+  const layers = buildFrameLayers(player, frame)
+  ctx.drawImage(layers.body, dx, dy, w, h)
+  drawArm(layers.left, player.arms.left, armState.left.rot, dx, dy, w, h, playerScale)
+  drawArm(
+    layers.right,
+    player.arms.right,
+    armState.right.rot,
+    dx,
+    dy,
+    w,
+    h,
+    playerScale
+  )
 }
 
 // 逐行铺小方块画出像素圆，用作光芒中心的光晕
@@ -1823,18 +2761,40 @@ const render = () => {
   // 启动界面：只保留背景楼体滚动，其余游戏元素一律不绘制
   if (!started.value) return
 
-  // 渣古：按剩余血量削掉机体的角
+  // 渣古：同样分层绘制「躯干 + 两只旋转手臂」，按剩余血量削掉机体的角
   enemies.forEach((enemy) => {
     const frame = walkFrame(enemy.walkOffset)
-    drawMech(
-      enemy.sprite,
-      enemy.x,
-      enemy.y,
-      frame,
-      walkBob(enemy.walkOffset),
-      enemyScale,
-      ENEMY_HP - enemy.hp
+    const layers = buildFrameLayers(enemy.sprite, frame)
+    const w = enemy.sprite.width * enemyScale
+    const h = enemy.sprite.height * enemyScale
+    const dx = snapCss(enemy.x - w / 2)
+    const dy = snapCss(enemy.y - h / 2 + walkBob(enemy.walkOffset))
+    const damage = ENEMY_HP - enemy.hp
+    if (damage > 0) {
+      ctx!.save()
+      clipDamageCorners(
+        dx,
+        dy,
+        w,
+        h,
+        damage,
+        h * 0.25,
+        Math.max(1, Math.round(Math.min(w, h) / 7))
+      )
+    }
+    ctx!.drawImage(layers.body, dx, dy, w, h)
+    drawArm(layers.left, enemy.sprite.arms.left, enemy.rot.left, dx, dy, w, h, enemyScale)
+    drawArm(
+      layers.right,
+      enemy.sprite.arms.right,
+      enemy.rot.right,
+      dx,
+      dy,
+      w,
+      h,
+      enemyScale
     )
+    if (damage > 0) ctx!.restore()
   })
   drawEnemyLabels()
 
@@ -1919,6 +2879,17 @@ const render = () => {
     }
   })
 
+  // 渣古子弹：单色小方块，朝玩家方向飞
+  enemyBullets.forEach((bullet) => {
+    ctx!.fillStyle = bullet.color
+    ctx!.fillRect(
+      Math.round(bullet.x - bullet.w / 2),
+      Math.round(bullet.y - bullet.h / 2),
+      bullet.w,
+      bullet.h
+    )
+  })
+
   // 爆炸粒子
   particles.forEach((particle) => {
     ctx!.globalAlpha = 1 - particle.age / particle.life
@@ -1932,18 +2903,21 @@ const render = () => {
   })
   ctx.globalAlpha = 1
 
+  // 被炸飞的机体部件（在粒子与光芒之下、机体之上）
+  drawDebris()
+
   // 变身光芒
   drawBurst()
 
   // 全屏轰炸特效（闪白 + 冲击波 + 暗角）
   drawBombard()
 
-  // 高达：重生等待期间不绘制，复活无敌期内闪烁
-  if (respawnClock <= 0) {
+  // 高达：结算界面里机体已经炸毁，绘制时跳过；重开后的无敌期内闪烁
+  if (!roundOver.value) {
     ctx.globalAlpha =
       invincibleClock > 0 && Math.floor(invincibleClock * 10) % 2 === 0 ? 0.3 : 1
     const playerFrame = walkFrame(0)
-    drawMech(player, plane.x, plane.y, playerFrame, walkBob(0), playerScale)
+    drawPlayer(playerFrame)
     ctx.globalAlpha = 1
   }
 
@@ -2044,6 +3018,13 @@ onBeforeUnmount(() => {
       @pointerleave="onPointerLeave"
     />
     <HeroGameStart v-if="!started" @start="beginGame" />
+    <HeroGameOver
+      v-if="roundOver"
+      :time="roundTime"
+      :kills="roundKills"
+      :taunt="roundTaunt"
+      @restart="restartRound"
+    />
     <button
       class="hero-game__audio"
       type="button"
