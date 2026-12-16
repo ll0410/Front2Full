@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { playEyeBeam } from './gundamAvatar'
+import { BEAM_DURATION, playEyeBeam } from './gundamAvatar'
 import { gameBgm } from './gameBgm'
 import GundamAvatarIcon from './GundamAvatarIcon.vue'
 
@@ -13,11 +13,16 @@ import GundamAvatarIcon from './GundamAvatarIcon.vue'
 const emit = defineEmits<{ start: [] }>()
 
 // 挂载后稍等布局稳定再播放光束，保证特效画布已拿到实际尺寸
-const BEAM_DELAY = 120
+const BEAM_DELAY = 300
 
 const avatarRef = ref<HTMLDivElement | null>(null)
 const fxRef = ref<HTMLCanvasElement | null>(null)
+// 眼睛闪烁在光束播完之后才启动，避免与光束叠在一起
+const flickering = ref(false)
+// 耳朵与光束同刻展开：默认向内收，光束开始的同时展开回原造型并保持
+const unfolded = ref(false)
 let beamTimer = 0
+let flickerTimer = 0
 let cancelBeam: (() => void) | null = null
 
 const playBeam = () => {
@@ -38,11 +43,19 @@ const onKeydown = (event: KeyboardEvent) => {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   gameBgm.play()
-  beamTimer = window.setTimeout(playBeam, BEAM_DELAY)
+  beamTimer = window.setTimeout(() => {
+    unfolded.value = true
+    playBeam()
+  }, BEAM_DELAY)
+  // 光束整段播放结束后再开启眼睛闪烁
+  flickerTimer = window.setTimeout(() => {
+    flickering.value = true
+  }, BEAM_DELAY + BEAM_DURATION)
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(beamTimer)
+  window.clearTimeout(flickerTimer)
   cancelBeam?.()
   window.removeEventListener('keydown', onKeydown)
 })
@@ -50,7 +63,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="hero-game-start">
-    <div ref="avatarRef" class="hero-game-start__avatar">
+    <div
+      ref="avatarRef"
+      class="hero-game-start__avatar"
+      :class="{ 'is-flicker': flickering, 'is-unfold': unfolded }"
+    >
       <GundamAvatarIcon class="hero-game-start__icon" />
       <canvas ref="fxRef" class="hero-game-start__fx" aria-hidden="true" />
     </div>

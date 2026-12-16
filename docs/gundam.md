@@ -45,7 +45,9 @@
 
 - **头像**：直接位图放大必然马赛克、插值又会发糊，启动界面用矢量版 `GundamAvatarIcon.vue`——按 `GUNDAMS[0]` 头部裁剪（x 3..23、y 0..17）的像素数据**只保留头部**（自第 11 行起收窄到头部列范围、第 16 行以下的肩甲/胸甲整段剔除），再**提取每个颜色区域的轮廓**并用 Douglas-Peucker 折线简化（容差约 0.6 像素）把像素阶梯还原成真正的斜边与直角（同色 `stroke` 0.3 补缝），造型忠实于像素数据但不含肩膀；`viewBox` 为 21×18（底部留空），眼睛中心是 (7.5, 8.5) / (13.5, 8.5)，光束可直接对准，头像尺寸 `clamp(88px, 18vmin, 160px)` 随窗口自适应。
 - **出现方式**：头像直接居中显示，不做下落/回弹动画。
-- **眼睛光束**：挂载后约 120ms（`BEAM_DELAY`）播放一次双眼线状光束（导航入口不再播放，见第 9.7 节）；光束画布放大到头像的 2.5 倍，光束长度按画布对角线等比放大。
+- **耳朵展开**：耳朵只包含两侧的深灰色后鳍（`#81848c`，左 `M0 5…3 11`、右 `M20 5…18 11`），分别是 `.ear--left` / `.ear--right` 分组；默认以「耳朵底部靠头部的一侧」为支点向内收（左耳 `transform-origin: 3px 11px` 顺时针 16°、右耳 `18px 11px` 逆时针 16°），比原造型更平行于头部；光束开始的同时（同一个 `BEAM_DELAY` 定时器）给头像加 `.is-unfold`，用 0.6s 的 `transform` 过渡展开回原造型，展开后保持不再回收。
+- **眼睛闪烁**：光束播完后才启动（`BEAM_DELAY + BEAM_DURATION = 1200ms` 时给头像加 `.is-flicker`，动画本身写在 `.hero-game-start__avatar.is-flicker` 下，避免和光束叠在一起）。双眼各由两块黄色像素（`.eye-block--a` / `.eye-block--b`）组成，两块以 0.6s 周期、`steps(1, end)` 硬切换在亮黄 `#fefc2a` 与橙色 `#ff7a00` 之间切换，`--b` 用负延迟 `-0.3s` 与 `--a` 反相；左右眼**镜像对称**：左上与右上两块同属 `--a`、左下与右下两块同属 `--b`，因此两只眼睛始终同步闪烁（上方两块一色、下方两块另一色，半周期互换）；`fill` 与 `stroke` 同步变化，避免残留描边。对色不能用白色——白色在灰色头盔上对比太弱，看不出闪烁。
+- **眼睛光束**：挂载后 300ms（`BEAM_DELAY`）播放一次双眼线状光束（导航入口不再播放，见第 9.7 节）；光束画布放大到头像的 2.5 倍，光束长度按画布对角线等比放大。
 - **提示文案**：头像下方显示 `Press Space to Start`（全英文，延迟 0.25s 淡入）。按空格开始游戏；焦点在音效开关上时空格只切换音效。
 - **背景**：游戏逻辑不运行（无渣古、子弹、机体、碰撞），但背景写字楼继续向下滚动；启动界面是一层毛玻璃遮罩（`--vp-c-bg` 55% 半透明底色 + `backdrop-filter: saturate(150%) blur(10px)`），把滚动的楼体虚化压暗，让头像与提示更聚焦。
 - **开始后**：启动界面卸载，底部提示「Try This Game · Double-tap F for Fullscreen」显示 2 秒。
@@ -320,7 +322,7 @@ Auth.js, NextAuth, Clerk, JWT
 
 启动界面的矢量头像上方叠了一层独立 canvas（`.hero-game-start__fx`，绝对定位铺满头像容器、`pointer-events: none`），专门绘制眼睛光束，不干扰头像本身。
 
-**触发条件**：启动界面挂载后约 120ms（`BEAM_DELAY`）自动播放一次（等布局稳定后特效画布才有实际尺寸）。
+**触发条件**：启动界面挂载后 300ms（`BEAM_DELAY`）自动播放一次（等布局稳定后特效画布才有实际尺寸）。
 
 **表现参数**：
 
@@ -328,22 +330,23 @@ Auth.js, NextAuth, Clerk, JWT
 | --- | --- |
 | 时长 | 900ms（`BEAM_DURATION`） |
 | 方向 | 不旋转：**左眼中心向左上射出一条**，**右眼中心向右上射出一条**（各一条直线光束） |
-| 光束 | 纯白色线状光束：沿 45° 斜线射出细直线（长度约画布对角线的 29%，线宽约头像宽度的 3%），沿光束方向由白到透明线性淡出，末端自然消失 |
-| 发光 | 外层柔光加粗 3 倍（透明度 35%）+ `shadowBlur = 6`，内层亮芯 `shadowBlur = 3`，颜色均为白色；配合 `globalCompositeOperation = 'lighter'` 叠加，形成白色发光感 |
+| 生长 | 前 30% 时长为生长阶段（`GROW`）：光束长度从眼睛处的 0 以 easeOutCubic 生长到最大长度，表现为从眼睛「射出」而不是整条凭空出现 |
+| 光束 | 线状光束：沿 45° 斜线射出细直线（最大长度约画布对角线的 29%，线宽约头像宽度的 3%），颜色从眼睛的黄色（`#fefc2a`）沿光束方向渐变到纯白，末端透明 |
+| 发光 | 外层柔光加粗 3 倍（透明度 35%）+ `shadowBlur = 6`，内层亮芯 `shadowBlur = 3`，颜色随线体渐变；配合 `globalCompositeOperation = 'lighter'` 叠加，形成发光感 |
 | 眼部高亮 | 双眼各有一团白色径向光晕，半径随时间由 5 收缩到 2（无光圈/扩散圆环） |
 | 边缘羽化 | 每帧末尾用 `destination-in` 叠加径向渐变，把画布外圈擦淡，避免光束和发光在方形画布边界被硬裁切 |
-| 渐隐 | 整体透明度取 `sin(πt)`，首尾各淡入淡出，不会突兀出现或消失 |
+| 渐隐 | 生长阶段保持满不透明；长到最大长度后（剩余 70% 时长）整条光束按线性进度一起缓慢淡出，长度不再变化 |
 | 眼位换算 | 播放时按头像元素的实际 `getBoundingClientRect()` 反算双眼坐标，头像尺寸变化时依然对准眼睛 |
 | 结束 | 播放到 `t = 1` 时清空画布并停止 rAF；组件卸载时同样 `cancelAnimationFrame` |
 
-> 眼睛光束的实现抽在 [gundamAvatar.ts](../apps/site/.vitepress/theme/components/gundamAvatar.ts)，当前只有启动界面调用；头像本体是矢量组件 [GundamAvatarIcon.vue](../apps/site/.vitepress/theme/components/GundamAvatarIcon.vue)，与光束共用同一套 21×18 坐标，眼位天然对齐。
+> 眼睛光束的实现抽在 [gundamAvatar.ts](../apps/site/.vitepress/theme/components/gundamAvatar.ts)，当前只有启动界面调用；头像本体是矢量组件 [GundamAvatarIcon.vue](../apps/site/.vitepress/theme/components/GundamAvatarIcon.vue)，与光束共用同一套 21×18 坐标，眼位天然对齐。光束开始的同时耳朵展开（同一个 `BEAM_DELAY` 定时器里切换 `.is-unfold`）。
 
 ### 9.8 启动界面
 
 - `HeroGameStart.vue` 覆盖在 `.hero-game` 画布之上（`z-index: 1`，音效开关为 2），铺满画布区并拦截指针事件，避免开局前把 `following` 置为 true。
 - 游戏 rAF 循环照常运行，`HeroGame` 用 `started` 状态分流：未开始时 `update()` 只推进 `scrollProps(dt)`、`render()` 只画 `drawProps()`，开局后恢复正常逻辑。
 - 空格监听只存在于启动界面组件内，随组件 `v-if` 卸载自动移除；`beginGame()` 负责置 `started = true`、解锁音频并重启底部提示计时器。
-- 启动界面不做下落/回弹动画，头像挂载即居中显示；`BEAM_DELAY = 120` 只控制眼睛光束的播放时机（等布局稳定后特效画布才有实际尺寸）。
+- 启动界面不做下落/回弹动画，头像挂载即居中显示；`BEAM_DELAY = 300` 只控制眼睛光束的播放时机（等布局稳定后特效画布才有实际尺寸）。
 
 ## 10. 关键常量速查表
 
@@ -371,7 +374,7 @@ Auth.js, NextAuth, Clerk, JWT
 | `WALK_FRAMES` | 4 | 行走动画帧数 |
 | `WALK_STEP_TIME` | 0.15 | 每帧时长（秒） |
 | `FULLSCREEN_DOUBLE_TAP_MS` | 400 | 连按 F 触发全屏的时间窗口（毫秒） |
-| `BEAM_DELAY` | 120 | 启动界面头像出现后播放眼睛光束的延时（毫秒） |
+| `BEAM_DELAY` | 300 | 启动界面头像出现后播放眼睛光束的延时（毫秒） |
 | `REFERENCE_HEIGHT` | 60 | 画布参考高度（块），用于计算 `speedScale` |
 
 > `speedScale = height / REFERENCE_HEIGHT` 用于缩放**速度**；`visualScale = speedScale × VIEW_SCALE` 用于缩放**尺寸**（机体按目标占比同样乘以 `VIEW_SCALE`），保证全屏与非全屏下节奏一致、画面整体缩放倍率统一。

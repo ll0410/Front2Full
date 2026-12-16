@@ -43,14 +43,19 @@ export const playEyeBeam = (
   }))
   // 光束长度按画布对角线取 29%，线宽按头像宽度取 3%，整体为原来的 50%
   const beamLength = Math.hypot(rect.width, rect.height) * 0.29
+  // 生长阶段占整段时长的 30%：先从眼睛生长到最大长度，再整体缓慢消失
+  const GROW = 0.3
   const start = performance.now()
 
   let raf = 0
 
   const frame = (now: number) => {
     const t = Math.min(1, (now - start) / BEAM_DURATION)
-    // 进出各留一段渐隐，避免光束突然出现/消失
-    const fade = Math.sin(Math.PI * t)
+    // 生长：长度从眼睛处的 0 加速长到最大长度
+    const grow = Math.min(1, t / GROW)
+    const length = beamLength * (1 - (1 - grow) ** 3)
+    // 生长阶段保持满不透明，之后整条光束一起缓慢淡出
+    const fade = t <= GROW ? 1 : 1 - (t - GROW) / (1 - GROW)
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, rect.width, rect.height)
@@ -78,13 +83,14 @@ export const playEyeBeam = (
     ctx.lineCap = 'round'
     eyes.forEach((eye, index) => {
       const angle = AXIS_ANGLES[index]
-      const tipX = eye.x + Math.cos(angle) * beamLength
-      const tipY = eye.y + Math.sin(angle) * beamLength
+      // 末端随生长阶段推进，光束从眼睛射出并不断变长
+      const tipX = eye.x + Math.cos(angle) * length
+      const tipY = eye.y + Math.sin(angle) * length
 
-      // 沿光束方向由白到透明，末端自然消失
+      // 颜色从眼睛的黄色渐变到纯白，沿光束方向逐渐变淡，末端自然消失
       const beam = ctx.createLinearGradient(eye.x, eye.y, tipX, tipY)
-      beam.addColorStop(0, `rgba(255, 255, 255, ${0.95 * fade})`)
-      beam.addColorStop(0.55, `rgba(255, 255, 255, ${0.55 * fade})`)
+      beam.addColorStop(0, `rgba(254, 252, 42, ${0.95 * fade})`)
+      beam.addColorStop(0.5, `rgba(255, 255, 255, ${0.7 * fade})`)
       beam.addColorStop(1, 'rgba(255, 255, 255, 0)')
 
       ctx.strokeStyle = beam
