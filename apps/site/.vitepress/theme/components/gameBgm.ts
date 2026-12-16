@@ -11,11 +11,6 @@ const BGM_SOURCES = [
   'https://cdn.jsdelivr.net/gh/ll0410/Front2Full@9229cc0/apps/site/public/Gundam-00-bgm.mp3'
 ]
 
-// 本地开发时 jsDelivr 上可能还没推送该音频，用 public 目录下的副本兜底（仅开发环境）
-if (import.meta.env.DEV) {
-  BGM_SOURCES.push(`${import.meta.env.BASE_URL}Gundam-00-bgm.mp3`)
-}
-
 // 单源最长等待时间，超时切到下一个节点
 const SOURCE_TIMEOUT = 20000
 // 背景乐音量低于音效，避免盖住射击反馈

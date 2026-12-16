@@ -458,7 +458,7 @@ Auth.js, NextAuth, Clerk, JWT
 
 启动界面出现时 BGM 自动开始并**循环播放**（`<audio loop>`，音量 0.55，低于音效），开局后继续播放，关闭覆盖层时停止。实现在 `gameBgm.ts`（单例 `gameBgm`）：`HeroGameStart` 挂载时调用 `gameBgm.play()`，按空格时再补一次（用户手势重试，绕过自动播放拦截），`HeroGame` 的音效开关同时 `gameBgm.setMuted()`，卸载时 `gameBgm.stop()`。
 
-音频不打进站点部署，走 jsDelivr 外链引用仓库中包含音频的历史 commit，与首页 hero 立方体的 `MUSIC_SOURCES` 同款策略：`testingcf.jsdelivr.net` 优先、`cdn.jsdelivr.net` 备份，单源 20s 无响应或 `error` 即切下一节点，全部失败静默放弃（不影响游戏）。本地开发（`import.meta.env.DEV`）额外追加 `${BASE_URL}Gundam-00-bgm.mp3` 兜底，推送前也能试听。换歌/换源统一改 `gameBgm.ts` 的 `BGM_SOURCES`；参考地址：`https://testingcf.jsdelivr.net/gh/ll0410/Front2Full@9229cc0/apps/site/public/Gundam-00-bgm.mp3`（`9229cc0` 为「新增机甲小游戏 BGM 音频文件」提交，需已推送到 GitHub 才生效）。
+音频**不入工作区**（与首页 hero 音乐一致，避免 900KB 音频被打进站点部署），只通过 jsDelivr 外链引用仓库中包含音频的历史 commit：`testingcf.jsdelivr.net` 优先、`cdn.jsdelivr.net` 备份，单源 20s 无响应或 `error` 即切下一节点，全部失败静默放弃（不影响游戏）。换歌/换源统一改 `gameBgm.ts` 的 `BGM_SOURCES`；当前地址为 `https://testingcf.jsdelivr.net/gh/ll0410/Front2Full@9229cc0/apps/site/public/Gundam-00-bgm.mp3`（`9229cc0` 是「新增机甲小游戏 BGM 音频文件」提交，文件随后已从工作区移除，commit 仍在历史里）。
 
 ## 13. 踩坑经验
 
