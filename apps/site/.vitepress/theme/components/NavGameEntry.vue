@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { drawGundamAvatar, playEyeBeam } from './gundamAvatar'
 
 // 弹窗首次打开时才下载并初始化游戏
 const HeroGame = defineAsyncComponent(() => import('./HeroGame.vue'))
 
 /**
- * 搜索框旁的高达头像游戏入口：
+ * 搜索框旁的游戏手柄入口：
  * 图标悬浮在搜索按钮左边缘外侧，默认被裁在搜索框内不可见；
  * 鼠标悬停（或键盘聚焦）搜索框时图标从右往左滑出，点击后在页面上方打开游戏覆盖层。
  */
@@ -16,28 +15,8 @@ const HIDE_DELAY = 160
 
 const open = ref(false)
 const revealed = ref(false)
-const avatarRef = ref<HTMLCanvasElement | null>(null)
 // 图标相对视口的定位，跟随搜索按钮的位置
 const pos = ref({ left: 0, top: 0, height: 40 })
-
-const effectRef = ref<HTMLCanvasElement | null>(null)
-// 当前正在播放的光束，重复触发或卸载时先取消上一次
-let cancelBeam: (() => void) | null = null
-
-const runEyeBeam = () => {
-  cancelBeam?.()
-  cancelBeam = null
-  if (effectRef.value && avatarRef.value) {
-    cancelBeam = playEyeBeam(effectRef.value, avatarRef.value)
-  }
-}
-
-// 搜索框 hover 触发滑出动画：位移结束后再播放一次，确保图标已停稳
-const onEntryTransitionEnd = (event: TransitionEvent) => {
-  if (event.propertyName !== 'transform' || event.target !== event.currentTarget) return
-  if (!revealed.value) return
-  runEyeBeam()
-}
 
 const searchButton = () =>
   document.querySelector<HTMLElement>('#local-search .DocSearch-Button')
@@ -99,7 +78,6 @@ watch(open, (value) => {
 let button: HTMLElement | null = null
 
 onMounted(async () => {
-  if (avatarRef.value) drawGundamAvatar(avatarRef.value)
   await nextTick()
   syncPosition()
   button = searchButton()
@@ -115,7 +93,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.clearTimeout(hideTimer)
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
-  cancelBeam?.()
   button?.removeEventListener('pointerenter', show)
   button?.removeEventListener('pointerleave', hide)
   button?.removeEventListener('focusin', show)
@@ -143,12 +120,29 @@ onBeforeUnmount(() => {
       title="高达小游戏"
       aria-label="打开高达小游戏"
       :aria-expanded="open"
-      @pointerenter="runEyeBeam"
-      @transitionend="onEntryTransitionEnd"
       @click="open = true"
     >
-      <canvas ref="avatarRef" class="nav-game-entry__avatar" aria-hidden="true" />
-      <canvas ref="effectRef" class="nav-game-entry__fx" aria-hidden="true" />
+      <svg class="nav-game-entry__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258l-.017-.151A4 4 0 0 0 17.32 5Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M8 8.4v3.2M6.4 10h3.2"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+        <path
+          d="M15.2 9.4h.01M17.6 11.8h.01"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+        />
+      </svg>
     </button>
   </div>
 

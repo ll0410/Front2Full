@@ -1,9 +1,7 @@
-import { GUNDAMS } from './mechSprites'
-
 /**
- * 高达头像的公共绘制逻辑：
- * 入口图标（NavGameEntry）与小游戏启动界面（HeroGameStart）共用同一份实现，
- * 避免头像裁剪、眼位、光束参数出现两份互相漂移的副本。
+ * 高达头像的眼睛光束绘制逻辑：
+ * 供小游戏启动界面（HeroGameStart）调用，按头像元素的显示尺寸换算 21×18 坐标系中的眼位，
+ * 因此矢量头像 GundamAvatarIcon 的 viewBox 必须保持 21×18。
  */
 
 // 头像只截取头部与肩部，让图标接近方形又能看出机型
@@ -15,28 +13,6 @@ export const EYE_POINTS = [
 ]
 // 旋转光束特效时长（毫秒）
 export const BEAM_DURATION = 900
-
-// 按 sprite 字符逐个像素画到 canvas（导航入口的 21×18 小图标，CSS 端以 pixelated 放大）
-export const drawGundamAvatar = (canvas: HTMLCanvasElement) => {
-  const sprite = GUNDAMS[0]
-  canvas.width = AVATAR_CROP.width
-  canvas.height = AVATAR_CROP.height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-
-  for (let y = 0; y < AVATAR_CROP.height; y += 1) {
-    const row = sprite.rows[AVATAR_CROP.y + y]
-    if (!row) continue
-    for (let x = 0; x < AVATAR_CROP.width; x += 1) {
-      const code = row[AVATAR_CROP.x + x]
-      if (!code || code === '.') continue
-      const color = sprite.colors[parseInt(code, 16)]
-      if (!color) continue
-      ctx.fillStyle = color
-      ctx.fillRect(x, y, 1, 1)
-    }
-  }
-}
 
 // 眼睛线状光束：以双眼为起点沿 45° 斜线各射出一条白色细光束（左眼向左上、右眼向右上），配合发光与眼部光晕渐隐
 // 返回取消函数，供组件卸载或重复触发时打断当前播放

@@ -35,6 +35,10 @@
   --vp-c-brand-3: #c8f560;
   --vp-c-brand-soft: rgba(200, 245, 96, 0.32);
 
+  /* 非文字元素（图标描边、hover 边框、聚焦环）用未压深的亮青柠，
+     避免跟着文字色一起发暗 */
+  --f2f-brand-vivid: #a3d600;
+
   /* 语义色同样落到这套色板上：成功=青柠、重要=淡紫、危险=参考站的错误色 */
   --vp-c-green-1: #4c6a10;
   --vp-c-green-2: #5a7a0e;
@@ -121,6 +125,9 @@
   --vp-c-brand-2: #d5f87f;
   --vp-c-brand-3: #c8f560;
   --vp-c-brand-soft: rgba(200, 245, 96, 0.14);
+
+  /* 深色下非文字元素本就可用亮青柠 */
+  --f2f-brand-vivid: #c8f560;
 
   --vp-c-green-1: #c8f560;
   --vp-c-green-2: #d5f87f;
@@ -231,7 +238,7 @@
   letter-spacing: -0.01em;
 }
 
-/* ---------- 搜索框旁的高达头像游戏入口 ---------- */
+/* ---------- 搜索框旁的游戏手柄入口 ---------- */
 
 /* 图标悬浮在搜索按钮左边缘外侧；容器裁掉默认位置，收起时完全藏在搜索框内 */
 .nav-game-reveal {
@@ -265,36 +272,31 @@
   transform: translateX(100%);
   transition:
     transform 0.26s var(--f2f-hover-ease),
-    background-color 0.25s;
+    background-color var(--f2f-hover-duration) var(--f2f-hover-ease);
 }
 
 .nav-game-reveal.is-shown .nav-game-entry {
   transform: translateX(0);
 }
 
+/* hover 与首页专题卡片同一套反转逻辑：底色换成品牌实心青柠，图标用墨绿 */
 .nav-game-entry:hover {
-  background-color: var(--vp-c-default-soft);
+  background-color: var(--vp-c-brand-3);
 }
 
-/* 图标是 21×18 的像素 sprite，按 1.5 倍放大并保持硬边 */
-.nav-game-entry__avatar {
-  width: 31.5px;
-  height: 27px;
-  image-rendering: pixelated;
-  transition: transform 0.25s var(--f2f-hover-ease);
+/* 手柄图标为矢量描边，用非文字元素专用的亮青柠，hover 反转为墨绿 */
+.nav-game-entry__icon {
+  width: 24px;
+  height: 24px;
+  color: var(--f2f-brand-vivid);
+  transition:
+    transform 0.25s var(--f2f-hover-ease),
+    color var(--f2f-hover-duration) var(--f2f-hover-ease);
 }
 
-.nav-game-entry:hover .nav-game-entry__avatar {
+.nav-game-entry:hover .nav-game-entry__icon {
   transform: scale(1.08);
-}
-
-/* 眼睛旋转光束特效画布，盖在头像之上且不参与透视交互 */
-.nav-game-entry__fx {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  color: #17210d;
 }
 
 /* 小屏搜索图标与汉堡按钮相邻、没有滑出空间：改为常驻显示在搜索图标左侧（位置由组件计算） */
