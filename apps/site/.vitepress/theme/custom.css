@@ -272,9 +272,18 @@
 #VPContent .VPHero .name .f2f-hero-ver {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
   color: var(--f2f-hero-back-fg);
   -webkit-text-fill-color: currentColor;
   transition: color 0.16s ease;
+}
+
+/* 图标继承字色，随填充一起从压深青柠过渡到墨绿 */
+#VPContent .VPHero .name .f2f-hero-gh {
+  display: block;
+  flex: none;
 }
 
 #VPContent .VPHero .name:hover .f2f-hero-ver,

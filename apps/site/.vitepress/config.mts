@@ -10,6 +10,12 @@ import { appVersion } from './utils/version'
 // - GitHub Pages（项目页镜像，ll0410.github.io/Front2Full/）在 workflow 注入 SITE_BASE=/Front2Full/
 const base = process.env.SITE_BASE ?? '/'
 
+// 翻卡背面用的 GitHub 图标（官方 16×16 mark，fill: currentColor 跟随字色过渡）
+const GITHUB_ICON =
+  '<svg class="f2f-hero-gh" viewBox="0 0 16 16" width="1em" height="1em" fill="currentColor" aria-hidden="true">' +
+  '<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>' +
+  '</svg>'
+
 // 组件库实践项目的源码入口，供 Markdown 中的 <Button /> 等示例直接渲染。
 const componentsEntry = fileURLToPath(
   new URL('../../../practices/vue-component-library/packages/components/src/index.ts', import.meta.url)
@@ -28,7 +34,7 @@ export default defineConfig({
     }
   },
   cleanUrls: true,
-  // 首页 hero 大标题做成纸片翻卡：正面是站点名，背面是自动版本号（v<major>.<minor>.<提交数>）。
+  // 首页 hero 大标题做成纸片翻卡：正面是站点名，背面是「GitHub 图标 + GitHub + 自动版本号」。
   // hero.name 由 VPHero 以 v-html 渲染，因此这里拼接正反面两层 span；
   // 外层 f2f-hero-name 承载 3D 翻转，nowrap 保证窄屏不折行。
   transformPageData(pageData) {
@@ -37,7 +43,7 @@ export default defineConfig({
       hero.name =
         `<span class="f2f-hero-name">` +
         `<span class="f2f-hero-front">${hero.name}</span>` +
-        `<span class="f2f-hero-back"><span class="f2f-hero-ver">${appVersion}</span></span>` +
+        `<span class="f2f-hero-back"><span class="f2f-hero-ver">${GITHUB_ICON}<span>GitHub ${appVersion}</span></span></span>` +
         `</span>`
     }
   },

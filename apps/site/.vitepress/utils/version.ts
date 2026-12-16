@@ -37,4 +37,4 @@ function readCommitCount(): number {
   }
 }
 
-export const appVersion = `v${readMajorMinor()}.${readCommitCount()}`
+export const appVersion = `${readMajorMinor()}.${readCommitCount()}`
