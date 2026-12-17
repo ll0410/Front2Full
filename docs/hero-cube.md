@@ -1,6 +1,6 @@
 # 首页 Hero 3D 立方体规范
 
-本文档描述首页 hero 右侧装饰性 3D 立方体的来源、结构、尺寸参数、布局对齐、动画行为、与左侧 Hero 文案的专题联动（见第 13 节）以及修改方式。立方体组件位于 [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue)，联动文案组件位于 [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue)，映射层位于 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts)，样式位于 [custom.css](../apps/site/.vitepress/theme/custom.css)，挂载位于 [theme/index.ts](../apps/site/.vitepress/theme/index.ts)。
+本文档描述首页 hero 右侧装饰性 3D 立方体的来源、结构、尺寸参数、布局对齐、动画行为、与左侧 Hero 文案的专题联动（见第 13 节）、站点名翻卡背面的版本号逐位滚动（见第 14 节）以及修改方式。立方体组件位于 [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue)，联动文案组件位于 [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue)，映射层位于 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts)，样式位于 [custom.css](../apps/site/.vitepress/theme/custom.css)，挂载位于 [theme/index.ts](../apps/site/.vitepress/theme/index.ts)。
 
 ## 1. 组件概述
 
@@ -210,6 +210,7 @@
 | 改成 inline 克隆芯片后，双行标题第二片底部被裁、与下方描述重叠；单行标题下方也仍多约 15px 空洞（CDP：真实行盒步进 79px，而 computed `line-height` 显示 64px；包裹层 `scrollHeight=158` vs `clientHeight=128`） | 怀疑 `box-decoration-break:clone`、flex 拉伸或过渡 transform，逐个禁用对照 | 块级包裹层 `.hero-info__title-clip` 内部会生成匿名 strut，strut 继承外层 `font-size:16px`，而内层 inline `.name` 是 56px；两个不同字号的 inline 度量按基线对齐时，行盒要同时容纳两套字体的 ascent/descent 与半行距，实际行盒被撑到 79px（把 name 的 inline `line-height` 临时改成 `10px` 后步进立刻回到 64，反证是 strut 度量错位，不是标题自身行高） | 包裹层必须显式写 `font-size:56px;line-height:64px`（与内层标题同字号 / 同行高，≥960px 只有 56 一档），让 strut 与标题同度量；验收不能只读 computed `line-height`，要用 `getClientRects()` 量真实行盒步进（双行必须 =64）并断言 `scrollHeight ≤ clientHeight + 1`；指标绿不等于观感合格，必须看截图（上一轮正是看截图才发现空白绿条与裁切重叠） |
 | 标题→描述间距从 8px 统一到与描述→meta 相同的 12px 后，1280 全量 23 专题遍历全绿（stack 276 / colsTop 492），但补跑 1440/1600/1920 宽视口时，4 个双行标题专题中的 hug / agentcoding 在 1600 出现 stack=278、专栏区下移 2px，1920 stack=279、下移 3px | 只在主验收视口 1280 跑全量就判定「零跳动仍成立」；一度怀疑是 margin 改动直接撑高，准备回退间距 | 旧叠层让预览层与默认层同处一个 grid 单元，行高 = 两层内容最大值，零跳动是靠「预览内容高度恰好 ≤ 默认层 276」的**隐式高度契约**保证的，不是结构保证。1280 下双行标题专题的描述都只有 1~2 行（topicH 最高 236），契约成立；但描述字号是 `clamp(18px,1.5vw,22px)` 流体、文本宽度却被 `max-width:576px` 封顶——视口越宽字号越大、每行能容纳的字数不变，描述反而从 2 行涨到 3 行（19.2px 时 58px 高，22px 时 99px），叠加双行标题 128 + 两个 12px + meta 28 得到 279，契约被突破。间距从 8→12 只贡献了 4px，真正的放大器是宽视口流体字号 | 叠层组件的容器高度必须由**单一在流层**（默认层）定义，浮层（预览层）改为 `position:absolute;inset:0` 脱离 grid 行高，从结构上消灭「取两层最大值」；验收视口不能只有一个主宽度，凡用 `vw` 流体字号 + 固定 max-width 的组合，必须补 ≥1440 宽视口边界，且要构造「双行标题 + 最长描述」的最坏组合，不能只做全量顺序遍历（最坏组合可能只在宽档出现）；修复后四档视口复跑 stack 恒 276 / colsTop 恒 492，预览高出的 3px 只侵入 hero 底部 72px 留白带 |
 | 鼠标悬停小方块并轻微抖动（或停在推入过渡中的面附近）时，方块的推入 / 回弹在短时间内反复触发，肉眼是高频抖动；左侧专题文案也被高频 out-in 切换打成空白 / 闪跳帧（截图 `91-jitter-before-mid-jitter.png` 左侧整列空白，修复后同机位 `91-jitter-after2-mid-jitter.png` 文案稳定） | 先怀疑 pointermove 太密集或 `isInsideCube` 圆区边界在抖，考虑加 debounce / active 切换延迟；此前还以为「圆区保持 + pointermove 委托」已经根治了推入连环触发 | 命中面 `.hero-cube__cube` 原本就是推入层 `.hero-cube__push` 的子节点，推入 `translate3d` 会移动**真实参与 hit-test 的几何**：CDP 真实鼠标 ±2.2px 微抖 3.5s（104 个 trusted 事件）抓到 hotKey 在 `1,-1,1#4` 与 `1,-1,0#0` 两个相邻面间严格交替 **64 次**、`.is-pushed` class on/off 各 **160** 次、内联位移变量重写 **640** 次、push transform 签名变化 195 次；而完全静止的 1.5s 内 0 次翻转。机制是面 A 被推走后同一屏幕坐标命中相邻面 B → active 切 B，A 线回弹 / B 线推入；B 被推走后坐标又落回 A，形成自激反馈环，0.3s 过渡每次都被打断重启。圆区保持只防「指针移出」，防不了「命中目标在两个面之间互切」；旧的合成 PointerEvent 验收也测不出，因为它绕过浏览器 hit-test 直接把事件派给指定 key | 凡会改变元素几何 / 位置的按压、位移、缩放动画，**视觉层与命中层必须分离**：视觉面留在 push 层内做动画且 `pointer-events:none`，另渲染一套同朝向透明命中面作为 push 的兄弟节点（不挂动画、`pointer-events:auto`、承载 `data-key`），让命中几何恒为基准网格。交互验收必须用 CDP `Input.dispatchMouseEvent` 真实输入（走浏览器 hit-test），不能只用 `dispatchEvent` 合成事件；按「静止 / 微抖 / 回中」分段量化 hotKey 翻转与 class、内联样式写入。修复后同脚本：104 事件 100% 命中同一面，翻转 / class 写入 / 样式写入均为 **0**，push 签名稳定在 -56；`multi-hover` 脚本 5 个屏幕分散面真实移动后 `hot===target`、到达后 550ms 稳定窗 **0 回跳**、标题联动正确；verify8 全量 23 专题仍 `VIOLATIONS=[]` |
+| 窄屏（390px）hover 翻到背面，截图肉眼可见 GitHub 图标左缘与版本号末位被青柠卡片边缘裁掉，但 CDP 脚本按 `.f2f-hero-ver.getBoundingClientRect().right ≤ .f2f-hero-back.right + 1` 断言却输出 `MOBILE_CHECK=PASS` | 以为 flex 子项自身的矩形在容器内就等于整行内容不溢出；第一版移动验收只比这一个矩形，几何全绿即判定合格，没有人工看截图 | 背面 `.f2f-hero-back` 是 `display:flex` + `overflow:hidden`，唯一子项 `.f2f-hero-ver` 默认 `flex-shrink:1`，其 border box 被压回容器宽（rect 不越界、`scrollWidth≈clientWidth`，弱断言因此漏报）；但内部图标 / `GitHub` 文本 / `.f2f-ver` 数字带都是不收缩内容，仍按自然宽排版并溢出 shrink 后的盒子，最终被背面 `overflow:hidden` 裁掉。翻卡背面 `position:absolute;inset:0`，宽度被正面 32px 的「Front2Full」锁死在约 148px（390 / 375 / 320 三档实测完全相同），而 17px 背面行自然宽约 149.5px、末位数字窗口右缘超出 4.34px | ①溢出验收必须对「参与行布局的可见叶子节点」（图标、文本、每个 `.f2f-ver-digit` 窗口、点号）逐个 `getBoundingClientRect()` 求并集，再与裁剪容器 padding box 比较左右 gap，不能只比 flex 子项自身矩形；②几何指标绿不等于观感合格，涉及裁切 / 对齐必须肉眼复核截图；③修复采用与 `.hero-info .name` 的 `<640px / 32px` 字号档对齐的 `@media (max-width:639px)` 把背面字号 17→**15px**（行宽约 139px、两侧各余 4.25px），滚动带位移全部用 `em` 表达，随字号自适应、无需改 JS；断点改动后必须复跑三档宽度 + 滚动中段采样 + 桌面回归；④版本号 patch 来自 `git rev-list --count HEAD`（见 14.1），会随提交变化，验收期望值必须从 `aria-label` 动态解析，禁止硬编码 |
 
 **排错顺序**（遇到新的渲染异常按这个顺序走，不要直接改代码）：
 
@@ -298,3 +299,67 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 **间距统一为 12px + 宽视口零跳动回归修复（CDP 脚本 `/tmp/f2f-verify8.mjs`（端口 9234）与 `/tmp/f2f-verify9.mjs`（端口 9235），干净 dev server 5174 + headless Chrome，截图 `/tmp/f2f-shots/80–86.png`）**：应用户「间距调整到和描述跟底部 meta 之间的间距保持一致」，描述 `margin-top` 由 8px 改为 **12px**，与 `.tagline` 的 12px 形成统一垂直节奏，未动其他排版规则。verify8 在 1280×900 全量遍历 23 专题：`VIOLATIONS=[]`、间距分布 `{"12/12":23}`、双行行步进仍 64、23/23 stack=276、colsTop=492、`ERRORS=[]`。随后 verify9 补 1280/1440/1600/1920 × 窗高 1000 宽视口边界（聚焦 4 个双行标题专题），在**旧 grid 取最大值机制**下抓到回归：hug / agentcoding 的「双行标题 + 三行描述」在 1440 topicH=276 顶满、**1600 topicH=278 → stack=278 / colsTop=494（下移 2px）**、**1920 topicH=279 → stack=279 / colsTop=495（下移 3px）**（agent / http2 因描述较短为 243~246，未越界）。据此把 `.hero-info-stack` 改为 `position:relative`、预览层改为 `position:absolute;inset:0`（默认层成为 stack 高度唯一定义者），复跑两脚本：verify8 仍 `VIOLATIONS=[]` / `{"12/12":23}` / 276 / 492；verify9 输出 **`BAD []`**，四档视口所有专题 stackH=baseStackH=**276**、colsTop=baseColsTop=**492**，即使预览 topicH 实测 278（1600）/ 279（1920）也不再顶动布局，`ERRORS=[]`；截图肉眼复核 `86-hug-1600-gap12-wide.png`（最高溢出场景：三行描述 + meta 完整不裁、与卡片留白充足）、`85-hug-1440-gap12-wide.png`、`80-agent-gap12.png` / `82-numerical-gap12.png`（1280 与修复前像素一致，绝对定位无水平错位 / 宽度坍缩）。截图索引：`80-agent-gap12`、`81-hug-gap12`、`82-numerical-gap12`、`83-pinia-gap12`、`84-num-1440-gap12`（1280/1440 常规场景），`85-hug-1440-gap12-wide`、`86-hug-1600-gap12-wide`（宽视口边界，修复后重拍）。
 
 已知无关问题：SPA 离开首页卸载 HeroCube 时，既有音频生命周期代码（`audioCtx.close()` 与进行中的异步回调竞争）可能抛一次 `InvalidStateError: AudioContext is closed.`，属于立方体音频模块的历史问题，与联动改造无关；改动音频卸载逻辑时需另开修复并按本节规矩记录。
+
+## 14. Hero name 纸片翻卡与版本号逐位滚动
+
+首页 Hero 的站点名 `.VPHero .name`（由 [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue) 默认层内的 `h1.heading > span.name.clip` 以 `v-html` 渲染）是一张「纸片翻卡」：正面是亮青柠底站点名，hover / 键盘聚焦后整块绕 Y 轴翻到背面；背面为「GitHub 图标 + GitHub 文案 + 自动版本号」，翻转落定后青柠填充层 `::before` 自下而上铺满、文字由压深青柠过渡到墨绿。本节记录翻卡与版本号逐位滚动的结构、时序与验收；左侧文案与立方体的专题联动见第 13 节。
+
+### 14.1 文件职责与版本号来源
+
+| 文件 | 职责 |
+| --- | --- |
+| [config.mts](../apps/site/.vitepress/config.mts) | `transformPageData` 在构建期把 `hero.name` 包成 `.f2f-hero-name > .f2f-hero-front + .f2f-hero-back`；`renderVersionNumber(version)` 把版本号逐位拆成滚动带 DOM（SSG 产物 `dist/index.html` 直出，禁用 JS 也显示正确版本）；`GITHUB_ICON` 是 `1em × 1em` 的 octocat SVG（`fill="currentColor"`，随背面字号缩放） |
+| [heroFlip.ts](../apps/site/.vitepress/utils/heroFlip.ts) | `setupHeroFlip()` 在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 的主题 `setup` 中调用一次；document 捕获委托监听不参与 3D 变换的 `.VPHero .name` 的 `mouseenter / mouseleave`，用 WAAPI 驱动翻转与版本号滚动 |
+| [custom.css](../apps/site/.vitepress/theme/custom.css) | 「Hero name 纸片翻卡」段（正反面 / 背面填充 `::before` / 字色过渡 / 响应式字号）与「版本号逐位滚动」段（`.f2f-ver*` 窗口、数字带、分隔点） |
+| [version.ts](../apps/site/.vitepress/utils/version.ts) | `appVersion = <根 package.json 的 major.minor>.<git rev-list --count HEAD>`；patch 是 Git 提交总数，每次提交 +1，因此不同工作区 / 时间点 dev 与构建看到的版本号可能不同（验收时为 `0.1.103`）；CI 必须 `actions/checkout` 的 `fetch-depth: 0`，浅克隆下提交数失真为 1 |
+
+### 14.2 翻转机制（为什么用 WAAPI 而不是 CSS）
+
+- 命中区挂在**不参与 3D 变换**的 `.VPHero .name` 上；若挂在正在旋转的 `.f2f-hero-name` 上，转到 90° 时投影宽度趋近 0，指针会反复「离开 / 进入」造成翻转抖动。
+- 翻转用 `Element.animate` 从 `readAngle()`（由 `getComputedStyle` 矩阵 `DOMMatrixReadOnly` 的 `m11 / m13` 经 `atan2(-m13, m11)` 反推）读到的**当前角度**续转：翻到背面 `TO_BACK = 550ms cubic-bezier(0.2, 0.7, 0.25, 1)` 转到最近的 180° 等价角；翻回正面 `TO_FRONT = 1050ms cubic-bezier(0.16, 1, 0.3, 1)` 回到 0° 后**多转一整圈**收势。不用纯 CSS 的原因：`:not(:hover)` 在首屏加载时同样成立会误触发，且翻转中途被打断时 CSS 只能让 transform 瞬跳到终值；WAAPI 每次从当前角度续转，移入与移出都保持完整、连续、同向。
+- `spin()` 的 `onfinish` 先把终值写入内联 `transform` 再 `anim.cancel()`，避免撤销动画的瞬间画面跳回旧值。
+- 翻转过程中背面 `rotateY(180deg)` 朝后，**不能用 `document.elementFromPoint` 判定背面数字的可见性**（hit-test 会落到正面元素）；自动化验收改用变换矩阵换算出的行索引读取数字带当前停留行。
+
+### 14.3 版本号逐位滚动：结构与 WAAPI 时序
+
+`renderVersionNumber('0.1.103')` 的产物（每位数字一个 `1ch × 1em` 裁剪窗口，点号渲染为静态分隔）：
+
+```text
+.f2f-ver[role="img"][aria-label="版本号 0.1.103"]
+├── .f2f-ver-digit[data-digit="0"][style="--d:0"]
+│   └── .f2f-ver-digit__strip → <span>0</span>…<span>9</span><span>0</span>（末尾补位 0）
+├── .f2f-ver-sep  "."
+├── .f2f-ver-digit …（共 5 个数字位；位数随 patch 增长，结构不写死位数）
+├── .f2f-ver-sep  "."
+└── …
+```
+
+- **静态位（无 JS 即正确）**：`.f2f-ver-digit` 是 `width:1ch; height:1em; overflow:hidden` 的窗口；`.f2f-ver-digit__strip` 用 `transform: translateY(calc(var(--d, 0) * -1em))` 静止在目标数字行，`--d` 由构建期内联在每位上。CSS **不要**给 strip 加 `transition / animation`——滚动只归 WAAPI，避免两套变换互相覆盖。
+- **每次翻到背面完整重放**：`flipTo('back')` 在 `spin(...)` 之后调用 `rollVersionDigits(card)`。逐位取 `target = Number(digit.dataset.digit ?? 0)`；目标为 `0` 时 `endIndex = 10`（滚到数字带末尾补的那个 0，完整转满一圈；收尾落回静态首位 0，两个 0 字形相同、无跳变），其余数字 `endIndex = target`。每位先 `strip.getAnimations().forEach(a => a.cancel())` 并同步 `strip.style.transform = 'translateY(0)'`（快速反复 hover 也不串状态，且首帧统一从 0 起步），随后播放：
+  - 关键帧 `translateY(0)` → `translateY(${-endIndex}em)`；
+  - `duration = 520ms`，`delay = 180 + index * 45ms`（从左到右错峰依次滚定；180ms 略晚于背面越过 90° 开始可见的时点）；
+  - easing `cubic-bezier(0.22, 0.75, 0.25, 1)`，`fill: 'both'`（delay 期间由 backwards fill 锁在 0 位，不会先闪一下目标值）；
+  - `anim.onfinish` 先写内联终态 `translateY(${-target}em)` 再 `anim.cancel()`（与翻转同一套「先落终值再撤销」纪律）。
+- **减弱动态效果**：`prefers-reduced-motion: reduce` 时 `rollVersionDigits` 直接 return，保留 CSS `--d` 静态位，版本号完整可读。翻卡翻转本身的 WAAPI 是既有交互，本次未加翻转级 reduced-motion 降级；如需要应另开改动并在本节补记。
+- 滚动距离全部以 `em` 表达，背面字号响应式变化（见 14.4）时每一行的滚动行距自动跟随，JS 不读字号、不做像素换算。
+
+### 14.4 响应式字号与窄屏溢出约束
+
+背面是 `position:absolute; inset:0`，与正面卡片同宽，因此背面字号必须保证整行塞进由正面站名决定的卡片宽度：
+
+| 视口 | 背面字号 | 规则与实测 |
+| --- | --- | --- |
+| `<640px`（手机） | **15px** | `@media (max-width: 639px)`；卡片宽被正面 32px 的「Front2Full」锁死在约 148px，版本行自然宽约 139px，左右各余 4.25px |
+| `640–959px`（平板 / 大手机横屏） | 17px（基础值） | `.hero-info .name` 升到 48px 档、卡片约 222px，约 149px 的版本行充裕 |
+| `≥960px`（桌面） | 22px | `@media (min-width: 960px)`，与 Hero name 的 56px 字号档匹配 |
+
+窄屏为什么必须单独降字号、以及「flex 子项矩形不溢出但 `flex:none` 后代被 `overflow:hidden` 裁切」的验收陷阱，见第 11 节踩坑表对应行。未来版本号位数随提交数增长（如 `0.1.1001` 为 6 个数字位）导致 15px 行宽再次逼近卡片时，优先收紧窄屏字号 / 间距或重新评估背面信息密度，不要让内容贴边或被裁。
+
+### 14.5 自动化验收（CDP + 本机 Chrome）
+
+动画 / 翻转验收必须使用本机 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome --headless=new --disable-gpu --remote-debugging-port=<独立端口> --user-data-dir=<独立 profile>` 配合 CDP（`Input.dispatchMouseEvent` 真实移动走浏览器 hit-test、`Runtime.evaluate` 读几何 / 矩阵 / WAAPI timing、`Page.captureScreenshot` 截图）；不能用 IDE 内置 Electron 浏览器（面板不可见时 rAF 冻结，见第 11 节），也不能用合成 `dispatchEvent` 代替真实 hover 委托。
+
+- **桌面回归**：`/tmp/f2f-ver-roll-check.mjs`（CDP 9242、dev 5174）连续两轮 `ROLL_CHECK=PASS`、`VIOLATIONS=[]`、`ERRORS=[]`。覆盖：REST 时五位静态矩阵 `ty = -d × 桌面字号(22)`；hover 后约 300ms 采样到 5 个 strip 动画的 timing 恰为 `delay = 180 + i×45`、`duration = 520`，首位在滚动中段、末位仍被 backwards fill 锁在 0；40ms 连续采样证明每位都存在 0→目标 的中间帧，目标为 0 的位采样到的最大行索引 ≥5（走满整圈到补位 0）；终态几何行索引换算 `shown === target`、`ty` 精确、卡片 angle = ±180、版本行不溢出、`aria-label` 与数字位一致；鼠标移到 (6,6) 后角度模 360 归 0；再次 hover 时 strip 动画数 = 5、出现全 0 复位采样帧、终态正确（重放可靠）；`Emulation.setEmulatedMedia` 模拟 reduced-motion 并重载后 strip 上 WAAPI 数为 0、纯 CSS 静态位数字正确。
+- **窄屏强断言**：`/tmp/f2f-ver-mobile2.mjs`（`PORT=9247 FIX=1`，设备指标 390/375/320 × DSF2 + mobile）三档均 `MOBILE2_CHECK=PASS`：对图标、`GitHub` 文本、五个 `.f2f-ver-digit` 窗口、两个 `.f2f-ver-sep` 共 9 个可见叶子节点求 `getBoundingClientRect()` 并集，与 `.f2f-hero-back` 的 rect 比较，修复后左右 gap 均为 **+4.25px**（修复前右 gap 为 **−4.34px**），angle = −180、五位终态 `shown === target`、`ERRORS=[]`；截图 `/tmp/f2f-shots/98-before-mobile-{390,375,320}.png` 保留裁切证据，`/tmp/f2f-shots/99-fixed-mobile-{390,375,320}.png` 为修复后完整效果。
+- **窄屏滚动中段**：`/tmp/f2f-ver-mobile-mid.mjs`（CDP 9248）hover 后 600ms 采样：五位动画 `currentTime=600`、delay 依次 180/225/270/315/360，`ty` 约 −149.0 / −14.8 / −14.5 / −141.9 / −41.0（15px 字号下分别对应：目标 0 的首位在补位整圈末段、两个目标 1 的位接近 −1em、目标 0 的第四位在 −9.46em、目标 3 的末位在 −2.73em）；截图 `/tmp/f2f-shots/99-mobile-mid-390.png` 可见数字窗口内相邻数字被 1em 窗口裁切的老虎机翻滚瞬间；终态 `MOBILE_MID=PASS`。
+- **生产构建**：`cd apps/site && NODE_OPTIONS=--max-old-space-size=8192 pnpm build` 约 58s、exit 0（仅有既有的 chunk > 500kB 与 `The language 'gitignore' is not loaded` 警告，无新增报错）。`dist/index.html` 直出 5 个 `.f2f-ver-digit`（class 前缀在 `__strip` 上重复计数）与 `aria-label="版本号 0.1.103"`、2 个 `.f2f-ver-sep`；`dist/assets/style.*.css` 含三条 `.f2f-ver-digit*` 规则以及 `@media (max-width: 639px){#VPContent .VPHero .name .f2f-hero-back{font-size:15px}}`。

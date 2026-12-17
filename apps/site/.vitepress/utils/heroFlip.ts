@@ -20,6 +20,60 @@ const TO_FRONT = { duration: 1050, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
 
 const DEG = 180 / Math.PI
 
+// ---- 背面版本号逐位滚动 ----
+const DIGIT_SEL = '.f2f-ver-digit'
+const STRIP_SEL = '.f2f-ver-digit__strip'
+// 背面约在翻转 0.2s 后越过 90° 开始可见，数字滚动略晚于该时点启动
+const ROLL_DELAY = 180
+const ROLL_DURATION = 520
+// 各位之间的递增延迟，形成从左到右依次滚定的层次
+const ROLL_STAGGER = 45
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false
+}
+
+/**
+ * 让版本号的每一位从 0 竖直滚到目标数字（结构见 config.mts renderVersionNumber）。
+ *
+ * 触发链路要点：
+ * - 每次翻到背面都完整重放：先取消轨道上的旧 WAAPI 动画并把 transform 同步复位到 0，
+ *   再用 fill:'both' 的新动画启动；delay 期间由 backwards fill 锁在 0 位，不会先闪目标值；
+ * - 目标位为 0 时滚到数字带末尾补的那个 0（index 10），保证该位也有一整圈滚动，
+ *   finish 后落回 CSS 静态位（首位 0），两个 0 字形相同，视觉无跳变；
+ * - 终值落内联样式后再 cancel 动画，避免撤销瞬间跳回 CSS 静态位之前的旧值。
+ */
+function rollVersionDigits(card: HTMLElement) {
+  if (prefersReducedMotion()) return
+  const digits = Array.from(card.querySelectorAll<HTMLElement>(DIGIT_SEL))
+  digits.forEach((digit, index) => {
+    const strip = digit.querySelector<HTMLElement>(STRIP_SEL)
+    if (!(strip instanceof HTMLElement)) return
+    const target = Number(digit.dataset.digit ?? 0)
+    const endIndex = target === 0 ? 10 : target
+    strip.getAnimations().forEach((anim) => anim.cancel())
+    strip.style.transform = 'translateY(0)'
+    const anim = strip.animate(
+      [
+        { transform: 'translateY(0)' },
+        { transform: `translateY(${-endIndex}em)` }
+      ],
+      {
+        duration: ROLL_DURATION,
+        delay: ROLL_DELAY + index * ROLL_STAGGER,
+        easing: 'cubic-bezier(0.22, 0.75, 0.25, 1)',
+        fill: 'both'
+      }
+    )
+    anim.onfinish = () => {
+      strip.style.transform = `translateY(${-target}em)`
+      anim.cancel()
+    }
+  })
+}
+
 /** 读取卡片当前绕 Y 轴的角度（deg），没有变换时取 0 */
 function readAngle(el: HTMLElement): number {
   const raw = getComputedStyle(el).transform
@@ -59,8 +113,13 @@ export function setupHeroFlip() {
     const el = document.querySelector<HTMLElement>(CARD)
     if (!el) return
     const from = readAngle(el)
-    if (target === 'back') spin(el, nextAngle(from, 180), TO_BACK)
-    else spin(el, nextAngle(from, 0, true), TO_FRONT)
+    if (target === 'back') {
+      spin(el, nextAngle(from, 180), TO_BACK)
+      // 每次翻到背面都重放版本号逐位滚动（内部会先复位旧动画，快速反复 hover 也不串状态）
+      rollVersionDigits(el)
+    } else {
+      spin(el, nextAngle(from, 0, true), TO_FRONT)
+    }
   }
 
   // mouseenter / mouseleave 不冒泡，但捕获阶段会依次经过 document，可直接收到后代事件

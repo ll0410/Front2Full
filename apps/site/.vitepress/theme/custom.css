@@ -280,6 +280,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
+  /* .name 的 64px 行高会以计算长度继承进背面；版本行内部统一 1em 度量，
+     让 GitHub 字样与逐位数字在 flex 居中下严格对齐 */
+  line-height: 1;
   color: var(--f2f-hero-back-fg);
   -webkit-text-fill-color: currentColor;
   transition: color 0.16s ease;
@@ -307,9 +310,62 @@
   }
 }
 
+/* ---- 版本号逐位滚动（结构由 config.mts renderVersionNumber 构建期生成）----
+   每位数字 = 1ch × 1em 的 overflow:hidden 窗口 + 竖排 0..9（末尾再补一个 0）数字带；
+   静止位置由内联 --d 经 calc 锁定，无 JS 也显示正确版本号。
+   滚动动画只由 heroFlip.ts 在每次翻到背面时用 WAAPI 重放（复位 0 → 目标位），
+   CSS 不要给 .f2f-ver-digit__strip 加 transition / animation，避免与 WAAPI 互相覆盖。 */
+#VPContent .VPHero .name .f2f-ver {
+  display: inline-flex;
+  align-items: center;
+  /* 外层 gap:0.4em 是给图标 ↔ 文字的间距；GitHub 与版本号之间收回到接近普通空格 */
+  margin-left: -0.12em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+#VPContent .VPHero .name .f2f-ver-digit {
+  flex: none;
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  overflow: hidden;
+}
+
+#VPContent .VPHero .name .f2f-ver-digit__strip {
+  display: block;
+  /* 静态终态：translateY 到目标数字行；JS 重放结束后也落回这里 */
+  transform: translateY(calc(var(--d, 0) * -1em));
+  will-change: transform;
+}
+
+#VPContent .VPHero .name .f2f-ver-digit__strip > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+}
+
+#VPContent .VPHero .name .f2f-ver-sep {
+  flex: none;
+  line-height: 1;
+}
+
 @media (min-width: 960px) {
   #VPContent .VPHero .name .f2f-hero-back {
     font-size: 22px;
+  }
+}
+
+/* 手机档（与 .hero-info .name 的 <640px / 32px 字号断点对齐）：
+   翻卡是 absolute inset:0，背面宽度被正面「Front2Full」在 32px 下锁死在约 148px，
+   而 17px 的「GitHub 0.1.101」行宽约 149.5px——flex 子项 .f2f-hero-ver 自身会被
+   flex-shrink 压进盒子（其 getBoundingClientRect 不溢出），但内部 flex:none 的
+   图标 / 数字窗口依旧溢出，最终被背面 overflow:hidden 裁掉左图标与末位数字。
+   降到 15px 后行宽约 142px，两侧各留约 3px。滚动带位移全部用 em，随字号自适应。 */
+@media (max-width: 639px) {
+  #VPContent .VPHero .name .f2f-hero-back {
+    font-size: 15px;
   }
 }
 

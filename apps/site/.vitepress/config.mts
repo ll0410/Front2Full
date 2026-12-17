@@ -21,6 +21,35 @@ const componentsEntry = fileURLToPath(
   new URL('../../../practices/vue-component-library/packages/components/src/index.ts', import.meta.url)
 )
 
+/**
+ * 把版本号（如 `0.1.101`）渲染成翻卡背面的「逐位滚动数字」结构。
+ *
+ * 每个数字位是一个 `1ch × 1em` 的溢出裁剪窗口 `.f2f-ver-digit`，内部竖排
+ * `0..9` 数字带，末尾再补一个 `0`：目标位本身是 0 时，动画可以滚到末尾补位 0
+ * 完整转一圈，收尾后再落回静态首位 0（字形相同，无跳变）。
+ * 窗口静止位置由内联变量 `--d`（目标数字）+ CSS `translateY(calc(var(--d) * -1em))`
+ * 锁定，因此禁用 JS / 动画未播放时，构建期 HTML 本身就显示正确版本号。
+ * 点号等非数字字符渲染为静态 `.f2f-ver-sep`。滚动由 heroFlip.ts 在翻到背面时触发。
+ */
+function renderVersionNumber(version: string): string {
+  const strip = '0123456789'
+    .split('')
+    .map((d) => `<span>${d}</span>`)
+    .join('')
+  const chars = version
+    .split('')
+    .map((ch) => {
+      if (!/\d/.test(ch)) return `<span class="f2f-ver-sep">${ch}</span>`
+      return (
+        `<span class="f2f-ver-digit" data-digit="${ch}" style="--d:${ch}">` +
+        `<span class="f2f-ver-digit__strip">${strip}<span>0</span></span>` +
+        `</span>`
+      )
+    })
+    .join('')
+  return `<span class="f2f-ver" role="img" aria-label="版本号 ${version}">${chars}</span>`
+}
+
 export default defineConfig({
   lang: 'zh-CN',
   title: 'Front2Full',
@@ -43,7 +72,7 @@ export default defineConfig({
       hero.name =
         `<span class="f2f-hero-name">` +
         `<span class="f2f-hero-front">${hero.name}</span>` +
-        `<span class="f2f-hero-back"><span class="f2f-hero-ver">${GITHUB_ICON}<span>GitHub ${appVersion}</span></span></span>` +
+        `<span class="f2f-hero-back"><span class="f2f-hero-ver">${GITHUB_ICON}<span class="f2f-hero-ver__label">GitHub</span>${renderVersionNumber(appVersion)}</span></span>` +
         `</span>`
     }
   },
