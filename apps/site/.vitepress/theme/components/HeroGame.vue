@@ -2908,11 +2908,16 @@ const render = () => {
       ctx!.arc(cx, cy, bullet.w / 2, 0, Math.PI * 2)
       ctx!.fill()
     } else if (bullet.shape === 'beam') {
-      // 光束：主体 + 外层发光
+      // 光束：主体 + 外层发光。弹体本地沿 +Y 竖直绘制，需旋转到速度方向，
+      // 否则斜向锁定时光束仍是竖条，看起来与手臂指向/弹道不一致
+      ctx!.save()
+      ctx!.translate(cx, cy)
+      ctx!.rotate(Math.atan2(bullet.vy, bullet.vx) + Math.PI / 2)
       ctx!.globalAlpha = 0.35
-      ctx!.fillRect(cx - bullet.w, cy - bullet.h / 2, bullet.w * 2, bullet.h)
+      ctx!.fillRect(-bullet.w, -bullet.h / 2, bullet.w * 2, bullet.h)
       ctx!.globalAlpha = 1
-      ctx!.fillRect(cx - bullet.w / 2, cy - bullet.h / 2, bullet.w, bullet.h)
+      ctx!.fillRect(-bullet.w / 2, -bullet.h / 2, bullet.w, bullet.h)
+      ctx!.restore()
     } else if (bullet.shape === 'rocket') {
       // 火箭弹：尖头朝向飞行方向，主体矩形 + 尾部三角翼
       const speed = Math.hypot(bullet.vx, bullet.vy) || 1
@@ -2951,19 +2956,26 @@ const render = () => {
       ctx!.closePath()
       ctx!.fill()
     } else {
-      ctx!.fillRect(cx - bullet.w / 2, cy - bullet.h / 2, bullet.w, bullet.h)
+      // 长条直线弹（G0/G4/G5 的 rect 弹）：把竖直弹体旋转到速度方向。
+      // 旋转角 = 速度画布方位角 atan2(vy,vx) 再补 90°（弹体本地长轴是 +Y），
+      // 与 velFromAngle 的「0 = 正上、正 = 右」约定正好互逆
+      ctx!.save()
+      ctx!.translate(cx, cy)
+      ctx!.rotate(Math.atan2(bullet.vy, bullet.vx) + Math.PI / 2)
+      ctx!.fillRect(-bullet.w / 2, -bullet.h / 2, bullet.w, bullet.h)
+      ctx!.restore()
     }
   })
 
-  // 渣古子弹：单色小方块，朝玩家方向飞
+  // 渣古子弹：单色长条，同样按速度方向旋转，与渣古手臂的锁定方位保持一致
   enemyBullets.forEach((bullet) => {
-    ctx!.fillStyle = bullet.color
-    ctx!.fillRect(
-      Math.round(bullet.x - bullet.w / 2),
-      Math.round(bullet.y - bullet.h / 2),
-      bullet.w,
-      bullet.h
-    )
+    if (!ctx) return
+    ctx.fillStyle = bullet.color
+    ctx.save()
+    ctx.translate(Math.round(bullet.x), Math.round(bullet.y))
+    ctx.rotate(Math.atan2(bullet.vy, bullet.vx) + Math.PI / 2)
+    ctx.fillRect(-bullet.w / 2, -bullet.h / 2, bullet.w, bullet.h)
+    ctx.restore()
   })
 
   // 爆炸粒子
