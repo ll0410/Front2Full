@@ -176,18 +176,11 @@
   color: #17210d;
 }
 
-/* hero 站点名直接沿用文本选中态的样式：亮青柠底 + 墨绿字。
-   不走 VitePress 默认的 background-clip: text 渐变（渐变字填充透明，划词选中时看不见字） */
-#VPContent .VPHero .name {
-  background: #c8f560;
-  -webkit-background-clip: border-box;
-  background-clip: border-box;
-  -webkit-text-fill-color: #17210d;
-  color: #17210d;
-}
-
-/* hero 站点名做成「纸片翻卡」：正面亮青柠底站点名，hover 时整块绕 Y 轴翻 180°，
-   背面是白纸底 + 品牌青柠版本号。底色从 .name 移到正面层，翻转过程中才不会露出静止的色块 */
+/* hero 站点名做成「纸片翻卡」：正面亮青柠底站点名（青柠底色由 .f2f-hero-front 承载），
+   hover 时整块绕 Y 轴翻 180°，背面是白纸底 + 品牌青柠版本号。
+   .name 自身为透明翻卡基座；保留 border-box + 实心墨绿填充以覆盖 VitePress 默认的
+   background-clip: text 渐变（渐变字填充透明，划词选中时看不见字），perspective 提供 3D 透视。
+   底色从 .name 移到正面层，翻转过程中才不会露出静止的色块 */
 #VPContent .VPHero .name {
   background: transparent;
   -webkit-background-clip: border-box;
