@@ -22,7 +22,7 @@ const AudioContextCtor: typeof AudioContext | undefined =
     : undefined
 
 // 各武器的射击音色：与 HeroGame.vue 中 WEAPON_PROFILES 的下标一一对应
-// G0 散射 / G1 穿透 / G2 反弹 / G3 追踪火箭 / G4 重炮 / G5 三向
+// G0 光束步枪（单发直射） / G1 穿透光束 / G2 反弹弹 / G3 追踪火箭 / G4 重炮 / G5 快速直射（每臂 1 发）
 type BeamConfig = {
   mode: 'beam'
   /** 起音频率（高，决定「ビ」的亮度） */
@@ -62,7 +62,7 @@ const SHOOT_TIMBRES: ShootTimbre[] = [
   { mode: 'tone', start: 170, end: 65, dur: 0.13, peak: 0.14, wave: 'square', noise: { freq: 900, q: 1.2, peak: 0.09 } },
   // G4 蓝重 双管重炮：大型加农「ドン」—— 超低频、厚重
   { mode: 'tone', start: 115, end: 42, dur: 0.17, peak: 0.16, wave: 'square', noise: { freq: 250, q: 0.8, peak: 0.12 } },
-  // G5 青绿 三向射击：多管光束「ビビビーン」—— 更亮、更密集
+  // G5 青绿 快速直射（每臂 1 发；原三向射击已取消）：明亮、短促的光束音
   { mode: 'beam', start: 2500, mid: 1150, end: 600, dur: 0.1, peak: 0.11, wave: 'triangle', vib: 70, tail: 1450 }
 ]
 
