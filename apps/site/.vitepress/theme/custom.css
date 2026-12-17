@@ -374,6 +374,13 @@
   filter: invert(1);
 }
 
+/* 站点名称「F2FULL」文字：1px 同色描边 + 20px 字号。
+   只命中标题锚点内的文字 span，不影响旁边的 logo；描边色跟随正文变量自动适配明暗 */
+.VPNavBarTitle .title > span {
+  -webkit-text-stroke: 1px var(--vp-c-text-1);
+  font-size: 20px;
+}
+
 /* ---------- 导航栏：专题菜单与搜索框互换位置 ---------- */
 
 /* 默认搜索容器 flex-grow: 1 占满左侧，菜单靠右；
