@@ -48,9 +48,9 @@
 - **耳朵展开**：耳朵只包含两侧的深灰色后鳍（`#81848c`，左 `M0 5…3 11`、右 `M20 5…18 11`），分别是 `.ear--left` / `.ear--right` 分组；默认以「耳朵底部靠头部的一侧」为支点向内收（左耳 `transform-origin: 3px 11px` 顺时针 16°、右耳 `18px 11px` 逆时针 16°），比原造型更平行于头部；光束开始的同时（同一个 `BEAM_DELAY` 定时器）给头像加 `.is-unfold`，用 0.6s 的 `transform` 过渡展开回原造型，展开后保持不再回收。
 - **眼睛闪烁**：光束播完后才启动（`BEAM_DELAY + BEAM_DURATION = 1200ms` 时给头像加 `.is-flicker`，动画本身写在 `.hero-game-start__avatar.is-flicker` 下，避免和光束叠在一起）。双眼各由两块黄色像素（`.eye-block--a` / `.eye-block--b`）组成，两块以 0.6s 周期、`steps(1, end)` 硬切换在亮黄 `#fefc2a` 与橙色 `#ff7a00` 之间切换，`--b` 用负延迟 `-0.3s` 与 `--a` 反相；左右眼**镜像对称**：左上与右上两块同属 `--a`、左下与右下两块同属 `--b`，因此两只眼睛始终同步闪烁（上方两块一色、下方两块另一色，半周期互换）；`fill` 与 `stroke` 同步变化，避免残留描边。对色不能用白色——白色在灰色头盔上对比太弱，看不出闪烁。
 - **眼睛光束**：挂载后 300ms（`BEAM_DELAY`）播放一次双眼线状光束（导航入口不再播放，见第 9.7 节）；光束画布放大到头像的 2.5 倍，光束长度按画布对角线等比放大。
-- **难度选择**：头像与开始提示之间是**纵向两行菜单** `.hero-game-start__modes`（`role="radiogroup"`；CSS Grid 两列 `--mode-cursor-w: 50px` + `auto`、两行固定行高 `--mode-row-h: 34px`、行距 `--mode-row-gap: 12px`），两行依次为「菜鸟」（`rookie`，默认，= 历史标准设定）与「基拉」（`kira`，高难度，渣古更密更快，数值见 4.8）。每行视觉由两部分组成：第 1 列是全菜单唯一的**滑动游标** `.hero-game-start__cursor`——固定文案「难度」（`.hero-game-start__cursor-label`，mono 11px、字距 0.18em、`--vp-c-text-2`）+ 一枚右向实心三角 SVG（`.hero-game-start__cursor-arrow`，10×10、`fill="currentColor"`，颜色取非文字元素变量 `--f2f-brand-vivid`：浅色 `#a3d600` / 深色 `#c8f560`）；游标是 `grid-row: 1 / span 2` 的跨两行 grid 项，自身仅一行高并 `align-self: start`，默认（菜鸟）停在第一行，选中基拉时挂 `.hero-game-start__cursor--kira`，以 `transform: translateY(calc(var(--mode-row-h) + var(--mode-row-gap)))` 配合 0.3s `cubic-bezier(0.22, 0.9, 0.25, 1)` 让「难度 + 箭头」整体**上下滑动**到第二行（位移只依赖固定行高 / 行距，不需要 JS 测量；`prefers-reduced-motion: reduce` 时取消过渡直接落位）。第 2 列是模式名按钮 `.hero-game-start__mode`（mono 15px、字距 0.22em），按钮实际 `grid-column: 1 / -1` 跨满两列，用 `padding-left: calc(var(--mode-cursor-w) + var(--mode-col-gap))` 把文字压回第 2 列起点，使游标所在整行（含第 1 列视觉区）都是点击热区；游标本身 `aria-hidden="true"` 且 `pointer-events: none`，可访问状态以按钮 `role="radio"` 的 `aria-checked` 与 roving tabindex 为准。鼠标点击即切换；键盘 `←`/`↑` 选上一项、`→`/`↓` 选下一项（两项循环，window 级监听并 `preventDefault` 阻止页面滚动）；键盘采用 radiogroup 的 **roving tabindex**——组内仅当前选中项 `tabindex="0"`，方向键切换时焦点通过 `nextTick` 同步移动到新选项，保证「方向键改选中 → 空格开局」始终是同一个难度，不会因焦点停在旧按钮上误开旧模式；选中态**不再使用实心胶囊底色**：`.hero-game-start__mode.is-active`（含 `:hover`）背景保持透明，只把模式名高亮为青柠文字 `var(--vp-c-brand-1)`（深色主题即 `#c8f560`，并叠加 45% 同色 `text-shadow` 辉光；浅色主题按全站文字对比度约定压深为 `#54720c`，**禁止直接写 `#c8f560`**——浅色毛玻璃半透明底上对比度不足）并加 700 字重；非选中行 hover 仅给 `--vp-c-gray-soft` 浅底 + `--vp-c-text-1` 文字提亮，hover 态与选中态分离。**切换音效**：选中项每次发生实际变化时（鼠标点另一行，或方向键移动），父组件 `HeroGame.vue` 的 `handleSelectDifficulty` 调用 `gameAudio.uiSelect()` 播一声短促电子游标音「ピッ」（方波 1320→990Hz 主音 + 滞后 4ms 的正弦 1980→1480Hz 泛音，峰值仅 0.05，低于战斗音效）；处理函数先比较 `difficulty.value === id`，点击当前已选行（值不变）直接返回不播音，键盘两项循环每次 id 都不同故每次都响；该音走 gameAudio master 总线，右上角音效开关静音时同步无声。按空格一律以**当前选中**的难度开局（`preventDefault` 同时阻止模式按钮原生空格 click，避免双触发）；焦点在音效开关等非模式按钮上时空格仍只操作该按钮。
+- **难度选择**：头像与开始提示之间是**纵向两行菜单** `.hero-game-start__modes`（`role="radiogroup"`；CSS Grid 两列 `--mode-cursor-w: 10px`（= 箭头宽）+ `auto`、两行固定行高 `--mode-row-h: 34px`、行距 `--mode-row-gap: 12px`、列间距 `--mode-col-gap: 12px`），两行依次为「战力不详」（`rookie`，默认，= 历史标准设定，旧界面名「菜鸟」）与「遇强则强」（`kira`，高难度，渣古更密更快，数值见 4.8，旧界面名「基拉」）。每行视觉由两部分组成：第 1 列是全菜单唯一的**滑动游标** `.hero-game-start__cursor`——仅含一枚右向实心三角 SVG（`.hero-game-start__cursor-arrow`，10×10、`fill="currentColor"`，颜色取非文字元素变量 `--f2f-brand-vivid`：浅色 `#a3d600` / 深色 `#c8f560`；旧版游标内的固定文案「难度」与 `.hero-game-start__cursor-label` 规则已删除，游标列宽随之从 50px 回收为与箭头等宽的 10px，见 13.20）；游标是 `grid-row: 1 / span 2` 的跨两行 grid 项，自身仅一行高并 `align-self: start`，默认（战力不详 / `rookie`）停在第一行，选中遇强则强（`kira`）时挂 `.hero-game-start__cursor--kira`，以 `transform: translateY(calc(var(--mode-row-h) + var(--mode-row-gap)))` 配合 0.3s `cubic-bezier(0.22, 0.9, 0.25, 1)` 让箭头整体**上下滑动**到第二行（位移只依赖固定行高 / 行距，不需要 JS 测量；`prefers-reduced-motion: reduce` 时取消过渡直接落位）。第 2 列是模式名按钮 `.hero-game-start__mode`（mono 15px、字距 0.22em），按钮实际 `grid-column: 1 / -1` 跨满两列，用 `padding: 0 0 0 calc(var(--mode-cursor-w) + var(--mode-col-gap))`（右 padding 为 0）把文字压回第 2 列起点，网格盒宽恰好包裹「箭头 + 列间距 + 文字」，父级 flex 居中的就是可见组合（旧版 50px 死轨道 + 14px 右 padding 使可见内容相对画布偏右，见 13.20），同时游标所在整行（含第 1 列视觉区）都是点击热区；游标本身 `aria-hidden="true"` 且 `pointer-events: none`，可访问状态以按钮 `role="radio"` 的 `aria-checked` 与 roving tabindex 为准。鼠标点击即切换；键盘 `←`/`↑` 选上一项、`→`/`↓` 选下一项（两项循环，window 级监听并 `preventDefault` 阻止页面滚动）；键盘采用 radiogroup 的 **roving tabindex**——组内仅当前选中项 `tabindex="0"`，方向键切换时焦点通过 `nextTick` 同步移动到新选项，保证「方向键改选中 → 空格开局」始终是同一个难度，不会因焦点停在旧按钮上误开旧模式；选中态**不再使用实心胶囊底色**：`.hero-game-start__mode.is-active`（含 `:hover`）背景保持透明，只把模式名高亮为青柠文字 `var(--vp-c-brand-1)`（深色主题即 `#c8f560`，并叠加 45% 同色 `text-shadow` 辉光；浅色主题按全站文字对比度约定压深为 `#54720c`，**禁止直接写 `#c8f560`**——浅色毛玻璃半透明底上对比度不足）并加 700 字重；非选中行 hover **不加背景底色**（旧版的 `--vp-c-gray-soft` 浅底已移除，见 13.20），仅把文字提亮为 `--vp-c-text-1`，`transition` 只保留 `color 0.2s ease`，hover 态与选中态分离。**切换音效**：选中项每次发生实际变化时（鼠标点另一行，或方向键移动），父组件 `HeroGame.vue` 的 `handleSelectDifficulty` 调用 `gameAudio.uiSelect()` 播一声短促电子游标音「ピッ」（方波 1320→990Hz 主音 + 滞后 4ms 的正弦 1980→1480Hz 泛音，峰值仅 0.05，低于战斗音效）；处理函数先比较 `difficulty.value === id`，点击当前已选行（值不变）直接返回不播音，键盘两项循环每次 id 都不同故每次都响；该音走 gameAudio master 总线，右上角音效开关静音时同步无声。按空格一律以**当前选中**的难度开局（`preventDefault` 同时阻止模式按钮原生空格 click，避免双触发）；焦点在音效开关等非模式按钮上时空格仍只操作该按钮。
 - **提示文案**：模式选择器下方显示 `Press Space to Start`（全英文，延迟 0.25s 淡入）。按空格开始游戏；焦点在音效开关上时空格只切换音效。
-- **模式徽标**：启动界面与游戏进行中，声音按钮左侧始终显示当前难度徽标 `.hero-game__mode-badge`（文字「菜鸟」/「基拉」），容器样式（30px 高、1px 边框、8px 圆角、半透明底色、mono 字体、`z-index: 2`）与 `.hero-game__audio` 完全一致；它是**纯展示的 `<span>`**（不可聚焦、不可点击），且 `pointer-events: none` 让指针穿透给画布，避免形成操控死区。
+- **模式徽标**：启动界面与游戏进行中，声音按钮左侧始终显示当前难度徽标 `.hero-game__mode-badge`（文字取预设 `label`：「战力不详」/「遇强则强」），容器样式（30px 高、1px 边框、8px 圆角、半透明底色、mono 字体、`z-index: 2`）与 `.hero-game__audio` 完全一致；它是**纯展示的 `<span>`**（不可聚焦、不可点击），且 `pointer-events: none` 让指针穿透给画布，避免形成操控死区。
 - **背景**：游戏逻辑不运行（无渣古、子弹、机体、碰撞），但背景写字楼继续向下滚动；启动界面是一层毛玻璃遮罩（`--vp-c-bg` 55% 半透明底色 + `backdrop-filter: saturate(150%) blur(10px)`），把滚动的楼体虚化压暗，让头像与提示更聚焦。
 - **开始后**：启动界面卸载，底部提示「Try This Game · Double-tap F for Fullscreen」显示 2 秒。
 
@@ -71,11 +71,11 @@
 
 ### 3.2 敌机（渣古）
 
-- **机体数量**：随机出现，同屏数量与生成节奏由当前难度预设驱动（见 4.8）；菜鸟模式为 3 台。
-- **出现方式**：从画布顶部外沿随机位置生成，向下移动并伴随正弦横摆；下降速度区间同样取自难度预设（菜鸟 9~16 块/秒，再乘 `speedScale`）。
+- **机体数量**：随机出现，同屏数量与生成节奏由当前难度预设驱动（见 4.8）；战力不详（`rookie`）模式为 3 台。
+- **出现方式**：从画布顶部外沿随机位置生成，向下移动并伴随正弦横摆；下降速度区间同样取自难度预设（战力不详 9~16 块/秒，再乘 `speedScale`）。
 - **生命值**：5 HP（`ENEMY_HP = 5`，两模式相同），被击中 5 次后爆炸。
 - **携带标签**：每台渣古头顶显示一个随机技术栈名词（见第 7 节）。
-- **同屏上限与生成间隔**：读取 `DIFFICULTIES` 当前预设的 `maxEnemies` / `spawnMin` / `spawnJitter`；菜鸟为上限 3 台、间隔 1.8~3.4 秒（= 历史值），基拉为上限 5 台、间隔 1.1~2.1 秒。
+- **同屏上限与生成间隔**：读取 `DIFFICULTIES` 当前预设的 `maxEnemies` / `spawnMin` / `spawnJitter`；战力不详为上限 3 台、间隔 1.8~3.4 秒（= 历史值），遇强则强为上限 5 台、间隔 1.1~2.1 秒。
 - **会攻击玩家**：渣古用与高达**完全相同的手臂锁定与射击规则**（锁定 → 手臂跟随瞄准 → 进射程才开火），见 4.5。
 
 ### 3.3 机体尺寸与响应式
@@ -166,7 +166,7 @@
 - **锁定**：玩家进入**锁定范围（射程 × 2）**且落在该手臂射界内时锁定，手臂开始转向跟随；本局结算后不再锁定。
 - **瞄准**：`aim` 朝玩家方位角以 `ARM_TRACK_EASE` 收敛，差角先归一到 (−180°, 180°] 再插值，跨 ±180° 时不会绕大圈；绘制旋转角同样用 `rot = 瞄准方位角 − axisBearing`。
 - **射界**：渣古手臂自然下垂，射界是**朝下的一段弧**——左臂以垂手姿态为 0，向外摆最多 `ENEMY_ARM_SWING = 78°`（左下 ~ 水平左），向内余量 `−inward` 保证能越过身体中线覆盖正下方（`inward = max(12, 180 − |axisBearing| + 6)`，手臂下垂得越开所需余量越大）；右臂完全镜像。玩家跑到渣古侧上方时超出射界，该臂不锁定也不开火。
-- **开火**：玩家进入**射程**（画布较短边的 60%）后，按当前难度预设的 `fireInterval` 打一轮（菜鸟 `2.1s`、基拉 `1.5s`），两只手臂**各一条弹道**（一帧最多 2 颗）；场上敌弹总数上限取预设 `bulletLimit`（菜鸟 `10`、基拉 `18`），弹速为基准 `BULLET_SPEED` 乘预设 `bulletSpeedRatio`（菜鸟 `0.42`、基拉 `0.60`，菜鸟比玩家慢以留出躲避时间），颜色固定警示红 `palette.foe`。
+- **开火**：玩家进入**射程**（画布较短边的 60%）后，按当前难度预设的 `fireInterval` 打一轮（战力不详 `2.1s`、遇强则强 `1.5s`），两只手臂**各一条弹道**（一帧最多 2 颗）；场上敌弹总数上限取预设 `bulletLimit`（战力不详 `10`、遇强则强 `18`），弹速为基准 `BULLET_SPEED` 乘预设 `bulletSpeedRatio`（战力不详 `0.42`、遇强则强 `0.60`，战力不详弹速比玩家慢以留出躲避时间），颜色固定警示红 `palette.foe`。
 - **追踪移动**：锁定状态下渣古**不再走默认的「匀速下降 + 正弦横摆」路线**，而是朝玩家的**实时位置**做直线追踪，且**移动速度加倍**（= 自身下降速度 × `ENEMY_CHASE_SPEED_RATIO = 2`，仍受左右边界约束）；本局结算或玩家跑出锁定范围时立刻切回默认路线。切回时把横摆基准 `baseX` 重新锚定到当前位置（扣除当前正弦偏移），避免横向瞬移。
 - **命中**：敌弹与玩家矩形相交且玩家不在无敌状态时判定命中，**效果等同撞机**（`killPlayer()`：爆炸 + 清空增益 + 进入结算）；无敌期间敌弹穿透不消耗。
 
@@ -193,13 +193,13 @@
 - **空格分发**：空格键在 `HeroGame.vue` 的 `onKeydown` 最前面优先处理并 `return`，避免落入 F 键全屏逻辑；通过 `e.defaultPrevented` 守卫，启动/结算遮罩已处理空格时不再重复触发；`togglePause()` 内部守卫 `started && !roundOver`，启动界面与结算界面不会误切换暂停。
 - **音效按钮**：焦点在音效开关上时按空格只切换音效，不切换暂停（同一套 `closest('button')` 判断）。
 
-### 4.8 难度系统（菜鸟 / 基拉）
+### 4.8 难度系统（战力不详 / 遇强则强）
 
-游戏提供两档难度，参数全部集中在 `components/difficulty.ts` 的 `DIFFICULTIES` 预设表（唯一数值来源，逻辑代码只读取、不写死难度标量）：
+游戏提供两档难度，参数全部集中在 `components/difficulty.ts` 的 `DIFFICULTIES` 预设表（唯一数值来源，逻辑代码只读取、不写死难度标量）。两档的界面显示名（`label`）依次为「战力不详」（`rookie`，默认）与「遇强则强」（`kira`），更名前的旧界面名分别是「菜鸟」「基拉」——第 13.18 等早期踩坑条目中的旧称即指这两档，历史记录保持原样不回改：
 
-| 预设字段 | 菜鸟 `rookie`（默认，= 历史标准值） | 基拉 `kira`（高难度） |
+| 预设字段 | 战力不详 `rookie`（默认，= 历史标准值） | 遇强则强 `kira`（高难度） |
 | --- | --- | --- |
-| `label` 界面名称 | 菜鸟 | 基拉 |
+| `label` 界面名称 | 战力不详 | 遇强则强 |
 | `maxEnemies` 同屏渣古上限 | 3 | 5 |
 | `spawnMin` / `spawnJitter` 刷怪间隔（秒） | 1.8 / 1.6（1.8~3.4） | 1.1 / 1.0（1.1~2.1） |
 | `firstSpawn` 首只渣古出现（秒） | 0.9 | 0.7 |
@@ -208,9 +208,9 @@
 | `bulletSpeedRatio` 敌弹速度（相对 `BULLET_SPEED`） | 0.42 | 0.60 |
 | `bulletLimit` 场上敌弹上限 | 10 | 18 |
 
-- **不变项**：渣古 HP（`ENEMY_HP = 5`）、锁定后追踪移速加倍（`ENEMY_CHASE_SPEED_RATIO = 2`，基拉的追踪压力来自更高的基础速度）、玩家侧全部数值、变身 / 掉落 / 全屏轰炸规则、手臂锁定与射击规则，两模式完全共用同一套代码与 `playerInvulnerable()` 免伤门禁。
+- **不变项**：渣古 HP（`ENEMY_HP = 5`）、锁定后追踪移速加倍（`ENEMY_CHASE_SPEED_RATIO = 2`，遇强则强 `kira` 的追踪压力来自更高的基础速度）、玩家侧全部数值、变身 / 掉落 / 全屏轰炸规则、手臂锁定与射击规则，两模式完全共用同一套代码与 `playerInvulnerable()` 免伤门禁。
 - **选择时机**：仅在启动界面（`HeroGameStart.vue`）选择，支持鼠标点击与方向键（见 2.1）；父组件 `HeroGame.vue` 持有 `difficulty` ref 与 `difficultyPreset` computed，开局时 `beginGame()` 按预设重置刷怪计时。
-- **生命周期**：单次打开覆盖层期间难度保持——死亡后 `restartRound()` 沿用当前难度（首只时机取该预设的 `firstSpawn`）；关闭覆盖层时 `HeroGame` 随 `v-if="open"` 卸载，再次打开恢复默认「菜鸟」（不做 localStorage 持久化）。
+- **生命周期**：单次打开覆盖层期间难度保持——死亡后 `restartRound()` 沿用当前难度（首只时机取该预设的 `firstSpawn`）；关闭覆盖层时 `HeroGame` 随 `v-if="open"` 卸载，再次打开恢复默认「战力不详」（`rookie`，不做 localStorage 持久化）。
 - **模式徽标**：声音按钮左侧的 `.hero-game__mode-badge` 实时显示当前模式，启动界面切换时即时变化；徽标纯展示、`pointer-events: none`，不参与任何交互。
 
 ## 5. 全屏轰炸
@@ -418,7 +418,7 @@ Auth.js, NextAuth, Clerk, JWT
 - `HeroGameStart.vue` 覆盖在 `.hero-game` 画布之上（`z-index: 1`，音效开关为 2），铺满画布区并拦截指针事件，避免开局前把 `following` 置为 true。
 - 游戏 rAF 循环照常运行，`HeroGame` 用 `started` 状态分流：未开始时 `update()` 只推进 `scrollProps(dt)`、`render()` 只画 `drawProps()`，开局后恢复正常逻辑。
 - 键盘监听只存在于启动界面组件内，随组件 `v-if` 卸载自动移除：方向键（←/↑、→/↓）在两个难度间循环切换并 `preventDefault`，当事件来自选项组内部时焦点随选中项同步移动（roving tabindex + `nextTick` 查询 `[data-mode]` 聚焦）；空格触发 `start`，始终以父组件持有的当前 `mode` 为准，焦点在非模式按钮（声音开关）上时放行给按钮，在模式按钮或 body 上时 `preventDefault` 阻止按钮原生 click 后开局。子组件先于父组件注册 window 监听，空格被处理后父组件 `onKeydown` 靠 `e.defaultPrevented` 与 `started` 守卫跳过，不会误切暂停。
-- **难度键盘交互踩坑**：初版曾让「焦点在某个模式按钮上时，空格先按该按钮的 `data-mode` 选中再开局」，但方向键只改选中态、不移动焦点，鼠标点击后焦点又会留在被点按钮上，于是「鼠标点菜鸟 → 方向键切基拉 → 空格」会被旧焦点按钮的特判拉回菜鸟开局；纯键盘 Tab 进入后用方向键也必现。正确做法是让焦点与选中态始终同步（roving tabindex + 方向键移动焦点），空格不再从 `event.target` 推断难度，只认父组件的 `mode` 单一数据源。
+- **难度键盘交互踩坑**：初版曾让「焦点在某个模式按钮上时，空格先按该按钮的 `data-mode` 选中再开局」，但方向键只改选中态、不移动焦点，鼠标点击后焦点又会留在被点按钮上，于是「鼠标点战力不详 → 方向键切遇强则强 → 空格」会被旧焦点按钮的特判拉回 `rookie`（战力不详）开局；纯键盘 Tab 进入后用方向键也必现。正确做法是让焦点与选中态始终同步（roving tabindex + 方向键移动焦点），空格不再从 `event.target` 推断难度，只认父组件的 `mode` 单一数据源。
 - 难度状态 `difficulty` 由父组件 `HeroGame.vue` 持有（启动界面通过 `:mode` prop 接收、`@select` 上报），保证开局后游戏循环与顶部徽标读取的是同一份；`beginGame()` 负责置 `started = true`、按预设重置刷怪计时、解锁音频并重启底部提示计时器。
 - 启动界面不做下落/回弹动画，头像挂载即居中显示；`BEAM_DELAY = 300` 只控制眼睛光束的播放时机（等布局稳定后特效画布才有实际尺寸）。
 
@@ -452,7 +452,7 @@ Auth.js, NextAuth, Clerk, JWT
 | `ENEMY_ARM_SWING` | 78 | 渣古手臂向外（朝下外摆）最大旋转角（度） |
 | `ENEMY_ARM_INWARD` | 12 | 渣古手臂向内余量下限（度），实际取 `max(12, 180 − abs(axisBearing) + 6)`，保证够得到正下方 |
 | `ENEMY_CHASE_SPEED_RATIO` | 2 | 渣古锁定玩家后的移动速度倍率（默认下降速度的 2 倍，两模式共享） |
-| `DIFFICULTIES`（`difficulty.ts`） | 菜鸟 / 基拉两套预设 | 渣古难度参数唯一来源：`maxEnemies` 3/5、刷怪 1.8~3.4s / 1.1~2.1s、首只 0.9/0.7s、移速 9~16 / 12~20、`fireInterval` 2.1/1.5s、`bulletSpeedRatio` 0.42/0.60、`bulletLimit` 10/18（详见 4.8） |
+| `DIFFICULTIES`（`difficulty.ts`） | 战力不详 / 遇强则强两套预设（`rookie` / `kira`） | 渣古难度参数唯一来源：`maxEnemies` 3/5、刷怪 1.8~3.4s / 1.1~2.1s、首只 0.9/0.7s、移速 9~16 / 12~20、`fireInterval` 2.1/1.5s、`bulletSpeedRatio` 0.42/0.60、`bulletLimit` 10/18（详见 4.8） |
 | `DEFAULT_DIFFICULTY` | `'rookie'` | 每次打开覆盖层（组件重新挂载）时的默认难度 |
 | `DEBRIS_SPEED_MIN/MAX` | 14 / 34 | 机体部件被炸飞的初速范围（块/秒，再乘 `speedScale`） |
 | `DEBRIS_GRAVITY` | 52 | 部件下落的重力加速度（块/秒²） |
@@ -463,7 +463,7 @@ Auth.js, NextAuth, Clerk, JWT
 | `DEBRIS_BIG_AREA_RATIO` | 0.22 | 碎片「大块」阈值：像素面积占机体比例，大块撞到必伤 |
 | `DEBRIS_HIT_MIN_SPEED` | 24 | 非大块碎片造成伤害所需的最低速度（块/秒，再乘 `speedScale`） |
 | `BUILDING_HP` | 10 | 楼体生命值 |
-| `maxEnemies`（难度预设） | 菜鸟 3 / 基拉 5 | 同屏渣古上限，旧标量 `MAX_ENEMIES` 已并入 `DIFFICULTIES` |
+| `maxEnemies`（难度预设） | 战力不详 3 / 遇强则强 5 | 同屏渣古上限，旧标量 `MAX_ENEMIES` 已并入 `DIFFICULTIES` |
 | `PROP_COUNT` | 4 | 同屏楼体数量 |
 | `PROP_SPEED` | 7 | 楼体滚动速度（块/秒） |
 | `PROP_BLOCK_TOLERANCE` | 1.5 | 楼体碰撞容差（块） |
@@ -508,12 +508,12 @@ Auth.js, NextAuth, Clerk, JWT
 14. 打开小游戏先停留在**启动界面**：头像居中显示、出现后播放一次眼睛光束，下方显示 `Press Space to Start`，按空格才开始；启动界面期间游戏逻辑暂停但背景楼体继续滚动，并以毛玻璃遮罩虚化背景。
 15. 6 台高达全部**从双手发射**：手臂以肩关节为支点绕肩旋转、朝各自锁定的渣古跟随，旋转角以默认姿态的方位角为基准（`rot = 瞄准方位角 − axisBearing`），可达区间为「向外到水平、向内越竖直 14°」（G4 肩炮为「向内到竖直、向外放平 30°」），左右臂可分别锁定不同方向的渣古；**每只手臂同一时刻只锁一台渣古、只出一条弹道**，一帧最多 2 颗子弹。
 16. **射程与锁定分两级**：锁定（跟随瞄准）范围 = 射程 × 2，射程 = 画布较短边的 60%（`ARM_FIRE_RANGE_RATIO`）；每只手臂**粘性锁定**一个渣古（不因出现更近目标而换靶，仅在目标被消灭/超出锁定范围/超出可达方位时解锁重选，重选取最近且尽量不与另一臂同靶），锁定范围内只瞄准，进射程才开火；两只手臂都没有锁定目标时整帧不开火（也不播射击音）。
-17. **渣古与高达共用同一套手臂逻辑**：锁定/瞄准/射界/射程四段完全一致（`updateEnemyArms` 对应 `updateArms`），区别只在参数——射界是**朝下的一段弧**、两臂同发，菜鸟模式间隔 2.1s、弹速 0.42×（基拉模式取 `DIFFICULTIES.kira`，见第 22 条与 4.8）；敌弹与玩家子弹分属两个数组互不干扰，命中玩家等同撞机（`killPlayer()`）。**锁定同时驱动移动**：锁定中渣古朝玩家实时位置追踪且速度加倍（默认下降速度的 2 倍），玩家死亡或脱离锁定范围后切回「下降 + 横摆」默认路线，并用 `chasing` 标记在切回瞬间重新锚定横摆基准，避免横向瞬移。
+17. **渣古与高达共用同一套手臂逻辑**：锁定/瞄准/射界/射程四段完全一致（`updateEnemyArms` 对应 `updateArms`），区别只在参数——射界是**朝下的一段弧**、两臂同发，战力不详（`rookie`）模式间隔 2.1s、弹速 0.42×（遇强则强 `kira` 模式取 `DIFFICULTIES.kira`，见第 22 条与 4.8）；敌弹与玩家子弹分属两个数组互不干扰，命中玩家等同撞机（`killPlayer()`）。**锁定同时驱动移动**：锁定中渣古朝玩家实时位置追踪且速度加倍（默认下降速度的 2 倍），玩家死亡或脱离锁定范围后切回「下降 + 横摆」默认路线，并用 `chasing` 标记在切回瞬间重新锚定横摆基准，避免横向瞬移。
 18. **机体被击毁时炸成六块**：按像素分区拆「头 / 胸 / 左右臂 / 左右腿」，每块一次性预渲染成独立 canvas 并按机体缓存；方向、速度、自转角、寿命全部逐块随机（角度 = 从机体中心向外 ±42°），保证每次爆炸都不一样。**高达与渣古共用** `spawnDebris(sprite, x, y, scale)`，只有缩放不同（`playerScale` / `enemyScale`）；同屏部件超过 `DEBRIS_LIMIT` 时不再新增。
 19. **碎片会砸伤高达**：大块（面积占比 ≥ 22%）撞到必伤，非大块要求速度 ≥ 24 × `speedScale`；仅在高达活着且非免伤时判定，命中走 `killPlayer()` 同一套死亡流程并让碎片自身碎裂；慢速小块视作擦过、不做处理，避免碎片变成随机秒杀。
 20. **免伤统一走 `playerInvulnerable()`**：开局/重开后的无敌时间 + **变身光芒期间**为或关系；新增任何伤害来源都必须用它做门禁，不要各自重复写 `invincibleClock / burst` 判断（漏掉变身免伤就会变成"变身动画中被秒"）。
 21. **单局制，死亡即结算**：高达被撞毁/击中即本局结束，不做原地复活；结算界面展示**战斗时长**（`battleClock`，仅战斗帧累加）与**本局击落数**（`totalKills`，与变身用的 `killCount` 分开维护，不能复用），随机给一句嘲讽语，按空格重开一局并清空全部战斗状态。`endRound()` 必须幂等，`killPlayer()` 的所有伤害入口都走它。
-22. **难度参数统一收敛在 `components/difficulty.ts`**：菜鸟 `rookie`（默认，必须与历史手感数值逐字一致）与基拉 `kira` 两套 `DifficultyPreset`；`HeroGame.vue` 只通过 `difficultyPreset` computed 读取，禁止在循环/生成逻辑里重新写死 `MAX_ENEMIES`、刷怪间隔、渣古移速、`ENEMY_FIRE_INTERVAL`、`ENEMY_BULLET_SPEED_RATIO`、`ENEMY_BULLET_LIMIT` 等难度标量。难度仅在启动界面选择（鼠标 + 方向键），单次打开内死亡重开保持、关闭弹窗卸载后重置为菜鸟；顶部模式徽标必须是不可交互的 `span` 且 `pointer-events: none`，不得在画布上形成指针死区。两模式共用同一套战斗逻辑与 `playerInvulnerable()` 免伤门禁，差异化只允许来自预设数值。
+22. **难度参数统一收敛在 `components/difficulty.ts`**：战力不详 `rookie`（默认，必须与历史手感数值逐字一致）与遇强则强 `kira` 两套 `DifficultyPreset`；`HeroGame.vue` 只通过 `difficultyPreset` computed 读取，禁止在循环/生成逻辑里重新写死 `MAX_ENEMIES`、刷怪间隔、渣古移速、`ENEMY_FIRE_INTERVAL`、`ENEMY_BULLET_SPEED_RATIO`、`ENEMY_BULLET_LIMIT` 等难度标量。难度仅在启动界面选择（鼠标 + 方向键），单次打开内死亡重开保持、关闭弹窗卸载后重置为默认的战力不详（`rookie`）；顶部模式徽标必须是不可交互的 `span` 且 `pointer-events: none`，不得在画布上形成指针死区。两模式共用同一套战斗逻辑与 `playerInvulnerable()` 免伤门禁，差异化只允许来自预设数值。
 
 ## 12. 游戏音效
 
@@ -728,3 +728,11 @@ Auth.js, NextAuth, Clerk, JWT
 - **真实根因**：被居中的是网格 **border box**，其宽度由 `padding-left: calc(50px + 12px) = 62px` + 文字 73.2px + `padding-right: 14px` = 149.2px 撑出；第 1 列固定 50px 内箭头只占最右 10px，其左侧 40px 是无内容死轨，盒子右缘又有 14px 不对称右 padding。盒子中心虽等于画布中心，可见像素（箭头约 685~695、文字约 707~781）的并集中心落在约 733（画布中心 720 右侧 13px），纯文字中心更偏到 744（+24px）。本质是**删除旧内容后，为旧内容服务的固定轨道宽度 / gap / padding 没有同步收缩**，且盒模型中心与可见内容中心是两个不同的度量，容器居中并不能保证视觉居中。
 - **修复**：①`--mode-cursor-w: 50px → 10px`（= 箭头 SVG 宽，轨道与箭头等宽），删除游标上仅为旧 label+arrow 间距服务的 `gap: 5px`；②按钮 padding 由 `0 14px 0 calc(var(--mode-cursor-w) + var(--mode-col-gap))` 改为 `0 0 0 calc(...)`（右 padding 归零），网格盒宽收敛为 `10 + 12 + 73.2 = 95.2px`，恰好包裹「箭头 + 间距 + 文字」，父级 flex 居中的就是可见整体——实测桌面 `groupCx=719.99` 对 `stageCx=720`、移动 `187.49` 对 `187.5`，误差 ≤0.01px，游标两行垂直对齐仍为 `dy=0`；③hover 去底：`.hero-game-start__mode:hover` 只保留 `color: var(--vp-c-text-1)`、删除 `background: var(--vp-c-gray-soft)`，按钮 `transition` 从 `background-color .2s ease, color .2s ease` 收敛为 `color .2s ease`；选中规则 `.hero-game-start__mode.is-active:hover` 特异性更高，继续保持青柠 `--vp-c-brand-1`——实测 hover 未选中行文字由 `rgb(181,185,193)` 提亮到 `rgb(245,246,242)` 且背景 alpha=0，hover 选中行颜色保持 `rgb(200,245,96)` 不变。
 - **之后必须遵守的规矩**：①删除一个可见元素时，必须同步清理为它预留的全部尺寸：固定列宽 / 宽高变量、`gap`、`padding` / `margin`、`min-width` 以及对应 CSS 规则，不能只删 DOM——grid/flex 不会因为子元素消失就自动收回固定轨道；②「居中」类需求要验证**可见内容包围盒**的中心而非容器盒中心：用 `Range.selectNodeContents()` 量文本 rect，与装饰节点（箭头 / 图标）的 `getBoundingClientRect()` 取并集，再和画布 / 父容器中心比较；`justify-content: center` 与垂直 `dy=0` 只能证明盒子居中、行对齐正确，证明不了水平视觉居中；③hover / focus 的背景与轮廓是暴露布局空白的免费手段，评审样式时主动用真实鼠标悬停每个可交互行（尤其深色透明背景），底色胶囊里异常的大片留白通常就是死 padding / 死轨道；④只要颜色反馈的交互，`transition` 只声明 `color`，不要保留已不再变化的 `background-color` 过渡；改 hover 后必须分别验证「未选中行变色」与「选中行不被 `:hover` 覆盖」两条；⑤这类纯视觉微调也要桌面 + 375px 双视口截图，并跑真实鼠标 hover / 点击 + 键盘方向键 + 空格开局回归，几何断言（中心误差、`scrollWidth`、游标 `dy`）与肉眼截图缺一不可——自动化只量容器会放过「盒对、内容偏」的问题。
+
+### 13.21 界面更名只改代码数据源，规范正文与已删结构描述整体漂移
+
+- **现象**：难度显示名在 `5e8640a` 由「菜鸟 / 基拉」改为「战力不详 / 遇强则强」，同提交还删除了游标内的「难度」文案、取消 hover 灰底并把游标列宽从 50px 收到 10px；但 `docs/gundam.md` 规范正文仍有 **16 个正文行**使用旧名（2.1、3.2、4.5、4.8、9.8、第 10/11 节），2.1 启动界面长行还写着已不存在的 `.hero-game-start__cursor-label` 节点、`--mode-cursor-w: 50px`、`padding-left: …`（右 padding 14px）与 `--vp-c-gray-soft` hover 浅底。线上 UI、代码与手册三者不一致，直到用户明确要求「同步文档正文中的旧显示名」才补改。
+- **当时误判**：更名时认定 `difficulty.ts` 的 `label` 是唯一数据源，代码、启动按钮与游戏内徽标会一起生效，而 gundam.md 只是背景设定，追加 13.20 踩坑记录就算尽到文档义务；把代码里的「单一数据源」错误外推到文档——手册为了可读性在多个章节冗余抄写了显示名、类名与尺寸，它们不会随代码重构自动更新。又因 13.18 历史条目里也出现旧名，担心全局替换篡改历史，索性把正文同步整体搁置，只在汇报里「提醒」了一句。
+- **真实根因**：①「修复即记录」流程只强制**追加**新踩坑条目，没有把「回改规范正文」列入任务完成定义（DoD）；②重命名 / 删除可见元素后缺少固定的收尾检查——全仓检索旧文案、旧类名、旧变量并分类处置；③检索命中其实分属四类：**规范正文**（必须同步）、**带时间戳的历史踩坑条目**（保留当时旧称）、**无关散文**（如设计模式篇里的「菜鸟」，不动）、**代码注释与彩蛋文案**（按语义另行决定，不混入文档提交）；缺少分类标准导致因「怕动历史」而把正文也一并搁置。
+- **修复**：逐处更新规范正文 16 行旧名为「战力不详 / 遇强则强」，稳定标识 `rookie` / `kira` 与全部数值预设一字未动；4.8 标题、表头与 `label` 行同步更名，并在 4.8 引言补一次新旧名映射，说明 13.18 等早期条目中的「菜鸟 / 基拉」是当时的界面名、历史记录不回改；2.1 长行中与本次改动同句耦合的过时结构（已删的「难度」label 与 `.hero-game-start__cursor-label` 规则、列宽 50→10、按钮 padding 改为右 0、hover 去底、transition 收敛为 `color`）一并改到与 `5e8640a` 代码一致；13.18 等历史条目、`interpreter.md` 的无关散文、`HeroGame.vue` 中作为泛称吐槽的嘲讽语均保持原样。
+- **之后必须遵守的规矩**：①凡改用户可见文案、删除可见元素，或改动已写进手册的关键结构 / 尺寸 / 交互反馈，同一任务的 DoD 必须包含 `docs/gundam.md` 规范正文同步，不能只追加踩坑记录、更不能只在汇报里「提醒」；②提交前用 `rg "旧文案|旧类名|旧变量"` 全仓盘点，把命中明确分为「规范正文改 / 历史踩坑保留 / 无关散文不动 / 代码注释与彩蛋文案按语义另议」四类，禁止不加区分的全局替换，也禁止因怕动历史而搁置正文；③编辑含旧名的规格长句时，必须顺带核对同句的类名、变量、数值与行为描述是否仍与当前代码一致，不做只换名词、留下半新半旧结构的「字符串补丁」；④新旧名映射只在当前规范的定义处（如 4.8 引言与 2.1 首次出现处）保留少量括注，不要在每个段落重复「旧名某某」；⑤文档同步使用独立的 `docs(gundam)` 提交，与代码提交分开；历史踩坑条目只追加、不回改，需要读者理解旧称时在现行规范章节加映射说明。
