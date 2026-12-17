@@ -1,6 +1,6 @@
 # 首页 Hero 3D 立方体规范
 
-本文档描述首页 hero 右侧装饰性 3D 立方体的来源、结构、尺寸参数、布局对齐、动画行为与修改方式。组件实现位于 [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue)，样式位于 [custom.css](../apps/site/.vitepress/theme/custom.css)，挂载位于 [theme/index.ts](../apps/site/.vitepress/theme/index.ts)。
+本文档描述首页 hero 右侧装饰性 3D 立方体的来源、结构、尺寸参数、布局对齐、动画行为、与左侧 Hero 文案的专题联动（见第 13 节）以及修改方式。立方体组件位于 [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue)，联动文案组件位于 [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue)，映射层位于 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts)，样式位于 [custom.css](../apps/site/.vitepress/theme/custom.css)，挂载位于 [theme/index.ts](../apps/site/.vitepress/theme/index.ts)。
 
 ## 1. 组件概述
 
@@ -20,10 +20,13 @@
 
 | 项目 | 位置 / 值 |
 | --- | --- |
-| 组件 | `apps/site/.vitepress/theme/components/HeroCube.vue` |
-| 样式 | `apps/site/.vitepress/theme/custom.css` 的「首页 hero 右侧 3D 立方体」段落 |
-| 挂载方式 | [index.ts](../apps/site/.vitepress/theme/index.ts) 中 `Layout` 的 `'home-hero-image'` 插槽：`h(DefaultTheme.Layout, null, { 'home-hero-image': () => h(HeroCube) })` |
-| 落点 | `VPHero` 的 `.image` → `.image-container` 内，即桌面端 hero 右侧栏 |
+| 立方体组件 | `apps/site/.vitepress/theme/components/HeroCube.vue` |
+| 联动文案组件 | `apps/site/.vitepress/theme/components/HeroTopicInfo.vue`（挂载 `home-hero-info` 插槽，见第 13 节） |
+| 映射 / 数据层 | `apps/site/.vitepress/data/heroCubeMap.ts`：面 → 专题解析、`HERO_FACE_TOPIC_OVERRIDES` 覆盖表、`heroTopicPreviews` 预览文案；meta 由 `apps/site/.vitepress/data/catalog.ts` 的 `topicMeta()` 生成，与首页 TopicCard 同源 |
+| 联动状态总线 | `apps/site/.vitepress/theme/composables/useHeroPreview.ts`（模块级单例 ref） |
+| 样式 | `apps/site/.vitepress/theme/custom.css` 的「首页 hero 右侧 3D 立方体」与「首页 hero 立方体联动文案」两个段落 |
+| 挂载方式 | [index.ts](../apps/site/.vitepress/theme/index.ts) 中 `Layout` 的两个插槽：`'home-hero-image': () => h(HeroCube)` 与 `'home-hero-info': () => h(HeroTopicInfo)` |
+| 落点 | 立方体在 `VPHero` 的 `.image` → `.image-container` 内（桌面端 hero 右侧栏）；联动文案替换 `.main` 内 `home-hero-info` 插槽的默认 `h1.heading` / `p.tagline`（左侧栏） |
 
 **为什么不用 `index.md` 的 `<template #home-hero-image>`**：VitePress 1.6.4 在 Markdown 里写带 `#` 的 `template` 会直接编译失败（`Codegen node is missing for element/if/for node`），因此改为在主题 `Layout` 上注入同名插槽，渲染结果一致。
 
@@ -31,22 +34,23 @@
 
 ## 3. DOM 结构与 CSS 变量
 
-源码是 162 个静态 `div`，本站用 `v-for` 生成同样的 162 个面，但按网格位置多包了一层 cell：
+源码是 162 个静态 `div`，本站用 `v-for` 按网格位置生成 27 个 cell、每 cell 6 个面。为修复 hover 推入反馈抖动（见第 11 节对应踩坑行），每个面在推入层内还有一份**同朝向的视觉副本**，因此 DOM 中实际有 162 个视觉面（`.hero-cube__cube--visual`）+ 162 个命中面（`.hero-cube__cube--hit`）；命中面是本站在源码结构之外新增的一层：
 
 ```text
 .hero-cube
 └── .hero-cube__tilt × 1             （磁吸倾斜，承载整体角度偏移）
     └── .hero-cube__intro × 1        （入场自转，挂载后绕竖直中心轴转一圈 2s）
         └── .hero-cube__cell × 27    （网格位置，承载停靠角度与播放自转）
-            └── .hero-cube__push × 1 （推入位移，承载 translate 过渡）
-                └── .hero-cube__cube × 6 （6 个面，只承载静态朝向）
+            ├── .hero-cube__push × 1 （视觉推入位移，承载 translate 过渡）
+            │   └── .hero-cube__cube--visual × 6（视觉面：底色/描边/高亮，pointer-events:none）
+            └── .hero-cube__cube--hit × 6（命中面：透明、push 的兄弟节点，不随推入移动，承载 data-key）
 ```
 
 - 27 个位置：`--x` / `--y` / `--z` 各取 `-1`、`0`、`1`。
 - 6 个面：上下两片用 `--fz` 区分（`0` / `1`），四个侧面用 `--rx` / `--ry` 旋转 90° 后配合 `--fx` / `--fy` 平移补齐。
 - 生成顺序（与源码一致）：`x` 外层 → `y` → `z` 内层 → 面最内。
 - 根节点是可聚焦的 `role="button"`，`aria-label` 随播放态在「播放 / 暂停：曲目名」间切换，支持 Enter / Space 触发；27 个 cell 全部 `aria-hidden="true"`，纯装饰。
-- **为什么分成五层**：面的 `transform` 若同时承担自转动画，会被动画逐帧覆盖，`transition` 不会生效，所以自转上提到 cell；推入位移再单独拆到 `.hero-cube__push`，面只保留静态朝向，这样过渡只需要插值一个纯平移矩阵 —— 162 个面同时插值完整 3D 变换并与父级自转叠加时，桌面 Chrome 会偶发残留像素；磁吸倾斜另占一层 `.hero-cube__tilt`，否则角度偏移会和自转动画、推入过渡抢同一份 `transform`；入场自转再单独占一层 `.hero-cube__intro`，因为它只跑一次且速度（2s 一圈、末段减速）与播放自转（20s 匀速一圈）不同，换 cell 的动画时长既会让运行中的动画按秒保留当前时间、停在不可控角度，也会和播放/暂停抢同一条动画。合成顺序仍是「倾斜 × 对齐位移 `--p` × 入场 × 自转 × 推入 × 面朝向 `--a`」，与源码矩阵等价（推入是立方体坐标系下的平移），视觉无变化。
+- **为什么分成五层**：面的 `transform` 若同时承担自转动画，会被动画逐帧覆盖，`transition` 不会生效，所以自转上提到 cell；推入位移再单独拆到 `.hero-cube__push`，视觉面只保留静态朝向，这样过渡只需要插值一个纯平移矩阵 —— 162 个面同时插值完整 3D 变换并与父级自转叠加时，桌面 Chrome 会偶发残留像素；注意 `.hero-cube__push` 内只放**视觉面**，命中面 `.hero-cube__cube--hit` 是 push 的兄弟节点、直接挂在 cell 下，不继承推入位移（命中几何必须与按压动画解耦，见第 6、11 节）；磁吸倾斜另占一层 `.hero-cube__tilt`，否则角度偏移会和自转动画、推入过渡抢同一份 `transform`；入场自转再单独占一层 `.hero-cube__intro`，因为它只跑一次且速度（2s 一圈、末段减速）与播放自转（20s 匀速一圈）不同，换 cell 的动画时长既会让运行中的动画按秒保留当前时间、停在不可控角度，也会和播放/暂停抢同一条动画。合成顺序仍是「倾斜 × 对齐位移 `--p` × 入场 × 自转 × 推入 × 面朝向 `--a`」，与源码矩阵等价（推入是立方体坐标系下的平移），视觉无变化。
 - 网格坐标写在 cell 上由面继承，推入变量写在 push 层，面只内联朝向变量，样式表保留默认值与变换公式：
 
 | 变量 | 默认值 | 作用 |
@@ -92,7 +96,7 @@
 | 停靠角度 | 根节点 `--spin-offset` 作为负 `animation-delay`，让 paused 的动画停在倾斜帧而不是正对相机的平面：随机取 1.1~1.9s（X/Z 20~34°、Y 40~68°）或其镜像 18.1~18.9s；SSR 与首帧统一 1.5s，挂载后由组件随机，播放时从该角度继续转 |
 | 磁吸倾斜 | `.hero-cube__tilt` 上 `rotateX(var(--tilt-x)) rotateY(var(--tilt-y))`，原点 `100% 100%`（根节点右下角，与网格几何中心不同轴，所以倾斜会顺带带几像素平移）；指针相对中心的偏移达到 `2 × --w` 时角度打满 `9°`，指针偏右 → `--tilt-y` 取负（右侧面朝观察者转出），指针偏下 → `--tilt-x` 取正（底面转出）；组件用 rAF 每帧向目标角逼近 `0.12`（轻微滞后的磁吸感），到达目标后停帧，离开范围目标归零后平滑回落；**不加 CSS `transition`**（会与逐帧写变量打架），也不加 `will-change` |
 | 基础过渡 | `.hero-cube__push` 上 `transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)`：复位时位移 0.3s，末端因贝塞尔的 y 超过 1 而产生过冲回弹；面本身只过渡 `background 0.3s ease` |
-| 推入 | 命中的面加 `is-hot`（`background: rgba(200, 245, 96, 0.92)` 瞬时变为固定亮青柠，与站点强调色一致，不再旋转色相）；该线（推入方向上从悬停格到网格边缘的所有小立方体）的 push 层都加 `is-pushed`（`transition: transform 0.3s ease`）并同步向内平移一个 `--w` |
+| 推入 | 命中的面加 `is-hot`（`background: rgba(200, 245, 96, 0.92)` 瞬时变为固定亮青柠，与站点强调色一致，不再旋转色相）；该线（推入方向上从悬停格到网格边缘的所有小立方体）的 push 层都加 `is-pushed`（`transition: transform 0.3s ease`）并同步向内平移一个 `--w`；**位移只作用于视觉层**，可命中的 `.hero-cube__cube--hit` 是 push 外的透明兄弟面，按压动画不移动命中几何，否则推入本身会制造 hover 反馈环（见第 11 节） |
 | 音乐 | 音频解码为 `AudioBuffer` 后用 `AudioBufferSourceNode` 循环播放（Web Audio），点击魔方切换播放/暂停，播放态给根节点加 `is-spinning`；暂停记录播放偏移，继续播放从偏移处接着放 |
 | 节拍推入 | `detectOnsets` 离线计算起音时间（对数短时能量包络 hop 256 / win 1024，起音强度 = 当前帧 − 前 4 帧均值，局部峰值 + 超过前后 0.5s 均值 1.6 倍 + 最小间隔 160ms）；播放中用**采样级精度**的 `audioCtx.currentTime` 算出已渲染位置，减去 `outputLatency` 得到「用户当前听到的位置」，提前 50ms 触发，随机挑一条无重叠的线用 `is-beat` 0.1s 推入，120ms 后松开走 0.24s 回弹。每个 cell 独立计时，不同线的动画可以重叠且不会互相截断；同一 cell 被新节拍重新命中时重启自己的周期，并用递增 token 让旧定时器失效。不用 `<audio>` 的 `currentTime`：它几十到几百毫秒才更新一次，推入会成串慢半拍 |
 | 底色 | 所有面统一 `background: #fff1`（约 6% 白，高度透明）+ `1px` 约 13% 透黑（`#0002`）边框；不使用 `backdrop-filter`，避免桌面 Chrome 在 3D 自转时对 162 个面反复采样背景而掉帧 |
@@ -116,13 +120,15 @@
 
 **交互状态**：组件用 `active = { cell, face }` 记录最近悬停的面，hover 期间一直保持、不复位：
 
-- 根节点上的 `pointermove` 委托命中 `.hero-cube__cube`，读 `data-key`（`"x,y,z#面索引"`）切换状态；命中同一面不重复触发。
+- 根节点上的 `pointermove` 委托命中 `.hero-cube__cube--hit`（视觉面 `.hero-cube__cube--visual` 一律 `pointer-events:none`），读 `data-key`（`"x,y,z#面索引"`，视觉面与命中面带同一份 key 以便观测，但真实事件目标只会是命中面）切换状态；命中同一面不重复触发。
 - 组件用 `pushedCells`（Set）算出这一轮要平移的整条线：以悬停格为起点，沿 `PUSH[面索引]` 方向逐格叠加，直到超出 `-1 ~ 1` 的网格范围为止；起点格沿该方向没有相邻格（已在边缘）时返回空集合，只变色不移动。
-- **hover 判定不依赖「指针压在面上」**：推入会让面片从指针下滑走，如果此时就复位，观感是「还在 hover 却自己缩回去了」。因此以根节点中心为圆心、`3 ×` 根节点宽度为半径画一个覆盖整块投影的圆（`isInsideCube`），指针仍在圆内就算 hover，保持推入与青柠高亮；`pointerleave` 只在指针已落在圆外时才清空状态。
+- **命中层与推入视觉层必须分离（hover 不抖的结构性前提）**：可命中的透明面是 `.hero-cube__push` 的**兄弟节点**，推入 / 节拍的 `translate3d` 只移动 push 内的视觉面，命中几何恒为未推入的基准网格。早期命中面就在 push 内，推入把被悬停的面从指针下抽走，同一坐标的 hit-test 落到相邻面，active 在两个面之间高频互切、两条线反复推入 / 回弹（详见第 11 节踩坑行）。
+- **圆区保持是第二保险，不是反馈环的替代品**：以根节点中心为圆心、`3 ×` 根节点宽度为半径画一个覆盖整块投影的圆（`isInsideCube`），指针仍在圆内就算 hover，保持推入与青柠高亮；它主要兜底自转 / 磁吸倾斜期间面片在指针下移动、以及指针落进面间空隙的场景。`pointerleave` 只在指针已落在圆外时才清空状态。
 - 面片滑走后根节点可能收不到事件，额外在 `window` 上监听 `pointermove` 兜底：指针移出该圆即复位（0.3s 回弹）。
 - 磁吸倾斜由同一个 `window` `pointermove` 驱动（`trackTilt` 先于 hover 复位执行），因此指针落在面片之间的空隙里也能继续跟随；`pointerleave` 确认离开时把目标角归零，由帧循环平滑回落，不产生跳变。
-- 用 `pointermove` 而不是 `mouseover` / `:hover`：推入和自转都会让面片从指针下滑走，`mouseover` 会连环触发推入、`transition: 0s` 的 `:hover` 变色则会反复抖动。因此高亮改由 `is-hot` 状态驱动，**不再使用 `:hover`**。
-- `.hero-cube__cell` 设 `pointer-events: none`、面设 `pointer-events: auto`：27 个 cell 是叠在立方体中心的平整盒子，否则会抢走面的 hover。
+- 用 `pointermove` 而不是 `mouseover` / `:hover`：自转与倾斜会让面片在指针下移动，`mouseover` 会连环触发推入、`transition: 0s` 的 `:hover` 变色则会反复抖动。因此高亮改由 `is-hot` 状态驱动，**不再使用 `:hover`**；并且被命中的元素本身绝不能是被推入 transform 移动的元素（见上「命中层分离」）。
+- `pointer-events` 三层分工：`.hero-cube__cell` 设 `pointer-events: none`（27 个 cell 是叠在立方体中心的平整盒子，否则抢走面的 hover）；视觉面 `.hero-cube__cube--visual` 也是 `none`；只有命中面 `.hero-cube__cube--hit` 为 `auto`（透明背景 + 无边框 + 无 background 过渡，HTML 元素在 `pointer-events:auto` 时整个 border box 都可命中）。
+- **hover 稳定性验收用真实输入**：合成 `dispatchEvent(new PointerEvent(...))` 绕过浏览器 hit-test、直接把事件派给指定 key 的面，无法复现「动画移动命中几何」类反馈环；必须用 CDP `Input.dispatchMouseEvent`（真实鼠标坐标）做「移入 → 完全静止 → 目标点 ±2px 微抖 → 回中静止」分段，用 rAF + MutationObserver 量化 hotKey 翻转次数、`.is-pushed` class 与内联 `style` 写入次数（脚本 `/tmp/f2f-jitter-repro.mjs`，修复前后报告 `/tmp/f2f-jitter-before.json` / `after2.json`）；再用 `/tmp/f2f-multi-hover.mjs` 验证 5 个分散面真实移动后 active 跟随、稳定窗 0 回跳。
 
 ## 7. 样式约定
 
@@ -162,10 +168,14 @@
 | 调节拍疏密 | 改 `detectOnsets`：`0.16` 是两次起音的最小间隔（秒），`(sum / count) * 1.6` 是相对局部均值的峰值倍数（调大更稀疏），`value < 0.2` 是起音强度绝对下限 |
 | 调节拍推入的速度与停留 | 推入 / 回弹时长改 `.hero-cube__push.is-beat` 两条 transition；停留改 `triggerBeatPush` 里 `setTimeout(..., 120)`（松开）与 `380`（清空）；触发提前量改 `startBeatLoop` 里的 `position + 0.05`，听觉对齐由 `audiblePosition` 里的 `outputLatency` 补偿 |
 | 换配色 | 改 `.hero-cube__cube` 的 `background` 与 `.hero-cube__cube.is-hot` 的 `background`，两侧主题共享 |
-| 回退成纯 hover 变色 | 删掉组件的 `active` 状态与两个事件、`is-pushed` / `is-hot` 规则，恢复 `.hero-cube__cube:hover`，并去掉 `pointer-events` 那两条（cell 仍会挡 hover） |
+| 回退成纯 hover 变色 | 删掉组件的 `active` 状态与两个事件、`is-pushed` / `is-hot` 规则，恢复 `.hero-cube__cube:hover`；由于不再有推入位移，反馈环根源消失，可把 `--visual` / `--hit` 双层合并回每 cell 6 个面的单层（模板与 `pointer-events` 三层分工规则一并回退，注意 cell 仍要 `pointer-events:none`）。**只要保留推入动画，就不能把命中面放回 `.hero-cube__push` 内**（见第 11 节抖动踩坑） |
 | 换尺寸断点 | 修改 `custom.css` 里 `959px` / `960px` 两处媒体查询，保持隐藏与补偿成对出现 |
+| 修改「面 → 专题」映射 | 默认循环改 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts) 的 `heroFaceOrderIndex` 与取模逻辑；把个别面稳定钉到某专题改 `HERO_FACE_TOPIC_OVERRIDES`（key 为 `"x,y,z#面索引"`，value 为 `` `${column.slug}/${topic.slug}` ``）；专题清单与描述本身在 `data/catalog.ts` |
+| 修改联动文案排版 / 截断行数 | 预览态标题、描述、meta 的字号、行数截断（`-webkit-line-clamp`）、`min-height` 与间距都在 `custom.css`「首页 hero 立方体联动文案」段的 `.hero-info--preview` 规则；三行内容字段在 `heroCubeMap.ts` 的 `heroTopicPreviews` |
+| 修改淡入淡出时长 / 位移 | 双层交叉过渡改 `.hero-info--default` 与 `.hero-info-stack.is-preview .hero-info--default` 的 `0.22s / 0.14s` 与 `translateY`；预览层内部换专题改 `.hero-info-swap-*`；`prefers-reduced-motion` 段必须同步 |
+| 临时关闭左侧联动 | 在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 删除 `'home-hero-info'` 插槽注册即恢复 VPHero 默认文案；立方体与其它交互不受影响（HeroCube 里的 watch 仍会写总线 ref，如要彻底摘除再删 `useHeroPreview` 的 import / watch 与卸载时的 `clearHeroPreview()`） |
 
-**验证方式**：`apps/site` 下 `pnpm dev`，在 ≥960px 视口确认：进入首页后立方体立刻入场自转、约 2s 转完一圈且末段明显减速后停在随机倾斜角度、没有跳变也没有突然刹住（多次刷新停在各不相同的角度）、只有立方体没有额外按钮；入场还没转完时点击立方体，旋转从当前角度无缝接上播放自转；指针在立方体周围移动时整体角度平滑跟随指针方向（带轻微滞后），移出范围后平滑回落到停靠角度；点击魔方（或 Tab 聚焦后按 Enter）开始自转并播放音乐、按鼓点出现推入与回弹，倾斜与自转可同时存在；再次点击暂停后停转、方块收回；指针移到某个面确认该面变红且所属小立方体推入一个身位；指针仍在立方体范围内（即使面片已滑走）时确认不复位；把指针移到立方体范围外确认位移与颜色在 0.3s 内复位且末端有一次回弹；缩到 <960px 确认右侧栏消失、首页文案仍左对齐。
+**验证方式**：`apps/site` 下 `pnpm dev`，在 ≥960px 视口确认：进入首页后立方体立刻入场自转、约 2s 转完一圈且末段明显减速后停在随机倾斜角度、没有跳变也没有突然刹住（多次刷新停在各不相同的角度）、只有立方体没有额外按钮；入场还没转完时点击立方体，旋转从当前角度无缝接上播放自转；指针在立方体周围移动时整体角度平滑跟随指针方向（带轻微滞后），移出范围后平滑回落到停靠角度；点击魔方（或 Tab 聚焦后按 Enter）开始自转并播放音乐、按鼓点出现推入与回弹，倾斜与自转可同时存在；再次点击暂停后停转、方块收回；指针移到某个面确认该面变红且所属小立方体推入一个身位；指针停在面上做 ±2px 轻微抖动（或停在推入过渡中的面附近）确认高亮与推入线稳定、**不出现推入 / 回弹短时间反复触发**（CDP 量化回归用 `/tmp/f2f-jitter-repro.mjs`，真实多面切换用 `/tmp/f2f-multi-hover.mjs`）；指针仍在立方体范围内（即使面片已滑走）时确认不复位；把指针移到立方体范围外确认位移与颜色在 0.3s 内复位且末端有一次回弹；缩到 <960px 确认右侧栏消失、首页文案仍左对齐。
 
 ## 10. 已知限制
 
@@ -175,7 +185,7 @@
 - **音频依赖外链 CDN**：mp3 不在仓库工作区，而是通过 jsDelivr 引用含音频的 commit（文件仍存在于 Git 历史，约 5.2MB）。外链被墙、超时或未开启 CORS 时，解码失败、点击不会进入播放态；首次加载需要完整下载后才能出声，慢网下预取可能还没完成。
 - **节拍是起音近似**：离线检测基于能量包络的突升，鼓点最敏感，但踩镲、贝斯重音等起音也会被计入；换歌后如果推入过密，把 `detectOnsets` 的 `1.6` 倍峰值阈值调高即可。音频在挂载后预取解码，若用户在解码完成前就点击，会等解码就绪才出声（通常不到一秒）。
 - **播放 / 暂停都靠点击魔方本身**：没有独立的播放按钮，立方体任意位置点击均可切换，也支持 Tab 聚焦后 Enter / Space。
-- **交互无法自动化验证**：浏览器合成的指针事件不能稳定复现真实 hover / 位移，只能回归样式规则或人工确认。
+- **交互的自动化验证方式**：可用本机 Chrome `--headless=new --remote-debugging-port` + CDP 脚本做确定性验证——对目标 `.hero-cube__cube[data-key="..."]` 派发带立方体中心 `clientX/Y` 的 `pointermove`（命中处理只读 `event.target.closest('.hero-cube__cube').dataset.key`；window 兜底要求坐标落在 `isInsideCube` 的 `3 ×` 半径圆内，否则会立刻清空），等待过渡结束后断言 `.hero-info-stack` 的 `is-preview` 类、`.hero-info__topic` 文本与各元素 rect；CDP `Input.dispatchMouseEvent` 的真实鼠标移动可验证端到端事件链。**不要用 IDE 内置 Electron 浏览器验收过渡**：其面板不可见时 rAF 与 CSS 过渡会被冻结（见第 11 节踩坑表）。
 
 ## 11. 踩坑经验
 
@@ -192,6 +202,14 @@
 | 面上出现与立方体脱节的灰色条带 | 认为是渲染残留，反复调整动画与图层 | `--w` 为奇数（55px）让透视原点、cell 偏移、面偏移全部落在半像素；短透视又把近端面的 1px 边框放大约 5.8 倍 | `--w` 必须取偶数（当前 56px）；边框必须是整数 `1px`，不能用 `0.5px`；`perspective` 不能短到放大倍数失控（当前 260px，约 2.6 倍） |
 | 入场自转看起来是绕着立方体一侧边缘公转、整个立方体在画面里游走，不是原地自转 | 直接照搬 `.hero-cube__tilt` 的 `transform-origin: 100% 100%`，以为立方体中心就在根节点右下角 | cell 关键帧里的 `--p` 含 `translate(-0.5w, -0.5w, -0.5w)`，网格几何中心实际落在根节点的 `(0.5w, 0.5w, -0.5w)`（中心 + 后退半个身位），右下角只是 cell 盒子自己的位置 | 绕立方体自身旋转的层，原点必须写 `50% 50% calc(var(--w) * -0.5)`；漏掉 z 偏移同样会变成绕前方一条轴公转 |
 | 量立方体几何中心时测出偏右下角约 43px，误判「中心在右下角」 | 以为 `animation: none` 等价于「停住」 | `animation: none` 把 keyframes 0% 里的 `--p` 位移一起干掉了，网格失去对齐位移才偏到右下角 | 要把动画停在某个角度只能用 `animation-play-state: paused` + `animation-delay: 0s`（保留 `--p`），不能用 `animation: none` 做静态测量 |
+| 接入 `home-hero-info` 插槽后，默认 Hero 文案的字号 / 行高 / margin 全部失联，退化成浏览器默认 h1/p 排版 | 以为插槽内容仍写在 VPHero 模板内，其 `<style scoped>` 会继续作用 | Vue scoped 样式靠 `[data-v-xxx]` 属性选择器生效；插槽 DOM 由**父级**（主题 `index.ts` 的渲染函数与 HeroTopicInfo 组件）提供，不带 VPHero 的 data-v 属性，VPHero 的 scoped 规则一条都匹配不到 | 替换 / 覆盖 VitePress 组件插槽时，必须在自己的命名空间（`.hero-info`）内自带一份默认排版镜像，数值对照所锁定 VitePress 版本（当前 1.6.4）的 `VPHero.vue`；不要假设插槽继承 scoped 样式，升级 VitePress 后要重新核对 |
+| 联动第一版用单块 + `<Transition mode="out-in">` 重建内容：hover 时首行 top 不变，但整个 hero 高度从 276px 缩到 221px，下方专栏卡片上移 55px、右侧立方体重新居中 | 以为给预览态三行各自加 `min-height`（标题 2 行、描述 3 行）就能锁住高度；但逐行 min-height 只防预览**内部**跳动，默认态（56px 大字号 + 24px 标语，总高 276）与预览态（44/18/14，总高 221）的总高差锁不住；且 out-in 在旧块移除、新块未入场的间隙让容器塌缩 | 两个状态共用同一个容器，「重建式」切换必然让容器高度随当前挂载内容变化，内容高度不同就会引起重排 | 改用**双层 grid 叠放**：`.hero-info-stack{display:grid}`，默认层与预览层都 `grid-area:1/1`，行高恒取两层最大值（默认层常驻，通常就是较高的一层）；层间用 opacity/transform 交叉淡入淡出；默认层常驻还顺带保住了翻卡 `.f2f-hero-name` 的 WAAPI 动画状态与 document 委托（DOM 不再被销毁重建） |
+| 用 IDE 内置 Electron 浏览器跑联动验收时，Vue Transition 永久卡在 `hero-info-swap-leave-from hero-info-swap-leave-active`，类不推进、过渡不结束 | 先怀疑 Transition 用法或 CSS 特异性，反复检查类名与选择器 | 该 Electron webContents 在浏览器面板不可见 / 无焦点时 `requestAnimationFrame` 不触发（实测 1s 超时），CSS 过渡与 `transitionend` 也被冻结；Vue 的 out-in 靠双 rAF 移除 `*-from` 类并启动结束计时，rAF 停摆后状态机永久卡住。真实可见的桌面 Chrome 与 `--headless=new` Chrome 均正常 | 动画 / 过渡验收不能以面板不可见的 IDE 内置浏览器为准；用本机 Chrome headless + CDP 脚本（rAF 与过渡正常推进），断言前按 `0.14+0.22s` 量级留足等待；若未来要兼容极端后台标签场景，再考虑用 Web Animations 事件 + 超时兜底，当前不做过度设计 |
+| 预览态标题与描述之间有整行级大空洞，把 `margin-top` 降到 4px 后视觉间距仍然很大 | 继续在 margin / line-height 上找原因，反复微调像素值 | 早期版本给标题设了 `min-height:calc(1.22em * 2)`（1 行实际约 53px，却预留 106px）、给描述设了 `min-height:calc(1.7em * 3)`（1 行实际约 27px，却预留 77px）；短内容下预留的空行全部堆在文本下方，margin 再小也会被 min-height 撑出的空洞吃掉 | 预览三行一律**不设固定 min-height**，让内容自然收高；hover 前后的页面级零跳动交给双层 grid（默认层恒高 276px）兜底，而不是让预览态自己预留空行高度 |
+| 双行长标题（如「HuggingFace 模型下载与部署」）折成两行后，第二行只有「载与部署」几个字，身后却拖着一条横跨 576px 的空白绿条 | 以为是 `box-decoration-break` 或 padding 失效，尝试调 `-webkit-line-clamp` 与宽度 | 标题当时是块级盒子（`display:-webkit-box`）+ 整块青柠背景 + 行数 clamp：背景属于块盒，宽度恒为容器宽，与每行文字长短无关，第二行短文本右侧全是空白底色 | 多行底色高亮必须让标题保持 `display:inline` 并加 `box-decoration-break:clone`（含 `-webkit-` 前缀），背景与 padding 按每个行片段克隆，每行芯片各自 hug 文字；行数硬裁切外包一层块级 `.hero-info__title-clip`（`max-height:128px;overflow:hidden`），不要在 inline 标题本体上做 line-clamp |
+| 改成 inline 克隆芯片后，双行标题第二片底部被裁、与下方描述重叠；单行标题下方也仍多约 15px 空洞（CDP：真实行盒步进 79px，而 computed `line-height` 显示 64px；包裹层 `scrollHeight=158` vs `clientHeight=128`） | 怀疑 `box-decoration-break:clone`、flex 拉伸或过渡 transform，逐个禁用对照 | 块级包裹层 `.hero-info__title-clip` 内部会生成匿名 strut，strut 继承外层 `font-size:16px`，而内层 inline `.name` 是 56px；两个不同字号的 inline 度量按基线对齐时，行盒要同时容纳两套字体的 ascent/descent 与半行距，实际行盒被撑到 79px（把 name 的 inline `line-height` 临时改成 `10px` 后步进立刻回到 64，反证是 strut 度量错位，不是标题自身行高） | 包裹层必须显式写 `font-size:56px;line-height:64px`（与内层标题同字号 / 同行高，≥960px 只有 56 一档），让 strut 与标题同度量；验收不能只读 computed `line-height`，要用 `getClientRects()` 量真实行盒步进（双行必须 =64）并断言 `scrollHeight ≤ clientHeight + 1`；指标绿不等于观感合格，必须看截图（上一轮正是看截图才发现空白绿条与裁切重叠） |
+| 标题→描述间距从 8px 统一到与描述→meta 相同的 12px 后，1280 全量 23 专题遍历全绿（stack 276 / colsTop 492），但补跑 1440/1600/1920 宽视口时，4 个双行标题专题中的 hug / agentcoding 在 1600 出现 stack=278、专栏区下移 2px，1920 stack=279、下移 3px | 只在主验收视口 1280 跑全量就判定「零跳动仍成立」；一度怀疑是 margin 改动直接撑高，准备回退间距 | 旧叠层让预览层与默认层同处一个 grid 单元，行高 = 两层内容最大值，零跳动是靠「预览内容高度恰好 ≤ 默认层 276」的**隐式高度契约**保证的，不是结构保证。1280 下双行标题专题的描述都只有 1~2 行（topicH 最高 236），契约成立；但描述字号是 `clamp(18px,1.5vw,22px)` 流体、文本宽度却被 `max-width:576px` 封顶——视口越宽字号越大、每行能容纳的字数不变，描述反而从 2 行涨到 3 行（19.2px 时 58px 高，22px 时 99px），叠加双行标题 128 + 两个 12px + meta 28 得到 279，契约被突破。间距从 8→12 只贡献了 4px，真正的放大器是宽视口流体字号 | 叠层组件的容器高度必须由**单一在流层**（默认层）定义，浮层（预览层）改为 `position:absolute;inset:0` 脱离 grid 行高，从结构上消灭「取两层最大值」；验收视口不能只有一个主宽度，凡用 `vw` 流体字号 + 固定 max-width 的组合，必须补 ≥1440 宽视口边界，且要构造「双行标题 + 最长描述」的最坏组合，不能只做全量顺序遍历（最坏组合可能只在宽档出现）；修复后四档视口复跑 stack 恒 276 / colsTop 恒 492，预览高出的 3px 只侵入 hero 底部 72px 留白带 |
+| 鼠标悬停小方块并轻微抖动（或停在推入过渡中的面附近）时，方块的推入 / 回弹在短时间内反复触发，肉眼是高频抖动；左侧专题文案也被高频 out-in 切换打成空白 / 闪跳帧（截图 `91-jitter-before-mid-jitter.png` 左侧整列空白，修复后同机位 `91-jitter-after2-mid-jitter.png` 文案稳定） | 先怀疑 pointermove 太密集或 `isInsideCube` 圆区边界在抖，考虑加 debounce / active 切换延迟；此前还以为「圆区保持 + pointermove 委托」已经根治了推入连环触发 | 命中面 `.hero-cube__cube` 原本就是推入层 `.hero-cube__push` 的子节点，推入 `translate3d` 会移动**真实参与 hit-test 的几何**：CDP 真实鼠标 ±2.2px 微抖 3.5s（104 个 trusted 事件）抓到 hotKey 在 `1,-1,1#4` 与 `1,-1,0#0` 两个相邻面间严格交替 **64 次**、`.is-pushed` class on/off 各 **160** 次、内联位移变量重写 **640** 次、push transform 签名变化 195 次；而完全静止的 1.5s 内 0 次翻转。机制是面 A 被推走后同一屏幕坐标命中相邻面 B → active 切 B，A 线回弹 / B 线推入；B 被推走后坐标又落回 A，形成自激反馈环，0.3s 过渡每次都被打断重启。圆区保持只防「指针移出」，防不了「命中目标在两个面之间互切」；旧的合成 PointerEvent 验收也测不出，因为它绕过浏览器 hit-test 直接把事件派给指定 key | 凡会改变元素几何 / 位置的按压、位移、缩放动画，**视觉层与命中层必须分离**：视觉面留在 push 层内做动画且 `pointer-events:none`，另渲染一套同朝向透明命中面作为 push 的兄弟节点（不挂动画、`pointer-events:auto`、承载 `data-key`），让命中几何恒为基准网格。交互验收必须用 CDP `Input.dispatchMouseEvent` 真实输入（走浏览器 hit-test），不能只用 `dispatchEvent` 合成事件；按「静止 / 微抖 / 回中」分段量化 hotKey 翻转与 class、内联样式写入。修复后同脚本：104 事件 100% 命中同一面，翻转 / class 写入 / 样式写入均为 **0**，push 签名稳定在 -56；`multi-hover` 脚本 5 个屏幕分散面真实移动后 `hot===target`、到达后 550ms 稳定窗 **0 回跳**、标题联动正确；verify8 全量 23 专题仍 `VIOLATIONS=[]` |
 
 **排错顺序**（遇到新的渲染异常按这个顺序走，不要直接改代码）：
 
@@ -213,3 +231,70 @@ MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
 ```
 
 `custom.css` 中对应样式段同样保留了这两行署名，修改样式时不要删除。
+
+## 13. 立方体 × Hero 文案专题联动
+
+Hover 立方体任意一个小面时，左侧 Hero 的三行文案（站点名 / 主标题 / 标语）整体替换为该面所映射专题的「标题 / 描述 / 卡片 meta」；指针移出立方体范围后淡回默认 Hero 文案。联动文案是**纯展示**，不可点击（专题入口仍以下方专栏卡片与导航为准），也不做 hover 延迟收起缓冲。
+
+### 13.1 数据流与文件职责
+
+| 文件 | 职责 |
+| --- | --- |
+| [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts) | 配置 / 解析层，框架无关（不 import Vue / vitepress）：`heroTopicPreviews`（由 `columns.flatMap` 拍平的 23 个 `HeroTopicPreview`：`key/title/description/meta`）、`HERO_FACE_COUNT = 162`、`HERO_FACE_TOPIC_OVERRIDES` 显式覆盖表、`heroFaceOrderIndex(faceKey)`、`resolveHeroFaceTopic(faceKey)` |
+| [useHeroPreview.ts](../apps/site/.vitepress/theme/composables/useHeroPreview.ts) | 模块级单例状态总线：`activeFace: Ref<string\|null>`、`activeTopic`（computed → `resolveHeroFaceTopic`）、`setActiveFace`、`clearHeroPreview`。两个插槽组件之间没有可 provide/inject 的共同父组件，因此用模块作用域 ref 共享（与 gameBgm 单例同一思路） |
+| [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue) | 挂到 `home-hero-info` 插槽；双层叠放（默认层在流定义 stack 高度 + 预览层 `position:absolute;inset:0` 隔离，见 13.3）+ 层间交叉淡入淡出 + 预览层内部 keyed Transition；只读 `activeTopic` 渲染 |
+| [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue) | 唯一的状态生产方：`watch(active, v => setActiveFace(v ? \`${v.cell}#${v.face}\` : null))`；另有 `matchMedia('(min-width: 960px)')` 跨断点清空与 `onBeforeUnmount` 的 `clearHeroPreview()` |
+
+单向数据流：
+
+```text
+HeroCube active(面) ──watch──> useHeroPreview.activeFace
+  ──computed──> resolveHeroFaceTopic(faceKey) ──> activeTopic
+  ──> HeroTopicInfo（双层渲染 + CSS 过渡）
+```
+
+HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的规则全部集中在 `heroCubeMap.ts`，新增 / 删除专题随 `catalog.columns` 自动同步。
+
+### 13.2 面 → 专题映射规则
+
+- 面 key 与立方体 DOM 的 `data-key` 完全一致：`"x,y,z#面索引"`，`x/y/z ∈ {-1,0,1}`，面索引 `0 前 · 1 后 · 2 下 · 3 上 · 4 右 · 5 左`。
+- 默认按面的**线性生成顺序**对专题数（当前 23）取模循环：`index = (((x + 1) * 3 + (y + 1)) * 3 + (z + 1)) * 6 + face`，与 HeroCube 的 `x → y → z → face` 生成顺序严格一致；`index % 23` 即专题下标，每个专题约出现 7 次。专题增减后循环归属会整体平移。
+- 需要把某些面稳定钉到指定专题时，在 `HERO_FACE_TOPIC_OVERRIDES` 显式配置：key 为面 key，value 为专题复合 key `` `${column.slug}/${topic.slug}` ``，例：`'0,0,0#0': 'computer-programming/http11'`。覆盖的专题 key 已失效（删除 / 改名）时**静默回退**自动循环，左侧文案永远不会因配置错误而空白。
+- `meta` 与首页 TopicCard 底部完全同源：两者都调用 [catalog.ts](../apps/site/.vitepress/data/catalog.ts) 的 `topicMeta(topic)`——有 parts 的专题为 `` `${parts.length} 个部分 · ${countArticles(topic)} 篇文章` ``，无 parts 的外链专题为 `外链 · 点击前往`。禁止在 HeroTopicInfo 或 heroCubeMap 里另拼 meta 字符串。
+
+### 13.3 结构与过渡时序
+
+- **双层叠放 + 预览层绝对定位隔离**（不要改回单块重建，原因见第 11 节）：`.hero-info-stack { display:grid; position:relative }`，默认层 `.hero-info--default` 在 `grid-area: 1 / 1` 单元内常驻在流，是 stack 高度的唯一定义者（实测 ≥960px 恒为 276px，与视口宽度无关）；预览层 `.hero-info--preview` 同样落在 `1/1` 但额外 `position:absolute; inset:0`，**不参与 grid 行高计算**。因此即使预览三行内容高于 276px（宽视口最坏实测 279px），也只在 hero 下方留白区溢出，hover 前后 `.VPHero` 高度、下方 `.home-columns` 顶部位置、立方体中心 Y 完全不变（CDP 实测均为 484 / 492 / 282；1280/1440/1600/1920 四档复跑 stack=276、colsTop=492）。早期版本曾让行高取「两层内容最大值」，靠预览内容恰好 ≤276 隐式保证零跳动，间距统一到 12px 后在 ≥1600 视口被突破，才改为结构性隔离（见第 11 节踩坑表最后一条）。
+- 默认层常驻挂载：翻卡 HTML（`config.mts` 的 `transformPageData` 加工的 `.f2f-hero-name`）不会因切换被销毁，[heroFlip.ts](../apps/site/.vitepress/utils/heroFlip.ts) 的 document 捕获委托 + 实时 `querySelector` 始终可用。
+- 层间过渡由 `.hero-info-stack.is-preview` 驱动：默认层淡出 `opacity .14s` + `translateY(-6px)` 后 `visibility:hidden`（延迟 0.14s）；预览层立即显示，其内部 `<Transition name="hero-info-swap" mode="out-in">` 负责专题内容的离场（0.14s / -6px）与入场（0.22s / +10px）。
+- 同一个专题的不同面之间移动时 `:key="topicKey"` 不变，不重播动画；快速扫过多个面时 out-in 状态机以最后一个 key 为准，不堆积 DOM（稳态 `.hero-info__topic` 始终只有 1 个）。
+- 立方体仅 ≥960px 显示。`HeroCube` 在 `matchMedia('(min-width: 960px)')` 的 `change` 事件里，一旦不匹配就把 `active` 置空（watch 自动同步总线）；组件 `onBeforeUnmount` 再显式 `clearHeroPreview()`。因此缩到 <960px、SPA 离开首页再返回后，总线与 `.hero-info-stack` 都不会残留 `is-preview`。
+- `prefers-reduced-motion: reduce`：层与内部过渡都降为 `opacity .12s linear`，位移归零。
+
+### 13.4 专题态排版参数（仅 ≥960px 桌面端可达）
+
+设计原则：**尽可能 1:1 还原默认 Hero 的三行视觉层级**，而不是另做一套小号卡片文案——标题就是默认 Hero name 的同款 56px 青柠纸片；描述承担默认 `.text` 的「第二行大标题」角色（因专题描述是长句，字号收敛到 18–22px、字重提到 600 并改用 text-1 亮色）；meta 承担 `.tagline` 角色（17–18px / text-2）。终版参数全部在 custom.css 的 `@media (min-width: 960px)` 预览态块内：
+
+| 行 | DOM / 选择器 | 规格 |
+| --- | --- | --- |
+| 标题 | 外层 `.hero-info__title-clip` > 内层 `.name.clip.hero-info__name` | 内层标题**不写字号 / 行高 / 字重 / 字距**，继承前文默认镜像：56px / 64px / 700 / `letter-spacing:-0.4px`；`display:inline`、`padding:0 6px`、`background:#c8f560`、`color` 与 `-webkit-text-fill-color:#17210d`（青柠纸片是与默认 Hero 翻卡正面 `.f2f-hero-front` 一致的品牌硬编码色，**明暗主题相同**，不用主题变量、不用 `background-clip:text`）、`box-decoration-break:clone`（含 `-webkit-` 前缀），折成几行就出现几片各自 hug 文字的芯片。外层包裹：`display:block;max-width:576px;font-size:56px;line-height:64px;max-height:128px;overflow:hidden`，只负责 2 行硬裁切兜底与 strut 度量对齐（为什么必须重复写字号见第 11 节最后一条） |
+| 描述 | `.hero-info--preview .text` | `clamp(18px, 1.5vw, 22px)`（1280 视口实测 19.2px、1440 实测 21.6px）/ `line-height:1.5` / 600 / `letter-spacing:0` / `var(--vp-c-text-1)`（深色 `#f5f6f2`、浅色 `#17210d`）；`display:-webkit-box` + `-webkit-box-orient:vertical` + `-webkit-line-clamp:3` 最多 3 行截断；`width:100%;max-width:576px`；`margin:12px 0 0`（标题→描述间距，与描述→meta 的 12px 统一为同一垂直节奏；演进：初版 4px → 应用户要求翻倍 8px → 再应用户要求与底部 meta 间距对齐为 12px） |
+| meta | `.hero-info--preview .tagline` | `clamp(17px, 1.1vw, 18px)`（1280 实测 17px）/ `line-height:1.55` / 500 / `letter-spacing:0` / `var(--vp-c-text-2)`（深色 `#b5b9c1`、浅色 `#49503f`）；`max-width:576px`；`margin:12px 0 0;padding-top:0` |
+
+三行都**不设固定 `min-height`**：短内容自然收高；hover 前后的页面级零跳动由 13.3 的结构隔离兜底——默认层恒高 276px 定义 stack，预览层绝对定位、内容再高也不撑行。1280 视口全量 23 专题实测最高 `.hero-info__topic` 仅 **236px**（4 个双行标题专题的描述都 ≤2 行）；但宽视口下字号随 `vw` 增大而文本宽度被 `max-width:576px` 封顶，行数反而增加：1440 时 hug / agentcoding 为「双行标题 + 三行 21.6px 描述」topicH=276 刚好顶满，**1600 时 278、1920 时 279**——这正是必须做绝对定位隔离（而不能再依赖「预览内容 ≤276」）的原因。溢出的 2~3px 落在 stack 底边（y=420）与 `.home-columns` top（492）之间的 72px 留白带内，不裁切、不压卡片；若未来数据让溢出大到进入该留白带，应优先压缩描述行数 / 字号，而不是放宽 stack。
+
+注意选择器特异性：custom.css 前文有 `#VPContent .VPHero .name { color:#17210d; -webkit-text-fill-color:#17210d; background:transparent }`（为翻卡做的墨绿实色覆盖），专题标题规则必须带 `#VPContent .VPHero .hero-info.hero-info--preview .name.clip`（1 个 id + 5 个 class）才能压过它；包裹层规则带 `#VPContent .VPHero .hero-info.hero-info--preview .hero-info__title-clip`，改类名时同步检查特异性。标题芯片色（`#c8f560` / `#17210d`）与默认 Hero name 翻卡正面保持同一组硬编码品牌色，不要改成主题变量或渐变。
+
+默认态三行的基础排版（32/48/56px 字号档、`max-width 392/576`、`margin: 0 auto → 0`、tagline 28/32/36 行高与 8/12px padding-top）是 custom.css 中对 VPHero scoped 参数的等价镜像，原因见第 11 节第一条踩坑；升级 VitePress 版本后必须对照新版 `VPHero.vue` 重新核对。
+
+### 13.5 验收清单（CDP 自动化已覆盖的项）
+
+≥960px 桌面视口：① 默认态与接入前一致（翻卡、`The Development Manual` 两行、tagline）；② 对 162 个面中的任意面派发 pointermove 后，`.hero-info-stack` 出现 `is-preview`，标题 / 描述 / meta 与 `resolveHeroFaceTopic(key)` 及下方对应 TopicCard 完全一致；③ 不同面切换有淡入淡出、同专题面间不重播；④ 30ms 间隔快速扫 6 个面后稳态等于最后一个面；⑤ 移出圆区恢复默认态且翻卡 DOM 仍只有一层；⑥ 长描述（如 `computer-programming/numerical`，120 字）3 行截断生效（`scrollHeight > clientHeight`）；⑦ 明暗主题配色正确；⑧ 切到 800px 宽后立方体 `display:none` 且 `is-preview` 被清除；⑨ SPA 进入专题页再 `history.back()` 回首页，无 `is-preview` 残留、162 面重新挂载；⑩ 全程无 console error / 未捕获异常。
+
+**终版排版全量遍历（CDP 脚本 `/tmp/f2f-verify6.mjs`，干净 dev server 5174 + headless Chrome CDP 9232，截图 `/tmp/f2f-shots/59–68.png`）**：按 `keyOf(i)` 遍历全部 23 个专题面（`i=0..22`，覆盖 23 个映射单元），机器断言 `VIOLATIONS=[]`：标题行数分布 **19 单行 / 4 双行**（双行为「从 LLM 到 Coding Agent」「HuggingFace 模型下载与部署」「HTTP/2 与 HTTP/3 协议详解」「Agent Coding 前端工程实践」）；双行真实行盒步进严格 **64px**；标题包裹层单行高 64、双行高 128（`scrollHeight` 仅 +1px 亚像素墨迹溢出）；标题→描述间距恒 **4px**、描述→meta 恒 **12px**；23/23 `.hero-info-stack` 高 **276**、`.home-columns` top **492**（与默认态基线一致，零跳动）；长描述 `Jev 原理与应用`、`数值计算的艺术` 3 行截断生效。附加场景：1440 视口描述流体到 21.6px（最长描述 3 行高 97px 仍截断、stack 仍 276）；浅色主题标题芯片保持 `#c8f560` 底 / `#17210d` 字、描述 `#17210d`、meta `#49503f`；800px 窄屏预览层 `visibility:hidden`、立方体 `display:none`、默认 name 回到 48px 档；全程 `ERRORS=[]`。截图索引：`59-default-1280` 默认态基线，`60-agent-fixed` / `61-hug-fixed` 双行克隆芯片，`62-numerical-fixed` / `63-pinia-fixed` 单行 + 三行描述，`64-hug-1440-fixed` / `65-num-1440-fixed` 1440 流体字号，`66-light-agent-fixed` / `67-light-num-fixed` 浅色，`68-narrow-800-fixed` 窄屏回归。
+
+**间距翻倍微调（CDP 脚本 `/tmp/f2f-verify7.mjs`，CDP 9233，截图 `/tmp/f2f-shots/70–74.png`）**：应用户「标题和描述的间距增加一倍」，将 `.hero-info--preview .text` 的 `margin-top` 由 4px 改为 **8px**（该间距唯一来源，strut 与 min-height 暗坑已在第 11 节排除，未动其他规则）。全量遍历 23 个专题：`VIOLATIONS=[]`、间距分布 `{"8/12":23}`（标题→描述 8px、描述→meta 仍 12px），双行行步进仍 64，23/23 stack=276、colsTop=492 零跳动；1440 最长描述场景 stack 仍 276；`ERRORS=[]`。截图：`70-agent-gap8` / `71-hug-gap8` 双行标题、`72-numerical-gap8` / `73-pinia-gap8` 单行标题、`74-num-1440-gap8` 1440 流体字号。
+
+**间距统一为 12px + 宽视口零跳动回归修复（CDP 脚本 `/tmp/f2f-verify8.mjs`（端口 9234）与 `/tmp/f2f-verify9.mjs`（端口 9235），干净 dev server 5174 + headless Chrome，截图 `/tmp/f2f-shots/80–86.png`）**：应用户「间距调整到和描述跟底部 meta 之间的间距保持一致」，描述 `margin-top` 由 8px 改为 **12px**，与 `.tagline` 的 12px 形成统一垂直节奏，未动其他排版规则。verify8 在 1280×900 全量遍历 23 专题：`VIOLATIONS=[]`、间距分布 `{"12/12":23}`、双行行步进仍 64、23/23 stack=276、colsTop=492、`ERRORS=[]`。随后 verify9 补 1280/1440/1600/1920 × 窗高 1000 宽视口边界（聚焦 4 个双行标题专题），在**旧 grid 取最大值机制**下抓到回归：hug / agentcoding 的「双行标题 + 三行描述」在 1440 topicH=276 顶满、**1600 topicH=278 → stack=278 / colsTop=494（下移 2px）**、**1920 topicH=279 → stack=279 / colsTop=495（下移 3px）**（agent / http2 因描述较短为 243~246，未越界）。据此把 `.hero-info-stack` 改为 `position:relative`、预览层改为 `position:absolute;inset:0`（默认层成为 stack 高度唯一定义者），复跑两脚本：verify8 仍 `VIOLATIONS=[]` / `{"12/12":23}` / 276 / 492；verify9 输出 **`BAD []`**，四档视口所有专题 stackH=baseStackH=**276**、colsTop=baseColsTop=**492**，即使预览 topicH 实测 278（1600）/ 279（1920）也不再顶动布局，`ERRORS=[]`；截图肉眼复核 `86-hug-1600-gap12-wide.png`（最高溢出场景：三行描述 + meta 完整不裁、与卡片留白充足）、`85-hug-1440-gap12-wide.png`、`80-agent-gap12.png` / `82-numerical-gap12.png`（1280 与修复前像素一致，绝对定位无水平错位 / 宽度坍缩）。截图索引：`80-agent-gap12`、`81-hug-gap12`、`82-numerical-gap12`、`83-pinia-gap12`、`84-num-1440-gap12`（1280/1440 常规场景），`85-hug-1440-gap12-wide`、`86-hug-1600-gap12-wide`（宽视口边界，修复后重拍）。
+
+已知无关问题：SPA 离开首页卸载 HeroCube 时，既有音频生命周期代码（`audioCtx.close()` 与进行中的异步回调竞争）可能抛一次 `InvalidStateError: AudioContext is closed.`，属于立方体音频模块的历史问题，与联动改造无关；改动音频卸载逻辑时需另开修复并按本节规矩记录。

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
-import { columns, countArticles, topicPath } from '../../data/catalog'
+import { columns, topicMeta, topicPath } from '../../data/catalog'
 import TopicCard from './TopicCard.vue'
 
 const columnEls = ref<HTMLElement[]>([])
@@ -73,9 +73,7 @@ const sections = columns
       description: topic.description,
       link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
       external: Boolean(topic.externalUrl),
-      meta: topic.parts?.length
-        ? `${topic.parts.length} 个部分 · ${countArticles(topic)} 篇文章`
-        : '外链 · 点击前往'
+      meta: topicMeta(topic)
     }))
   }))
   .filter((section) => section.topics.length > 0)

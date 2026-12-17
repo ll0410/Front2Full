@@ -1384,3 +1384,13 @@ export function articlePath(columnSlug: string, topicSlug: string, articleSlug: 
 export function countArticles(topic: Topic): number {
   return topic.parts?.reduce((total, part) => total + part.articles.length, 0) ?? 0
 }
+
+/**
+ * 专题卡片底部 meta 文案：首页 TopicCard 与 Hero 立方体联动预览共用同一口径，
+ * 避免两处分别拼字符串导致「x 个部分 · xx 篇文章」不一致。
+ */
+export function topicMeta(topic: Topic): string {
+  return topic.parts?.length
+    ? `${topic.parts.length} 个部分 · ${countArticles(topic)} 篇文章`
+    : '外链 · 点击前往'
+}

@@ -3,7 +3,8 @@
   MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useHeroPreview } from '../composables/useHeroPreview'
 
 /**
  * 首页 hero 右侧的 3D 立方体（Uiverse polite-dingo-53）。
@@ -127,6 +128,14 @@ function lineCells(cell: string, face: number) {
 const active = ref<{ cell: string; face: number } | null>(null)
 
 const activeKey = computed(() => (active.value ? `${active.value.cell}#${active.value.face}` : ''))
+
+// 把当前悬停面同步给左侧 Hero 文案联动总线（HeroTopicInfo 消费）。
+// 所有清空路径（移出圆区、window pointermove 兜底、stopBeat、跨断点、卸载）都只改 active，
+// 这一个 watch 是唯一对外出口，避免在各个事件处理函数里分别埋点导致漏同步。
+const { setActiveFace, clearHeroPreview } = useHeroPreview()
+watch(active, (value) => {
+  setActiveFace(value ? `${value.cell}#${value.face}` : null)
+})
 
 const hoverCells = computed(() => new Set(active.value ? lineCells(active.value.cell, active.value.face) : []))
 
@@ -328,6 +337,15 @@ function onWindowPointerMove(event: PointerEvent) {
   if (!active.value || isInsideCube(event)) return
   active.value = null
 }
+
+// 视口缩到 <960px 时立方体被 CSS 隐藏、不再产生 pointer 事件，主动复位悬停面，
+// 否则联动总线会残留最后一个面，左侧文案一直停留在专题预览态
+function onDesktopQueryChange(event: MediaQueryListEvent) {
+  if (!event.matches) active.value = null
+}
+
+// 桌面断点的 MediaQueryList 引用，挂载时创建、卸载时移除监听
+let desktopMql: MediaQueryList | null = null
 
 // 浏览器只在用户手势里允许启动音频：点击/按键时把上下文提前解锁，后续 hover 才能立刻出声
 function unlockAudio() {
@@ -555,8 +573,10 @@ onMounted(() => {
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
-  // 立方体只在 ≥960px 显示，预取也只在桌面视口做，避免移动端白下载 5MB
-  if (window.matchMedia('(min-width: 960px)').matches) {
+  // 立方体只在 ≥960px 显示：监听跨断点清空联动状态，预取也只在桌面视口做，避免移动端白下载 5MB
+  desktopMql = window.matchMedia('(min-width: 960px)')
+  desktopMql.addEventListener('change', onDesktopQueryChange)
+  if (desktopMql.matches) {
     window.setTimeout(() => void prepareAudio(), 1500)
   }
 })
@@ -565,9 +585,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onWindowPointerMove)
   window.removeEventListener('pointerdown', unlockAudio)
   window.removeEventListener('keydown', unlockAudio)
+  desktopMql?.removeEventListener('change', onDesktopQueryChange)
+  desktopMql = null
   if (tiltFrame) cancelAnimationFrame(tiltFrame)
   tiltFrame = 0
   stopBeat()
+  // stopBeat 已会把 active 置空触发 watch；这里再显式清空，保证跨页面后总线无残留
+  clearHeroPreview()
   bufferSource?.stop()
   bufferSource?.disconnect()
   bufferSource = null
@@ -614,13 +638,28 @@ onBeforeUnmount(() => {
           >
             <div
               v-for="face in cell.faces"
-              :key="face.key"
-              class="hero-cube__cube"
+              :key="`visual-${face.key}`"
+              class="hero-cube__cube hero-cube__cube--visual"
               :class="{ 'is-hot': face.key === activeKey }"
               :style="face.style"
               :data-key="face.key"
+              aria-hidden="true"
             />
           </div>
+          <!--
+            命中层：与视觉面同朝向、同基准网格位置的 6 个透明面，但放在 .hero-cube__push 之外，
+            推入 / 节拍的 translate3d 只移动视觉层，命中几何始终停在未推入的基准位置。
+            否则推入把被悬停的面从指针下抽走后，同一指针点会命中相邻面，active 在两个面之间
+            高频交替，两条推入线反复推入 / 回弹（表现为小方块抖动）。data-key 仍由命中面承载，
+            onPointerMove 的 .hero-cube__cube 委托无需改动。
+          -->
+          <div
+            v-for="face in cell.faces"
+            :key="`hit-${face.key}`"
+            class="hero-cube__cube hero-cube__cube--hit"
+            :style="face.style"
+            :data-key="face.key"
+          />
         </div>
       </div>
     </div>

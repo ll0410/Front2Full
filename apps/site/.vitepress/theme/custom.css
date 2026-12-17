@@ -1117,6 +1117,25 @@
   transform: var(--a);
 }
 
+/* 视觉面：只负责底色 / 描边 / 高亮，永不参与命中。
+   命中交给与推入位移解耦的 .hero-cube__cube--hit（见下方说明与 HeroCube.vue 模板） */
+.hero-cube__cube--visual {
+  pointer-events: none;
+}
+
+/* 命中面：与视觉面同朝向、同基准位置的透明面，关键是它不是 .hero-cube__push 的子节点，
+   推入 / 节拍的 translate3d 不会移动它——hover 命中几何必须独立于按压动画。
+   历史坑：命中面原先就在 push 层内，推入把面从指针下抽走后同一坐标命中相邻面，
+   active 在两个面之间高频交替（CDP 实测 ±2px 微抖 3.5s 翻转 64 次、is-pushed 来回写
+   160 次），推入 / 回弹过渡被反复打断，肉眼就是小方块狂抖。透明背景仍可命中：
+   对 HTML 元素 pointer-events:auto 时整个 border box 都参与 hit-test */
+.hero-cube__cube--hit {
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  transition: none;
+}
+
 /* 悬停高亮面：改用主题的亮青柠（原来是红色，与新的强调色不统一） */
 .hero-cube__cube.is-hot {
   background: rgba(200, 245, 96, 0.92);
@@ -1154,6 +1173,260 @@
   #VPContent .VPHero.has-image .text,
   #VPContent .VPHero.has-image .tagline {
     margin: 0;
+  }
+}
+
+/* ---------- 首页 hero 立方体联动文案（home-hero-info 插槽：默认文案 ↔ 专题卡片信息） ----------
+   注意：插槽内容由 HeroTopicInfo.vue 渲染，VPHero.vue 的 <style scoped>（heading flex、
+   name/text/tagline 的字号行高 margin、clip 渐变裁剪等）不会作用到插槽内 DOM，
+   因此这里在 .hero-info 命名空间内等价补齐一份默认排版，数值与 VitePress 1.6.4 VPHero 一致；
+   专题预览态（.hero-info--preview）只在 ≥960px 覆盖，因为立方体在 <960px 隐藏且状态会被清空。 */
+
+/* 双层叠放：默认层与预览层同占一个 grid 单元；stack 高度只由常驻在流内的默认层定义，
+   预览层绝对定位填满 stack、不参与 grid 行高计算——即使预览三行内容高于默认层
+   （宽视口下 56px 双行标题 + 22px 三行描述 + 12px 双间距，实测 1920 达 279px），
+   也只在 hero 下方留白区内溢出，hover 切换永不顶动 .home-columns 与右侧立方体。
+   历史上曾靠「行高取两层最大值 + 预览内容恰好 ≤276」隐式保证零跳动，间距调到 12px
+   后在 ≥1600 视口被突破（stack 278/279、专栏区下移 2~3px），故改为结构性隔离。 */
+.hero-info-stack {
+  display: grid;
+  position: relative;
+}
+
+.hero-info-stack > .hero-info {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.hero-info-stack > .hero-info--preview {
+  position: absolute;
+  inset: 0;
+}
+
+/* 默认层 → 预览态：默认层淡出并轻微上移；visibility 延迟到淡出结束后再隐藏，
+   显示预览层时（stack 带 is-preview，下列隐藏选择器不匹配）无延迟立即生效 */
+.hero-info--default {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease,
+    visibility 0s;
+}
+
+.hero-info-stack.is-preview .hero-info--default {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease,
+    visibility 0s linear 0.14s;
+}
+
+/* 预览层在非预览态延迟隐藏，给内部 keyed Transition 的离场淡出留出时间；
+   同时 visibility:hidden 让隐藏层不进入无障碍树、不参与命中测试 */
+.hero-info-stack:not(.is-preview) .hero-info--preview {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.16s;
+}
+
+/* 预览层内部「专题 A → 专题 B」切换：mode="out-in" 先淡出旧专题再淡入新专题，三行整体动画 */
+.hero-info-swap-enter-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+
+.hero-info-swap-leave-active {
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+
+.hero-info-swap-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.hero-info-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-info--default,
+  .hero-info-stack.is-preview .hero-info--default {
+    transition: opacity 0.12s linear;
+    transform: none;
+  }
+
+  .hero-info-swap-enter-active,
+  .hero-info-swap-leave-active {
+    transition: opacity 0.12s linear;
+  }
+
+  .hero-info-swap-enter-from,
+  .hero-info-swap-leave-to {
+    transform: none;
+  }
+}
+
+/* ---- 默认态基础排版：镜像 VPHero scoped（<640px 档） ---- */
+#VPContent .VPHero .hero-info .heading {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+#VPContent .VPHero .hero-info .name,
+#VPContent .VPHero .hero-info .text {
+  width: fit-content;
+  max-width: 392px;
+  margin: 0 auto;
+  letter-spacing: -0.4px;
+  line-height: 40px;
+  font-size: 32px;
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+
+#VPContent .VPHero .hero-info .tagline {
+  max-width: 392px;
+  margin: 0 auto;
+  padding-top: 8px;
+  line-height: 28px;
+  font-size: 18px;
+  font-weight: 500;
+  white-space: pre-wrap;
+  color: var(--vp-c-text-2);
+}
+
+@media (min-width: 640px) {
+  #VPContent .VPHero .hero-info .name,
+  #VPContent .VPHero .hero-info .text {
+    max-width: 576px;
+    line-height: 56px;
+    font-size: 48px;
+  }
+
+  #VPContent .VPHero .hero-info .tagline {
+    max-width: 576px;
+    padding-top: 12px;
+    line-height: 32px;
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 960px) {
+  #VPContent .VPHero .hero-info .name,
+  #VPContent .VPHero .hero-info .text {
+    margin: 0;
+    line-height: 64px;
+    font-size: 56px;
+  }
+
+  #VPContent .VPHero .hero-info .tagline {
+    margin: 0;
+    line-height: 36px;
+    font-size: 24px;
+  }
+}
+
+/* ≤959px 撤销 has-image 的居中（与上方立方体隐藏块同一左对齐口径）。
+   选择器多加 .has-image 提升特异性，压过基础档的 margin: 0 auto */
+@media (max-width: 959px) {
+  #VPContent .VPHero.has-image .hero-info .name,
+  #VPContent .VPHero.has-image .hero-info .text,
+  #VPContent .VPHero.has-image .hero-info .tagline {
+    margin: 0;
+  }
+}
+
+/* ---- 专题预览态（仅 ≥960px 桌面端可达；立方体在 <960px 隐藏且状态会被清空）----
+   设计原则：尽可能 1:1 还原默认 Hero 的三行视觉，而不是另起一套「小卡片」字号。
+   - 标题：字号 / 行高 / 字重 / 字距直接沿用上方默认镜像（≥960 为 56/64/700/-0.4px），
+     配色复刻 Hero name 翻卡正面 .f2f-hero-front 的青柠纸片（#c8f560 底 + #17210d 字，
+     明暗主题一致的硬编码品牌色）。标题是 inline 元素 + box-decoration-break:clone，
+     折成几行就出现几片各自 hug 文字的芯片；外层 .hero-info__title-clip 负责 2 行硬裁切；
+   - 描述：对应默认 .text 的「第二行大标题」角色，改用 text-1 亮色 + 600 字重，
+     仅因专题描述是长句而把字号收敛到 clamp(18–22px)，最多 3 行截断；
+   - meta：对应默认 .tagline 角色，用 text-2 与 clamp(17–18px) 的 tagline 邻近字号。
+   关键 1：三行都不设固定 min-height，短内容自然收高，避免标题 / 描述下方留出整行空洞
+   （最早一版标题固定 2 行高、描述固定 3 行高，是 hover 时标题与描述间距过大的根因）。
+   关键 2：标题不能用「块级盒子 + 整块青柠底」做 2 行 clamp——长标题第二行只有几个字时
+   会留下一条横跨 576px 的空白绿条；必须让底色随每一行的行盒克隆（inline + clone）。
+   页面级零跳动仍由双层 grid 兜底：默认层恒高 276px，预览态最坏高度（2 行标题 128 +
+   4 + 3 行描述 99 + 12 + 1 行 meta 28 ≈ 271）小于 276，stack 高度不增长（CDP 实测）。 */
+@media (min-width: 960px) {
+  /* 标题裁切包裹：block 化并把高度锁在 2 个行高（2 × 64px），未来出现超长标题时硬裁切，
+     不允许预览态撑高 stack 顶动下方卡片；当前 23 个专题标题最长 13.7em，均不触发裁切。
+     必写 font-size:56px：block 包裹层会生成一个继承外层 16px 的匿名 strut，若 strut 是
+     16px 而内层 .name 是 56px，两者按各自字体度量对齐基线，行盒会从 64px 被撑到 79px
+     （单行标题下方白多 15px 空洞；双行标题步进 79px、第二行被 128px 裁切且与描述重叠）。
+     包裹层字号 / 行高与 .name 完全一致后，strut 与标题同度量，行盒步进严格回到 64px。 */
+  #VPContent .VPHero .hero-info.hero-info--preview .hero-info__title-clip {
+    display: block;
+    max-width: 576px;
+    font-size: 56px;
+    line-height: 64px;
+    max-height: 128px;
+    overflow: hidden;
+  }
+
+  /* 标题本体：与默认 Hero name 同款青柠纸片，按行克隆。
+     选择器保留 #VPContent + .hero-info.hero-info--preview + .name.clip 的特异性
+     （1 个 id + 5 个 class），压过 custom.css 前文 #VPContent .VPHero .name
+     的透明底 / 墨绿 -webkit-text-fill-color 翻卡基座样式。
+     注意 display 必须是 inline（不能是 -webkit-box / inline-block），
+     box-decoration-break:clone 才会让每个行片段各自带底色与内边距。 */
+  #VPContent .VPHero .hero-info.hero-info--preview .name.clip {
+    display: inline;
+    margin: 0;
+    padding: 0 6px;
+    white-space: normal;
+    background: #c8f560;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    -webkit-text-fill-color: #17210d;
+    color: #17210d;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* 描述：hero 第二行（.text）的长文收敛版；与标题同处 h1.heading，
+     margin-top 与下方 .tagline 的 12px 保持同一垂直节奏（标题→描述 = 描述→meta = 12px） */
+  #VPContent .VPHero .hero-info.hero-info--preview .text {
+    display: -webkit-box;
+    width: 100%;
+    max-width: 576px;
+    margin: 12px 0 0;
+    overflow: hidden;
+    font-size: clamp(18px, 1.5vw, 22px);
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0;
+    white-space: normal;
+    color: var(--vp-c-text-1);
+    -webkit-text-fill-color: var(--vp-c-text-1);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  /* meta：hero 第三行 tagline 角色；比默认 24px 略收敛，承载「x 个部分 · xx 篇文章」 */
+  #VPContent .VPHero .hero-info.hero-info--preview .tagline {
+    max-width: 576px;
+    margin: 12px 0 0;
+    padding-top: 0;
+    font-size: clamp(17px, 1.1vw, 18px);
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: 0;
+    color: var(--vp-c-text-2);
   }
 }
 
