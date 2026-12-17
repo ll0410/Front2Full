@@ -103,7 +103,7 @@ apps/site/manual/<column>/<topic>/
 - 每篇文章需要包含 Frontmatter，并在正文首行手写一级标题。
 - 迁移外部内容时必须确认转载权限，并保留 `source` 来源信息。
 
-新增或迁移专题前，请阅读 [专题导入规范](docs/专题导入规范.md)。
+新增或迁移专题前，请阅读 [专题导入规范](docs/import.md)。
 
 ## Vue 组件库实践
 
