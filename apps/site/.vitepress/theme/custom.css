@@ -796,14 +796,16 @@
   pointer-events: none;
 }
 
-/* 难度选择：纵向两行菜单（菜鸟 / 基拉）。
-   两列网格——第 1 列是滑动游标「难度 + 箭头」的轨道，第 2 列是模式名；
+/* 难度选择：纵向两行菜单（战力不详 / 遇强则强）。
+   两列网格——第 1 列是与箭头等宽的滑动游标轨道，第 2 列是模式名；
    模式按钮跨满两列并以左内边距把文字压回第 2 列，使整行（含游标列）都是点击热区。
-   行高 / 行距固定为变量，游标位移 = 一个行高 + 一个行距，纯 CSS 即可对齐，无需 JS 测量。 */
+   行高 / 行距固定为变量，游标位移 = 一个行高 + 一个行距，纯 CSS 即可对齐，无需 JS 测量。
+   游标列宽必须等于箭头宽（10px）：早期该列承载「难度 + 箭头」，文案删除后若仍保留
+   50px 宽轨道，左侧死空 + 不对称的右 padding 会把可见的「箭头 + 文案」整体挤偏画布中心。 */
 .hero-game-start__modes {
   --mode-row-h: 34px;
   --mode-row-gap: 12px;
-  --mode-cursor-w: 50px;
+  --mode-cursor-w: 10px;
   --mode-col-gap: 12px;
   display: grid;
   grid-template-columns: var(--mode-cursor-w) auto;
@@ -816,7 +818,7 @@
 }
 
 /* 滑动游标：跨越两行的 grid 项，自身只有一行高并顶对齐；
-   挂 --kira 修饰类时平移一个行高 + 行距到第二行（菜鸟是默认位置，无需修饰类） */
+   挂 --kira 修饰类时平移一个行高 + 行距到第二行（第一行 rookie 为默认位置，无需修饰类） */
 .hero-game-start__cursor {
   position: relative;
   z-index: 1;
@@ -826,7 +828,6 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
   height: var(--mode-row-h);
   color: var(--vp-c-text-2);
   pointer-events: none;
@@ -836,14 +837,6 @@
 
 .hero-game-start__cursor--kira {
   transform: translateY(calc(var(--mode-row-h) + var(--mode-row-gap)));
-}
-
-.hero-game-start__cursor-label {
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
-  line-height: 1;
-  letter-spacing: 0.18em;
-  white-space: nowrap;
 }
 
 /* 箭头是装饰图形而非文字：颜色走 --f2f-brand-vivid（浅色 #a3d600 / 深色 #c8f560） */
@@ -862,7 +855,10 @@
   align-items: center;
   height: var(--mode-row-h);
   margin: 0;
-  padding: 0 14px 0 calc(var(--mode-cursor-w) + var(--mode-col-gap));
+  /* 左内边距 = 箭头列 + 列间距，把文字压到第 2 列。右侧 padding 必须为 0：
+     按钮跨满网格两列，若右侧再留 padding，网格盒会宽于可见的「箭头 + 文案」，
+     父级 flex 居中盒子后，可见组合反而偏向画布左侧。 */
+  padding: 0 0 0 calc(var(--mode-cursor-w) + var(--mode-col-gap));
   border: 0;
   border-radius: 8px;
   appearance: none;
@@ -874,15 +870,13 @@
   letter-spacing: 0.22em;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
+  /* hover 仅允许文字颜色过渡，背景始终透明（不做底色反馈） */
+  transition: color 0.2s ease;
 }
 
-/* hover 只给浅底 + 文字提亮，与选中态（纯青柠文字、无底色）分离 */
+/* hover 只做文字提亮，不加背景底；整行按钮仍是跨两列的点击热区 */
 .hero-game-start__mode:hover {
   color: var(--vp-c-text-1);
-  background: var(--vp-c-gray-soft);
 }
 
 .hero-game-start__mode:focus-visible {
