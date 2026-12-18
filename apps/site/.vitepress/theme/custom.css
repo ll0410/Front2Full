@@ -228,7 +228,11 @@
   background: var(--f2f-hero-back-bg);
   color: var(--f2f-hero-back-fg);
   -webkit-text-fill-color: var(--f2f-hero-back-fg);
-  font-size: 17px;
+  /* 背面只有版本号，字号按正面 .name 字号（32/48/56 三档）的 0.54 倍派生：
+     版本号行宽约为自身字号的 4em，而 FEAT 正面盒宽约 2.31 个 name em，
+     0.54 × 4 ≈ 2.16em < 2.31em，三档断点下都留有余量且随断点自动放大，
+     不要再写死 px 媒体查询（旧值 15/17/22 是按更长的旧站名 + GitHub 行校准的） */
+  font-size: 0.54em;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
@@ -272,19 +276,11 @@
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 0.4em;
-  /* .name 的 64px 行高会以计算长度继承进背面；版本行内部统一 1em 度量，
-     让 GitHub 字样与逐位数字在 flex 居中下严格对齐 */
+  /* .name 的行高会继承进背面；版本行内部统一 1em 度量，让逐位数字在 flex 居中下严格对齐 */
   line-height: 1;
   color: var(--f2f-hero-back-fg);
   -webkit-text-fill-color: currentColor;
   transition: color 0.16s ease;
-}
-
-/* 图标继承字色，随填充一起从压深青柠过渡到墨绿 */
-#VPContent .VPHero .name .f2f-hero-gh {
-  display: block;
-  flex: none;
 }
 
 /* 字色同样用 animation + both，保证填充到位前文字一定还是压深青柠 */
@@ -311,8 +307,6 @@
 #VPContent .VPHero .name .f2f-ver {
   display: inline-flex;
   align-items: center;
-  /* 外层 gap:0.4em 是给图标 ↔ 文字的间距；GitHub 与版本号之间收回到接近普通空格 */
-  margin-left: -0.12em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -344,23 +338,15 @@
   line-height: 1;
 }
 
-@media (min-width: 960px) {
-  #VPContent .VPHero .name .f2f-hero-back {
-    font-size: 22px;
-  }
-}
-
-/* 手机档（与 .hero-info .name 的 <640px / 32px 字号断点对齐）：
-   翻卡是 absolute inset:0，背面宽度被正面「Front2Full」在 32px 下锁死在约 148px，
-   而 17px 的「GitHub 0.1.101」行宽约 149.5px——flex 子项 .f2f-hero-ver 自身会被
-   flex-shrink 压进盒子（其 getBoundingClientRect 不溢出），但内部 flex:none 的
-   图标 / 数字窗口依旧溢出，最终被背面 overflow:hidden 裁掉左图标与末位数字。
-   降到 15px 后行宽约 142px，两侧各留约 3px。滚动带位移全部用 em，随字号自适应。 */
-@media (max-width: 639px) {
-  #VPContent .VPHero .name .f2f-hero-back {
-    font-size: 15px;
-  }
-}
+/* 背面字号不再按断点写死 px：.f2f-hero-back 用 font-size:0.54em 随 .name 的
+   32/48/56px 三档自动派生（约 17/26/30px），滚动带位移全部用 em，随字号自适应。
+   踩坑：旧背面是「GitHub 图标 + GitHub 文字 + 版本号」，15/17/22px 三档是按当时更长的
+   站名（Front2Full/F2FULL，正面盒宽约 148px）逐档校准的；站名缩短为 FEAT 后正面盒宽
+   随字数缩到约 2.31em（375/768/1280 下仅约 74/111/130px），旧行在所有断点都溢出，
+   且 flex 子项自身会被 flex-shrink 压进盒子（getBoundingClientRect 不溢出），但内部
+   flex:none 的图标/数字窗口照样溢出，最终被背面 overflow:hidden 裁掉首尾。
+   规矩：翻卡正反面共用同一盒宽，站名或背面内容增减后必须重新按实测盒宽校核字号，
+   优先用相对 .name 字号的 em 比率让其随断点自适应，不要沿用旧站名长度下的 px 经验值。 */
 
 /* 导航品牌由 Canvas 绘制。原 Logo 不占布局，原文字保留尺寸与无障碍语义，
    在 Canvas 完成首帧后只做视觉隐藏，因此滚动动画不会推动右侧菜单 */
@@ -398,7 +384,7 @@
   .VPNavBar .content-body > .VPNavBarMenu {
     order: -1;
     flex-grow: 1;
-    padding-left: 24px;
+    padding-left: 12px;
   }
 
   .VPNavBar .content-body > .VPNavBarSearch {
@@ -408,7 +394,7 @@
 
 @media (min-width: 960px) {
   .VPNavBar .content-body > .VPNavBarMenu {
-    padding-left: 32px;
+    padding-left: 16px;
   }
 }
 
