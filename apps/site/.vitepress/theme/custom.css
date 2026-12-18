@@ -362,16 +362,32 @@
   }
 }
 
-/* logo 原图为深色，暗色模式下反转让其在深色导航栏上可见 */
-.dark .VPNavBarTitle .logo {
-  filter: invert(1);
+/* 导航品牌由 Canvas 绘制。原 Logo 不占布局，原文字保留尺寸与无障碍语义，
+   在 Canvas 完成首帧后只做视觉隐藏，因此滚动动画不会推动右侧菜单 */
+.VPNavBarTitle .title {
+  position: relative;
 }
 
-/* 站点名称「F2FULL」文字：1px 同色描边 + 20px 字号。
-   只命中标题锚点内的文字 span，不影响旁边的 logo；描边色跟随正文变量自动适配明暗 */
+.VPNavBarTitle .title > .logo {
+  display: none;
+}
+
 .VPNavBarTitle .title > span {
   -webkit-text-stroke: 1px var(--vp-c-text-1);
   font-size: 20px;
+}
+
+.VPNavBarTitle .title.nav-brand-canvas-ready > span {
+  opacity: 0;
+}
+
+.nav-brand-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* ---------- 导航栏：专题菜单与搜索框互换位置 ---------- */

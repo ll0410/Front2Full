@@ -5,6 +5,7 @@ import DocBreadcrumb from './components/DocBreadcrumb.vue'
 import NavGameEntry from './components/NavGameEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
 import NavTitleLink from './components/NavTitleLink.vue'
+import NavBrandCanvas from './components/NavBrandCanvas.vue'
 import HomeColumns from './components/HomeColumns.vue'
 import HeroCube from './components/HeroCube.vue'
 import HeroTopicInfo from './components/HeroTopicInfo.vue'
@@ -19,6 +20,7 @@ export default {
   Layout: () =>
     h(DefaultTheme.Layout, null, {
       'doc-before': () => h(DocBreadcrumb),
+      'nav-bar-title-after': () => h(NavBrandCanvas),
       // 挂在布局末尾的纯行为组件：游戏入口，以及首页标题点击切换主题
       'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink)],
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）
