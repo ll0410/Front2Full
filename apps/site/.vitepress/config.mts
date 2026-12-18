@@ -52,7 +52,7 @@ function renderVersionNumber(version: string): string {
 
 export default defineConfig({
   lang: 'zh-CN',
-  title: 'F2FULL',
+  title: 'FEAT',
   description: 'The Full-stack Development Manual',
   base,
   vite: {

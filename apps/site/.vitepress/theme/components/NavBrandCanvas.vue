@@ -139,7 +139,7 @@ function setupCanvas() {
   context.font = textFont
 
   let x = 0
-  letters = Array.from(titleText.textContent?.trim() || 'F2FULL').map(char => {
+  letters = Array.from(titleText.textContent?.trim() || 'FEAT').map(char => {
     const letterWidth = context!.measureText(char).width
     const metric = { char, x, width: letterWidth }
     x += letterWidth
