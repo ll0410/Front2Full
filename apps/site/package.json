@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "vitepress dev --port 5173",
-    "build": "vitepress build",
+    "build": "NODE_OPTIONS=--max-old-space-size=8192 vitepress build",
     "preview": "vitepress preview --port 4173"
   },
   "devDependencies": {
