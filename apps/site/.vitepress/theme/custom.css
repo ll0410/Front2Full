@@ -1566,7 +1566,7 @@
 .vp-doc ul.home-column__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1696,7 +1696,7 @@
 .topic-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px;
 }
 
 /* ---------- 专栏首页：名称 / 描述居中，卡片区拉开层次 ----------
@@ -1704,8 +1704,8 @@
    vp-doc 内 markdown 内容还包了一层匿名 div，h1 / p 需下钻一层用子选择器，
    避免影响将来正文里可能出现的嵌套元素。
    卡片区与上方描述原间距只有描述段落的 margin-bottom 16px（.topic-section 无外边距）；
-   这里给 .topic-section 加 margin-top:40px，与段落 margin-bottom 折叠后取 40px，
-   让「名称 + 描述」和「卡片区」有清晰的区块划分。 */
+   这里给 .topic-section 加 margin-top:80px，与段落 margin-bottom 折叠后取 80px
+   （为原先 40px 间距的 2 倍），让「名称 + 描述」和「卡片区」有清晰的区块划分。 */
 #VPContent .VPDoc .vp-doc:has(.topic-grid) > div > h1,
 #VPContent .VPDoc .vp-doc:has(.topic-grid) > div > p {
   text-align: center;
@@ -1727,7 +1727,7 @@
 }
 
 #VPContent .VPDoc .vp-doc:has(.topic-grid) .topic-section {
-  margin-top: 40px;
+  margin-top: 80px;
 }
 
 /* ---------- 文档页面包屑 ---------- */
