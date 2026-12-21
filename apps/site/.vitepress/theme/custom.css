@@ -1643,9 +1643,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 26px;
   color: var(--f2f-card-title);
   transition: color var(--f2f-hover-duration) var(--f2f-hover-ease);
 }
@@ -1711,10 +1711,10 @@
   text-align: center;
 }
 
-/* 专栏名称放大到 56px（行高 64px，与首页 Hero 站名同档），确立区块主标题层级 */
+/* 专栏名称放大到 50px（行高 58px，接近首页 Hero 站名档位），确立区块主标题层级 */
 #VPContent .VPDoc .vp-doc:has(.topic-grid) > div > h1 {
-  font-size: 56px;
-  line-height: 64px;
+  font-size: 50px;
+  line-height: 58px;
 }
 
 /* 弱化标题下的专栏描述：降为主文字色之外的次级色，字号 / 行高与专题卡片描述
