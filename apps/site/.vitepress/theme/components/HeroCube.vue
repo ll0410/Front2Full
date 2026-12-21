@@ -219,13 +219,11 @@ function isInsideCube(event: PointerEvent) {
   return dx * dx + dy * dy <= radius * radius
 }
 
-// 磁吸倾斜：指针在立方体范围内时，整体角度朝指针方向轻微偏转
-// 透视只有 232px，倾斜会把近端面的 z 推向 232px 成倍放大，角度超过 10° 容易冒出灰条
-const TILT_MAX = 9
-// 指针偏移达到 2 × 根节点宽度时角度打满，比 hover 保持范围（3 ×）略小，更跟手
-const TILT_RADIUS = 2
+// 磁吸倾斜：指针一进入视口，整体角度就朝指针方向偏转
+// 透视只有 232px，倾斜过大容易冒出灰条，上限实测控制在 24°
+const TILT_MAX = 24
 // 每帧向目标角度逼近的比例，形成轻微滞后的磁吸感
-const TILT_EASE = 0.12
+const TILT_EASE = 0.18
 
 let tiltX = 0
 let tiltY = 0
@@ -258,25 +256,31 @@ function startTiltLoop() {
   if (!tiltFrame) tiltFrame = requestAnimationFrame(tiltTick)
 }
 
-// 指针相对立方体中心的位置 → 目标倾斜角；超出磁吸半径时归零
+// 指针相对立方体中心的位置 → 目标倾斜角。
+// 满幅范围取立方体中心到指针所在方向视口边缘距离的一半：指针在视口内任意位置都跟随，
+// 越过一半距离即达到 TILT_MAX，避免指针在常见区域内倾角过小而看不出跟随。
 function trackTilt(event: PointerEvent) {
   const rect = rootEl.value?.getBoundingClientRect()
   if (!rect) return
 
-  const dx = event.clientX - (rect.left + rect.width / 2)
-  const dy = event.clientY - (rect.top + rect.height / 2)
-  const radius = rect.width * TILT_RADIUS
+  const centerX = rect.left + rect.width / 2
+  const centerY = rect.top + rect.height / 2
+  const dx = event.clientX - centerX
+  const dy = event.clientY - centerY
+  const spanX = (dx < 0 ? centerX : window.innerWidth - centerX) * 0.5
+  const spanY = (dy < 0 ? centerY : window.innerHeight - centerY) * 0.5
+  const nx = Math.max(-1, Math.min(1, dx / Math.max(1, spanX)))
+  const ny = Math.max(-1, Math.min(1, dy / Math.max(1, spanY)))
+  // 指针在右 → 右侧面朝观察者转出；指针在下 → 底面朝观察者转出
+  targetTiltY = -nx * TILT_MAX
+  targetTiltX = ny * TILT_MAX
+  startTiltLoop()
+}
 
-  if (dx * dx + dy * dy > radius * radius) {
-    targetTiltX = 0
-    targetTiltY = 0
-  } else {
-    const nx = Math.max(-1, Math.min(1, dx / radius))
-    const ny = Math.max(-1, Math.min(1, dy / radius))
-    // 指针在右 → 右侧面朝观察者转出；指针在下 → 底面朝观察者转出
-    targetTiltY = -nx * TILT_MAX
-    targetTiltX = ny * TILT_MAX
-  }
+// 指针离开视口时回正
+function resetTilt() {
+  targetTiltX = 0
+  targetTiltY = 0
   startTiltLoop()
 }
 
@@ -322,13 +326,11 @@ function onPointerMove(event: PointerEvent) {
   playDing()
 }
 
-// hover 状态不复位：指针仍落在立方体范围内（面片从指针下滑走）时保持推入与红色
+// hover 状态不复位：指针仍落在立方体范围内（面片从指针下滑走）时保持推入与青柠高亮
+// 磁吸倾斜跟随的是整个视口，离开立方体不归零
 function onPointerLeave(event: PointerEvent) {
   if (isInsideCube(event)) return
   active.value = null
-  targetTiltX = 0
-  targetTiltY = 0
-  startTiltLoop()
 }
 
 // 面片滑走后可能不再触发根节点事件，这里兜底：指针移出立方体范围即复位
@@ -571,6 +573,7 @@ onMounted(() => {
   spinOffset.value = randomSpinOffset()
   introPhase.value = 'running'
   window.addEventListener('pointermove', onWindowPointerMove)
+  document.addEventListener('mouseleave', resetTilt)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
   // 立方体只在 ≥960px 显示：监听跨断点清空联动状态，预取也只在桌面视口做，避免移动端白下载 5MB
@@ -583,6 +586,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onWindowPointerMove)
+  document.removeEventListener('mouseleave', resetTilt)
   window.removeEventListener('pointerdown', unlockAudio)
   window.removeEventListener('keydown', unlockAudio)
   desktopMql?.removeEventListener('change', onDesktopQueryChange)
