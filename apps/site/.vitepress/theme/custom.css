@@ -94,6 +94,8 @@
   --f2f-card-radius: 12px;
   --f2f-card-border: var(--vp-c-border);
   --f2f-card-bg: var(--vp-c-bg-soft);
+  /* 专题卡片标题色：浅色下保持墨绿主文字色 */
+  --f2f-card-title: #17210d;
   /* 浅色模式下 hover 反转为参考站的深色画布卡片 */
   --f2f-card-bg-hover: #111214;
   --f2f-card-hover-title: #f5f6f2;
@@ -159,6 +161,9 @@
 
   /* 深色下 hero 标题直接用亮青柠 → 淡紫 */
   --vp-home-hero-name-background: linear-gradient(30deg, #c8f560, #b9a6ff);
+
+  /* 深色下卡片标题提亮到纯白，与次级色的描述拉开对比度 */
+  --f2f-card-title: #ffffff;
 
   /* 深色模式下 hover 反转为亮青柠卡片，文字改用墨绿 */
   --f2f-card-bg-hover: #c8f560;
@@ -1638,10 +1643,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 24px;
-  color: var(--vp-c-text-1);
+  line-height: 28px;
+  color: var(--f2f-card-title);
   transition: color var(--f2f-hover-duration) var(--f2f-hover-ease);
 }
 
@@ -1651,7 +1656,7 @@
   padding-top: 8px;
   overflow: hidden;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 24px;
   color: var(--vp-c-text-2);
   -webkit-box-orient: vertical;
@@ -1706,10 +1711,17 @@
   text-align: center;
 }
 
+/* 专栏名称放大到 56px（行高 64px，与首页 Hero 站名同档），确立区块主标题层级 */
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > h1 {
+  font-size: 56px;
+  line-height: 64px;
+}
+
 /* 弱化标题下的专栏描述：降为主文字色之外的次级色，字号 / 行高与专题卡片描述
-   对齐（14px / 24px），避免和 h1 抢视觉重心 */
+   对齐（14px / 24px），字重 500，避免和 h1 抢视觉重心 */
 #VPContent .VPDoc .vp-doc:has(.topic-grid) > div > p {
   font-size: 14px;
+  font-weight: 500;
   line-height: 24px;
   color: var(--vp-c-text-2);
 }
@@ -1799,11 +1811,6 @@
 
   .topic-card {
     --f2f-card-pad: 16px;
-  }
-
-  .topic-card__title {
-    font-size: 15px;
-    line-height: 22px;
   }
 
   .topic-card__desc {
