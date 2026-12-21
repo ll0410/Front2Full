@@ -68,10 +68,10 @@
 
 | 参数 | 当前值 | 与 `--w` 的关系 | 说明 |
 | --- | --- | --- | --- |
-| `--w` | `50px` | 基准 | 单个小立方体边长，也是宿主盒子的宽高；**必须取偶数**，否则透视原点、cell 偏移、面偏移落在半像素上 |
-| `--g` | `7px` | ≈ `--w / 7` | 立方体之间的间隙 |
-| `--t` | `calc(--w + --g)` | — | 网格步长（相邻立方体中心距，当前 57px） |
-| `perspective` | `232px` | ≈ `--w × 4.6` | 近端放大倍数 = 透视距离 / (透视距离 − 立方体半径约 142px)；`169px` 时约 5.8 倍，会把近端面的 1px 边框放大成灰条 |
+| `--w` | `44px` | 基准 | 单个小立方体边长，也是宿主盒子的宽高；**必须取偶数**，否则透视原点、cell 偏移、面偏移落在半像素上 |
+| `--g` | `6px` | ≈ `--w / 7` | 立方体之间的间隙 |
+| `--t` | `calc(--w + --g)` | — | 网格步长（相邻立方体中心距，当前 50px） |
+| `perspective` | `204px` | ≈ `--w × 4.6` | 近端放大倍数 = 透视距离 / (透视距离 − 立方体半径约 125px)；`169px` 时约 5.8 倍，会把近端面的 1px 边框放大成灰条 |
 | 边框 | `1px solid #0002` | ≈ `--w × 0.018` | 极细描边，黑色约 13% 透明度；必须用整数像素，`0.5px` 会在倾斜面上走次像素抗锯齿并闪缩出轮廓外细线 |
 
 **调整尺寸时四个值必须同步缩放**：只改 `--w` 会让透视变平（间隙过密、边框过粗），看起来与原始组件不一致。
@@ -145,7 +145,7 @@
 - hover 音效与音频解码共用同一个 `AudioContext`；组件卸载时暂停音频、取消动画帧、关闭上下文。
 - 自转只运行在 27 个 cell 上；162 个面不再永久运行 `hue-rotate` 滤镜动画，也不使用 `backdrop-filter`，避免透明面产生无效滤镜绘制和 3D 运动时的背景重复采样。各面保留透明底色与边框，DOM 数量不变。
 - 入场动画同样只作用在单层 `.hero-cube__intro`（一个 `div`，内部仍是同样的 27 个 cell），没有逐 cell 的额外动画，也不给它加 `will-change`。
-- 不要在 27 个 `.hero-cube__cell` 上加 `will-change: transform`：根节点只有 56px，配合短透视会把 3D 内容放大多倍，每个 cell 单独成层后光栅面积可达上千像素见方，27 层叠加会耗尽分块显存，桌面 Chrome 上出现大片未栅格化的灰色矩形。合成层只能提升到 `.hero-cube` 根节点这一层。
+- 不要在 27 个 `.hero-cube__cell` 上加 `will-change: transform`：根节点只有 44px，配合短透视会把 3D 内容放大多倍，每个 cell 单独成层后光栅面积可达上千像素见方，27 层叠加会耗尽分块显存，桌面 Chrome 上出现大片未栅格化的灰色矩形。合成层只能提升到 `.hero-cube` 根节点这一层。
 - 推入位移独立在 `.hero-cube__push`（每 cell 一个，共 27 个）：过渡只插值一个纯平移矩阵，面片保持静态朝向；162 个面同时插值完整 3D 变换再叠加父级自转，是桌面 Chrome 残留像素的另一条来源。
 
 ## 9. 修改指南
@@ -158,7 +158,7 @@
 | 调整推入时长 | 改 `.hero-cube__push.is-pushed` 的 `0.3s` |
 | 调整复位时长与回弹 | 改基础 `transition` 里 `transform` / `background` 的 `0.3s`；回弹幅度由 `cubic-bezier(0.34, 1.56, 0.64, 1)` 的第二个值（>1 的过冲）决定，去掉回弹把它换成 `ease` 即可 |
 | 调整 hover 范围 | 改组件 `isInsideCube` 里的 `rect.width * 3`（覆盖旋转投影所需半径约为根节点宽度的 3 倍） |
-| 调整磁吸倾斜幅度 | 改组件 `TILT_MAX`（当前 `24`，单位度）；根节点透视 `232px`，实测 `24°` 下无灰条/细线，再往上需重新截图确认近端面边框 |
+| 调整磁吸倾斜幅度 | 改组件 `TILT_MAX`（当前 `24`，单位度）；根节点透视 `204px`，实测 `24°` 下无灰条/细线，再往上需重新截图确认近端面边框 |
 | 调整磁吸范围与跟手速度 | 磁吸跟随整个视口，角度按「指针相对立方体中心的偏移 / 该方向到视口边缘距离的一半」归一化（越过一半距离即打满），改跟手速度调整 `TILT_EASE`（当前 `0.18`，越大越跟手、越小越飘） |
 | 调整入场旋转速度与刹车手感 | 改 `.hero-cube.is-intro .hero-cube__intro` 的 `2s`（只改速度）与 `cubic-bezier(0.2, 0.7, 0.25, 1)`（第二个值越大起转越猛，末段减速由后两个控制点决定，换成 `ease-out` 会更早开始减速，换回 `linear` 就变回匀速并突然停住） |
 | 换入场旋转的轴 | 改 `hero-cube-intro` 的 `rotateY`：`rotateX` 绕水平轴、`rotateZ` 绕正对相机的轴，原点不用动（`50% 50% calc(--w * -0.5)` 就是网格几何中心，三条轴都过这个点）；角度保持一整圈，转完才会回到原角度 |
@@ -199,7 +199,7 @@
 | 推入位移过渡不生效、只能瞬间跳变 | 以为是 `transition` 写法问题 | 面的 `transform` 同时被自转动画逐帧覆盖，过渡无从插值 | 自转放 cell、推入放 `.hero-cube__push`、面只保留静态朝向，过渡层只插值一个纯平移矩阵 |
 | 立方体轮廓外闪缩出现孤立细线 | 判断为「没提升合成层导致局部重绘」，于是给 27 个 cell 加 `will-change: transform` | 提升合成层的方向本身就是放大器：短透视下单层光栅面积可达上千像素见方 | 合成层只能提升到 `.hero-cube` 根节点；cell 与面一律不加 `will-change` |
 | 加 `will-change` 之后出现大片纯灰色矩形与灰色竖条（比原问题严重得多） | 继续在合成层上找原因 | 27 个 `preserve-3d` 合成层在短透视下把分块显存吃光，出现未栅格化的灰色分块 | 同上；同时把透视放宽，降低单层光栅面积 |
-| 面上出现与立方体脱节的灰色条带 | 认为是渲染残留，反复调整动画与图层 | `--w` 为奇数（55px）让透视原点、cell 偏移、面偏移全部落在半像素；短透视又把近端面的 1px 边框放大约 5.8 倍 | `--w` 必须取偶数（当前 50px）；边框必须是整数 `1px`，不能用 `0.5px`；`perspective` 不能短到放大倍数失控（当前 232px，约 2.6 倍） |
+| 面上出现与立方体脱节的灰色条带 | 认为是渲染残留，反复调整动画与图层 | `--w` 为奇数（55px）让透视原点、cell 偏移、面偏移全部落在半像素；短透视又把近端面的 1px 边框放大约 5.8 倍 | `--w` 必须取偶数（当前 44px）；边框必须是整数 `1px`，不能用 `0.5px`；`perspective` 不能短到放大倍数失控（当前 204px，约 2.6 倍） |
 | 入场自转看起来是绕着立方体一侧边缘公转、整个立方体在画面里游走，不是原地自转 | 直接照搬 `.hero-cube__tilt` 的 `transform-origin: 100% 100%`，以为立方体中心就在根节点右下角 | cell 关键帧里的 `--p` 含 `translate(-0.5w, -0.5w, -0.5w)`，网格几何中心实际落在根节点的 `(0.5w, 0.5w, -0.5w)`（中心 + 后退半个身位），右下角只是 cell 盒子自己的位置 | 绕立方体自身旋转的层，原点必须写 `50% 50% calc(var(--w) * -0.5)`；漏掉 z 偏移同样会变成绕前方一条轴公转 |
 | 量立方体几何中心时测出偏右下角约 43px，误判「中心在右下角」 | 以为 `animation: none` 等价于「停住」 | `animation: none` 把 keyframes 0% 里的 `--p` 位移一起干掉了，网格失去对齐位移才偏到右下角 | 要把动画停在某个角度只能用 `animation-play-state: paused` + `animation-delay: 0s`（保留 `--p`），不能用 `animation: none` 做静态测量 |
 | 接入 `home-hero-info` 插槽后，默认 Hero 文案的字号 / 行高 / margin 全部失联，退化成浏览器默认 h1/p 排版 | 以为插槽内容仍写在 VPHero 模板内，其 `<style scoped>` 会继续作用 | Vue scoped 样式靠 `[data-v-xxx]` 属性选择器生效；插槽 DOM 由**父级**（主题 `index.ts` 的渲染函数与 HeroTopicInfo 组件）提供，不带 VPHero 的 data-v 属性，VPHero 的 scoped 规则一条都匹配不到 | 替换 / 覆盖 VitePress 组件插槽时，必须在自己的命名空间（`.hero-info`）内自带一份默认排版镜像，数值对照所锁定 VitePress 版本（当前 1.6.4）的 `VPHero.vue`；不要假设插槽继承 scoped 样式，升级 VitePress 后要重新核对 |
@@ -380,7 +380,7 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 
 | 层 / 区域 | 实现 |
 | --- | --- |
-| 第一屏 | `.VPHero` 设为 `height: 100vh; height: 100svh`、`justify-content: flex-end`，`.container` 作为 100svh 底部区域、底部留白 `clamp(40px, 8vh, 88px)`；桌面端文案容器 `.main` 加宽为 `max-width: min(736px, calc(100% - 304px))` 把立方体栏推得更靠右（同时保证立方体栏 ≥304px 不溢出），`.main` 用 `align-self: center` 让文案容器在 `.container` 内垂直居中；3D 立方体在右侧 `.image-container` 内用 `justify-content: flex-end` + `padding-right: min(150px, calc(50% - 25px))` 右对齐容器右边缘（padding 预留网格视觉溢出量，窄栏时退化为居中），垂直仍居中并在 280px 盒内沉底 |
+| 第一屏 | `.VPHero` 设为 `height: 100vh; height: 100svh`、`justify-content: flex-end`，`.container` 作为 100svh 底部区域、底部留白 `clamp(40px, 8vh, 88px)`；桌面端文案容器 `.main` 加宽为 `max-width: min(736px, calc(100% - 304px))` 把立方体栏推得更靠右（同时保证立方体栏 ≥304px 不溢出），`.main` 用 `align-self: center` 让文案容器在 `.container` 内垂直居中；3D 立方体在右侧 `.image-container` 内用 `justify-content: flex-end` + `padding-right: min(132px, calc(50% - 22px))` 右对齐容器右边缘（padding 预留网格视觉溢出量，窄栏时退化为居中），垂直仍居中并在 280px 盒内沉底 |
 | 背景动画层 | `HeroBackground.vue`（`theme/components/HeroBackground.vue`），挂在 `home-hero-before` 插槽；`.hero-bg` 绝对定位 `top:0; left:0; width:100%; height:100svh; z-index:0; pointer-events:none`，画布下方为页面底色，上方叠上下渐隐 `.hero-bg__fade`；桌面端在片元着色器里于立方体周围挖出不规则透明区（`updateCubeMask` 把 `.hero-cube` 位置换算为 `uClearCenter`/`uClearScale` UV，边界由三层方向噪声按 `uClearSeed` 随机调制、边缘按 blockId 概率取舍；`<960px` 立方体隐藏时 `uClearActive=0` 让方块铺满首屏） |
 | 第二屏 | `VPHomeContent` 根节点 `.vp-doc.container` 设为 `position: relative; z-index: 1; min-height: 100svh; background: var(--vp-c-bg)`，从首屏底部开始排全部专栏 / 专题卡片（复用 `HomeColumns`，不改卡片交互） |
 
@@ -395,4 +395,4 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 - **主题适配**：颜色在运行时从 CSS 变量读取，不写死：背景 `--vp-c-bg`、强调色 `--f2f-hero-block-accent`、次要色 `--f2f-hero-block-secondary`（方块专用变量，明度高于正文强调色/文字色；未定义时回退 `--f2f-brand-vivid` / `--vp-c-text-1`）；`useData().isDark` 变化后在下一帧 rAF 重读（此时 html.dark 与 CSS 变量已更新），只改 uniform 不重建画布。深浅两套均以 `--f2f-hero-fade` 做渐变中段底色。
 - **性能 / 生命周期**：`ResizeObserver` 同步画布像素尺寸与 DPR；`IntersectionObserver` + `visibilitychange` 在离开首屏或标签页隐藏时停 rAF，回到首屏继续；卸载时删除 program/buffer 并 `loseContext`。WebGL 不可用时静默退回纯底色 + 渐隐层。
 
-**踩坑记录**：像素化 shader 的亮度判定必须用流体颜色 `(r+g+b)/3` 的均值（`#32F08C` → 0.562），曾误用感知亮度 0.674 并叠加 `-0.2` 的亮度后处理，前者会让方块铺满半屏、后者会让亮度永远达不到 0.87 阈值导致背景空白；参考站的 brightness 后处理并不作用于 pixelation 采样的流体纹理。另外 `.VPHero` 的 100svh 高度依赖其自带的 `margin-top: -nav-height`，不要去掉该负外边距，否则首屏会整体下移一个导航高度。移动端 `<960px` 时 `VPHero .container` 是纵向 flex，`align-items: flex-end` 必须只写在 `@media (min-width: 960px)` 里（桌面横向 flex 时它才控制纵向贴底）；若全局声明会把 `.main` 挤到右侧、文字块被压成内容宽度并右贴边（390 宽度下左侧留白 42px、右侧 24px，与导航 24px 左对齐不一致）。立方体背后挖空区域必须用 JS 按 `.hero-cube` 的 `getBoundingClientRect()` 计算中心和基准半径（视觉包围盒中心比根节点中心偏上约 `0.32 × 方块宽度`，实测 Cube 视觉范围约 285×304px，基准半径取 `5×` / `5.4×` 方块宽度），不能用固定百分比定位，宽屏 / 窄屏下立方体位置会随版心变化。透明区形状不能用 CSS `mask-image` 的椭圆（边缘太规则、像挖了个圆洞），应在片元着色器里按方向取三层 `noise` 调制边界半径（`cEdge = clamp(0.98 + 0.32*n1 + 0.13*n2 + 0.05*n3, 0.82, 1.34)`，下限 0.82 保证大于立方体包围盒归一化半径约 0.73），边缘过渡带用 `blockId` 随机取舍形成稀疏自然过渡，`uClearSeed` 每次加载随机生成使轮廓每次刷新不同。`HeroBackground` 先于 `VPHero` 挂载，首次定位需在 `onMounted` 的 `requestAnimationFrame` 里补算并重绘一次，并在 `resize()`（ResizeObserver）里同步更新。文案容器加宽时不能只写固定 `max-width: 736px`：960~1024px 窄桌面下会把 `.image` 栏挤到 177~224px，导致 `.image-bg` 与立方体视觉网格溢出产生横向滚动条；必须用 `min(736px, calc(100% - 304px))` 给立方体栏保留至少 304px（立方体视觉网格宽约 285px），并把 `.main` 的 `align-self: center` 与 `max-width` 都写在 `@media (min-width: 960px)` 内，移动端不受影响。立方体右对齐不能只给 `.hero-cube` 设 `margin-left: auto` / `flex-end`：根节点盒仅 56px，视觉网格向四周溢出单侧最多约 120px（悬停推入再 +56px），直接贴边会让网格冲出视口产生横向滚动条；必须在 `.image-container` 上加 `padding-right: min(150px, calc(50% - 25px))` 预留溢出量，其中 `50% - 25px`（25px 为根节点 --w 50px 的一半）保证 960~1100px 窄桌面栏宽仅 304px 时退化为原居中位置、不左移，更宽的栏才真正向右贴边。
+**踩坑记录**：像素化 shader 的亮度判定必须用流体颜色 `(r+g+b)/3` 的均值（`#32F08C` → 0.562），曾误用感知亮度 0.674 并叠加 `-0.2` 的亮度后处理，前者会让方块铺满半屏、后者会让亮度永远达不到 0.87 阈值导致背景空白；参考站的 brightness 后处理并不作用于 pixelation 采样的流体纹理。另外 `.VPHero` 的 100svh 高度依赖其自带的 `margin-top: -nav-height`，不要去掉该负外边距，否则首屏会整体下移一个导航高度。移动端 `<960px` 时 `VPHero .container` 是纵向 flex，`align-items: flex-end` 必须只写在 `@media (min-width: 960px)` 里（桌面横向 flex 时它才控制纵向贴底）；若全局声明会把 `.main` 挤到右侧、文字块被压成内容宽度并右贴边（390 宽度下左侧留白 42px、右侧 24px，与导航 24px 左对齐不一致）。立方体背后挖空区域必须用 JS 按 `.hero-cube` 的 `getBoundingClientRect()` 计算中心和基准半径（视觉包围盒中心比根节点中心偏上约 `0.32 × 方块宽度`，实测 Cube 视觉范围约 285×304px，基准半径取 `5×` / `5.4×` 方块宽度），不能用固定百分比定位，宽屏 / 窄屏下立方体位置会随版心变化。透明区形状不能用 CSS `mask-image` 的椭圆（边缘太规则、像挖了个圆洞），应在片元着色器里按方向取三层 `noise` 调制边界半径（`cEdge = clamp(0.98 + 0.32*n1 + 0.13*n2 + 0.05*n3, 0.82, 1.34)`，下限 0.82 保证大于立方体包围盒归一化半径约 0.73），边缘过渡带用 `blockId` 随机取舍形成稀疏自然过渡，`uClearSeed` 每次加载随机生成使轮廓每次刷新不同。`HeroBackground` 先于 `VPHero` 挂载，首次定位需在 `onMounted` 的 `requestAnimationFrame` 里补算并重绘一次，并在 `resize()`（ResizeObserver）里同步更新。文案容器加宽时不能只写固定 `max-width: 736px`：960~1024px 窄桌面下会把 `.image` 栏挤到 177~224px，导致 `.image-bg` 与立方体视觉网格溢出产生横向滚动条；必须用 `min(736px, calc(100% - 304px))` 给立方体栏保留至少 304px（立方体视觉网格宽约 285px），并把 `.main` 的 `align-self: center` 与 `max-width` 都写在 `@media (min-width: 960px)` 内，移动端不受影响。立方体右对齐不能只给 `.hero-cube` 设 `margin-left: auto` / `flex-end`：根节点盒仅 44px，视觉网格向四周溢出单侧最多约 106px（悬停推入再 +44px），直接贴边会让网格冲出视口产生横向滚动条；必须在 `.image-container` 上加 `padding-right: min(132px, calc(50% - 22px))` 预留溢出量，其中 `50% - 22px`（22px 为根节点 --w 44px 的一半）保证 960~1100px 窄桌面栏宽仅 304px 时退化为原居中位置、不左移，更宽的栏才真正向右贴边。
