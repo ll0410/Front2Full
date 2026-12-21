@@ -1482,6 +1482,33 @@
   }
 }
 
+/* ---------- 首页版心与顶部导航栏内容宽度对齐 ----------
+   导航栏内容盒口径（VitePress 1.6.4）：≥768px 时 .VPNavBar .wrapper 左右各留 32px，
+   .container 最大宽度 calc(var(--vp-layout-max-width) - 64px)（当前 1376px），
+   因此内容区宽度 = min(vw - 64px, 1376px)。默认 Hero 容器（1152px）与 VPHomeContent
+   的 .vp-doc.container（1280px 含 64px 内边距）都比它窄，宽屏下左右边缘相对导航缩进。
+   这里把首页两处版心统一到导航口径：
+   - Hero：水平 padding 32px，容器 max-width 1376px；
+   - VPHomeContent：容器 max-width 1440px（--vp-layout-max-width）且 border-box，
+     扣掉左右各 32px 内边距后内容区同样是 min(vw - 64px, 1376px)。
+   选择器带 #VPContent 以压过 VitePress 组件 scoped 的 .container[data-v-*] 规则。 */
+@media (min-width: 768px) {
+  #VPContent .VPHero {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  #VPContent .VPHero .container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+  }
+
+  #VPContent .VPHome .vp-doc.container {
+    padding-right: 32px;
+    padding-left: 32px;
+    max-width: var(--vp-layout-max-width);
+  }
+}
+
 /* ---------- 首页专栏区（卡片网格参考 pinia.vuejs.org 首页 features） ---------- */
 
 .home-columns {
