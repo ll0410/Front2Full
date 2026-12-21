@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { columns, topicPath } from './data/catalog'
 import { buildSidebar } from './utils/sidebar'
 import { appVersion } from './utils/version'
+import { localSearchAsyncPlugin } from './utils/localSearchAsync'
 
 // base 由环境变量 SITE_BASE 驱动：
 // - Cloudflare Pages（主站，根域名 *.pages.dev）不设该变量 → '/'
@@ -54,7 +55,8 @@ export default defineConfig({
       alias: {
         '@vcl/components': componentsEntry
       }
-    }
+    },
+    plugins: [localSearchAsyncPlugin()]
   },
   cleanUrls: true,
   // 首页 hero 大标题做成纸片翻卡：正面是站点名，背面只有自动版本号。
