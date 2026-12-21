@@ -1694,6 +1694,30 @@
   gap: 16px;
 }
 
+/* ---------- 专栏首页：名称 / 描述居中，卡片区拉开层次 ----------
+   用 :has(.topic-grid) 精确命中带专题卡片的专栏首页，不影响普通文档页。
+   vp-doc 内 markdown 内容还包了一层匿名 div，h1 / p 需下钻一层用子选择器，
+   避免影响将来正文里可能出现的嵌套元素。
+   卡片区与上方描述原间距只有描述段落的 margin-bottom 16px（.topic-section 无外边距）；
+   这里给 .topic-section 加 margin-top:40px，与段落 margin-bottom 折叠后取 40px，
+   让「名称 + 描述」和「卡片区」有清晰的区块划分。 */
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > h1,
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > p {
+  text-align: center;
+}
+
+/* 弱化标题下的专栏描述：降为主文字色之外的次级色，字号 / 行高与专题卡片描述
+   对齐（14px / 24px），避免和 h1 抢视觉重心 */
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > p {
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--vp-c-text-2);
+}
+
+#VPContent .VPDoc .vp-doc:has(.topic-grid) .topic-section {
+  margin-top: 40px;
+}
+
 /* ---------- 文档页面包屑 ---------- */
 
 .doc-breadcrumb {
@@ -1726,16 +1750,21 @@
 
 /* ---------- 响应式 ---------- */
 
-/* 专栏首页既没有侧边栏也没有目录，放开 VitePress 默认的 752px 正文上限，
-   版心与首页保持一致。选择器加上 #VPContent，用于压过 VitePress 组件样式里
-   带 [data-v-*] 的同等规则 */
+/* 专栏首页既没有侧边栏也没有目录，放开 VitePress 默认的 752px 正文上限。
+   版心与顶部导航栏内容宽度一致（与上方首页版心同一口径）：
+   .VPDoc 自身左右各留 32px，因此容器 max-width 取 calc(--vp-layout-max-width - 64px)
+   = 1376px，内容宽 = min(vw - 64px, 1376px)；同时去掉 .content 在 ≥960px 的
+   左右 32px padding（否则内容区会再缩 64px，宽屏下仅 1088px）。
+   选择器加上 #VPContent，用于压过 VitePress 组件样式里带 [data-v-*] 的同等规则 */
 @media (min-width: 960px) {
   #VPContent .VPDoc:not(.has-sidebar) .container {
-    max-width: 1152px;
+    max-width: calc(var(--vp-layout-max-width) - 64px);
   }
 
   #VPContent .VPDoc:not(.has-sidebar) .content {
     max-width: 100%;
+    padding-right: 0;
+    padding-left: 0;
   }
 }
 
