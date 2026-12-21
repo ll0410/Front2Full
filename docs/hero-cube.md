@@ -80,12 +80,12 @@
 
 | 场景 | 行为 |
 | --- | --- |
-| ≥960px | 立方体在 `.image-container`（高度撑满 hero 文案块）里 flex 居中；`#VPContent .VPHero.has-image .image-container { transform: none }` 去掉 VitePress 给 hero 配图的 `translate(-32px, -32px)` 视觉补偿，避免整体被抬高约 30px |
+| ≥960px | 立方体在 `.image-container`（固定高度 280px，内部 flex 居中）里静置，`.image` 作为底部对齐列贴住首屏底部；`#VPContent .VPHero.has-image .image-container { transform: none }` 去掉 VitePress 给 hero 配图的 `translate(-32px, -32px)` 视觉补偿 |
 | ≤959px | `#VPContent .VPHero.has-image .image { display: none }` 隐藏整个右侧栏；同时把 `.container` 的 `text-align` 恢复为 `left`、`.name` / `.text` / `.tagline` 的 `margin` 归零，保持首页小屏排版与引入组件前完全一致（首页 hero 已移除 `.actions` 按钮组，对应规则一并删除） |
 | 横向 | 立方体网格位于 hero 文案右侧，不覆盖标题与标语（实测网格 left 705px > 文案 right 656px） |
-| 纵向 | 网格顶部平均约 130px，hero 文案顶部 144px（视口 1104px 下的实测均值） |
+| 纵向 | 首页已改为两屏（见第 15 节）：`VPHero` 是第一屏 `100svh` 的底部对齐容器，文案与立方体一起沉在首屏底部；第二屏 `VPHomeContent` 从首屏底部开始排全部专题卡片 |
 
-**对齐口径**：目标是「网格顶部大致与 hero 文案顶部齐平」。由于立方体在旋转，透视投影的包围盒顶部会在旋转期间浮动（实测 90 ~ 184px），入场自转（2s 一圈）与播放自转（20s 一圈）期间都存在，不存在固定像素的精确对齐，调整时以平均值是否贴合 144px 为准。
+**对齐口径**：目标是「立方体视觉网格与 hero 文案整体位于第一屏底部、视觉底边齐平且不穿出首屏」。立方体根节点右下角是网格中心，网格向四周溢出约 96px，因此 `.image-container` 必须保留固定 280px 高度让网格完整落在盒内，不能把容器高度压成 56px（会把网格顶出首屏底部）。立方体自转期间包围盒会浮动，以首屏底部的视觉平衡为准。
 
 ## 6. 动画与交互
 
@@ -373,3 +373,26 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 - **窄屏滚动中段**：`/tmp/f2f-ver-mobile-mid.mjs`（CDP 9248）hover 后 600ms 采样：五位动画 `currentTime=600`、delay 依次 180/225/270/315/360，`ty` 约 −149.0 / −14.8 / −14.5 / −141.9 / −41.0（15px 字号下分别对应：目标 0 的首位在补位整圈末段、两个目标 1 的位接近 −1em、目标 0 的第四位在 −9.46em、目标 3 的末位在 −2.73em）；截图 `/tmp/f2f-shots/99-mobile-mid-390.png` 可见数字窗口内相邻数字被 1em 窗口裁切的老虎机翻滚瞬间；终态 `MOBILE_MID=PASS`。
 - **生产构建**：`cd apps/site && NODE_OPTIONS=--max-old-space-size=8192 pnpm build` 约 58s、exit 0（仅有既有的 chunk > 500kB 与 `The language 'gitignore' is not loaded` 警告，无新增报错）。`dist/index.html` 直出 5 个 `.f2f-ver-digit`（class 前缀在 `__strip` 上重复计数）与 `aria-label="版本号 0.1.103"`、2 个 `.f2f-ver-sep`；`dist/assets/style.*.css` 含三条 `.f2f-ver-digit*` 规则以及 `@media (max-width: 639px){#VPContent .VPHero .name .f2f-hero-back{font-size:15px}}`（该媒体查询在 2026-12 移除 GitHub 改版时已删除，字号方案以下一条记录与 14.4 为准）。
 - **移除 GitHub + em 字号回归（2026-12，版本 `0.1.120`）**：改动前先在全新 5199 端口 dev server 用 `/tmp/hero-cdp.mjs pre` 留存旧版裁切证据（`/tmp/hero-pre-back-{375,768,1280}.png`、`/tmp/hero-pre-back-dark-1280.png`）；改完用同一脚本 `clean` 档（独立 CDP 9333，375 / 768 / 1280 × DSF2，`Input.dispatchMouseEvent` 真实鼠标分步移入）三档全绿：`.f2f-hero-gh` / `.f2f-hero-ver__label` 节点数为 0、`.f2f-ver-digit` 恒 5、`backFontSize` = 17.28 / 25.92 / 30.24px、版本行与 `.f2f-hero-back` 左右 gap 各 **+1.9 / +6.0 / +7.2px**、`scrollWidth ≤ clientWidth`、hover 终态矩阵为 `matrix3d(-1,…,-1,…)`（180°）；截图 `/tmp/hero-clean-front-{375,768,1280}.png`、`/tmp/hero-clean-back-{375,768,1280}.png`、`/tmp/hero-clean-midroll-{375,768,1280}.png` 与深色 1280 终态 `/tmp/hero-clean-back-dark-1280.png` 确认青柠卡片内只有放大的 `0.1.120`、滚动中段老虎机正常。浅色模式因 config `appearance:'dark'` 强制默认深色，`Emulation.setEmulatedMedia` 不生效，需页面内 `localStorage.setItem('vitepress-theme-appearance','light')` 后 reload；`/tmp/hero-light.mjs`（CDP 9334）截图 `/tmp/hero-light-{front,back,midflip}.png` 验证浅底同样完整无裁切。另在用户长跑的 5173 server（ttys006 前台进程，2026-12-18 启动，未擅杀）抓到 config HMR 导致的嵌套双重包装（`/tmp/hero-dump.mjs` 导出实时 DOM：`.f2f-hero-name` × 2、`.f2f-ver-digit` × 10、旧 gh/label 残留；`/tmp/hero-recheck5173-back-{375,768,1280}.png`、`/tmp/hero-healed5173-back-{375,768,1280}.png` 为其截图）。排查结论：仅 `touch index.md`（mtime 变、内容不变）不能使 pageData 缓存失效；对 index.md 做真实内容增删（临时 HTML 注释）后单次加载曾恢复单包装（dump：cardCount=1 / gh=0 / digits=5），但删除注释再次保存并连续整页导航后又出现双包装——长跑进程内缓存对象已被非幂等转换污染、HMR 时序下状态反复；幂等守卫可防止新代码继续嵌套（守卫保存后 DOM 稳定在恰好 2 层、未继续变成 3 层，反证其已生效），但无法清掉已污染对象。**可靠恢复方式是重启 5173 dev server**（Ctrl+C 后重新 `pnpm dev`），或直接以全新端口实例为准（本轮 5199 即如此，守卫加入并经 config HMR 后连续 4 次整页导航仍稳定单包装、三档全绿）。
+
+## 15. 首页两屏布局与背景动画层
+
+首页改为两屏结构（对应参考站 `trae.ai` 首屏视觉）：
+
+| 层 / 区域 | 实现 |
+| --- | --- |
+| 第一屏 | `.VPHero` 设为 `height: 100vh; height: 100svh`、`justify-content: flex-end`，`.container` 作为 100svh 底部区域、底部留白 `clamp(40px, 8vh, 88px)`；桌面端文案容器 `.main` 加宽为 `max-width: min(736px, calc(100% - 304px))` 把立方体栏推得更靠右（同时保证立方体栏 ≥304px 不溢出），`.main` 用 `align-self: center` 让文案容器在 `.container` 内垂直居中；3D 立方体在右侧 `.image-container` 内用 `justify-content: flex-end` + `padding-right: min(150px, calc(50% - 28px))` 右对齐容器右边缘（padding 预留网格视觉溢出量，窄栏时退化为居中），垂直仍居中并在 280px 盒内沉底 |
+| 背景动画层 | `HeroBackground.vue`（`theme/components/HeroBackground.vue`），挂在 `home-hero-before` 插槽；`.hero-bg` 绝对定位 `top:0; left:0; width:100%; height:100svh; z-index:0; pointer-events:none`，画布下方为页面底色，上方叠上下渐隐 `.hero-bg__fade`；桌面端在片元着色器里于立方体周围挖出不规则透明区（`updateCubeMask` 把 `.hero-cube` 位置换算为 `uClearCenter`/`uClearScale` UV，边界由三层方向噪声按 `uClearSeed` 随机调制、边缘按 blockId 概率取舍；`<960px` 立方体隐藏时 `uClearActive=0` 让方块铺满首屏） |
+| 第二屏 | `VPHomeContent` 根节点 `.vp-doc.container` 设为 `position: relative; z-index: 1; min-height: 100svh; background: var(--vp-c-bg)`，从首屏底部开始排全部专栏 / 专题卡片（复用 `HomeColumns`，不改卡片交互） |
+
+**动态方块背景（高保真复刻 trae.ai 首屏 WebGL 效果）**
+
+- 用原生 WebGL 单 pass 全屏三角形渲染，不引入 three.js。参考站原效果是「流体场渲染 + 像素化后处理」两 pass，这里把流体亮度场在方格采样点直接求值，视觉等价且无离屏 RT。
+- **方格网格**：`pixelSize = 5px`、`pixelGap = 2px`（CSS 像素，着色器内按 `uDpr` 放大，DPR 上限 2）；`blockId = floor(pixelCoord / (pixelSize + pixelGap))`，间隙输出背景色。
+- **流体场**：参考站同款 2D 噪声 `hash / noise / fbm(3 层)`；`t = time * 0.18`，`q = vec2(fbm(st*0.5 + vec2(0, .2t)), fbm(st*0.5 + vec2(1.2, -.3t)))`，`n = fbm(st*0.5 + q*4)`（`st` 为方格中心采样 UV，先被下方 flow 推移）。
+- **像素化流动**：`fluidFlow(blockCenter, time * 0.5)`（`speed .15 / density 1.5 / frequency 2.5`，`flowVector.x *= .5; flowVector.y *= 1.5`）再乘 `35 * dpr` 像素位移，让图案在固定方格网格内流动；像素化层时钟约为流体层一半是参考站 `PixelationEffect` 隔帧累加的结果。
+- **显隐与着色**：亮度 `mix(0.562, 1.0, n)`（参考色板 `#32F08C` 的 RGB 均值为 0.562、白色为 1，**不是亮度加权 0.674**），`brightness > 0.87 - 0.08 * rand` 才显示；`rand = fract(sin(dot(blockId, vec2(12.9898, 78.233))) * 43758.5453123)`，`rand < 0.49` 用强调色、否则用次要色。显隐沿用参考亮度映射，与主题实际配色解耦，换主题后密度不变。
+- **鼠标反转**：`window mousemove` 记录归一化 UV（y 轴向上），每帧按 `ease 0.08` 平滑；`dist < 0.3` 内按 `(1 - smoothstep) * 1.3` 把强调色 ↔ 次要色互相混合。
+- **主题适配**：颜色在运行时从 CSS 变量读取，不写死：背景 `--vp-c-bg`、强调色 `--f2f-hero-block-accent`、次要色 `--f2f-hero-block-secondary`（方块专用变量，明度高于正文强调色/文字色；未定义时回退 `--f2f-brand-vivid` / `--vp-c-text-1`）；`useData().isDark` 变化后在下一帧 rAF 重读（此时 html.dark 与 CSS 变量已更新），只改 uniform 不重建画布。深浅两套均以 `--f2f-hero-fade` 做渐变中段底色。
+- **性能 / 生命周期**：`ResizeObserver` 同步画布像素尺寸与 DPR；`IntersectionObserver` + `visibilitychange` 在离开首屏或标签页隐藏时停 rAF，回到首屏继续；卸载时删除 program/buffer 并 `loseContext`。WebGL 不可用时静默退回纯底色 + 渐隐层。
+
+**踩坑记录**：像素化 shader 的亮度判定必须用流体颜色 `(r+g+b)/3` 的均值（`#32F08C` → 0.562），曾误用感知亮度 0.674 并叠加 `-0.2` 的亮度后处理，前者会让方块铺满半屏、后者会让亮度永远达不到 0.87 阈值导致背景空白；参考站的 brightness 后处理并不作用于 pixelation 采样的流体纹理。另外 `.VPHero` 的 100svh 高度依赖其自带的 `margin-top: -nav-height`，不要去掉该负外边距，否则首屏会整体下移一个导航高度。移动端 `<960px` 时 `VPHero .container` 是纵向 flex，`align-items: flex-end` 必须只写在 `@media (min-width: 960px)` 里（桌面横向 flex 时它才控制纵向贴底）；若全局声明会把 `.main` 挤到右侧、文字块被压成内容宽度并右贴边（390 宽度下左侧留白 42px、右侧 24px，与导航 24px 左对齐不一致）。立方体背后挖空区域必须用 JS 按 `.hero-cube` 的 `getBoundingClientRect()` 计算中心和基准半径（视觉包围盒中心比根节点中心偏上约 `0.32 × 方块宽度`，实测 Cube 视觉范围约 285×304px，基准半径取 `5×` / `5.4×` 方块宽度），不能用固定百分比定位，宽屏 / 窄屏下立方体位置会随版心变化。透明区形状不能用 CSS `mask-image` 的椭圆（边缘太规则、像挖了个圆洞），应在片元着色器里按方向取三层 `noise` 调制边界半径（`cEdge = clamp(0.98 + 0.32*n1 + 0.13*n2 + 0.05*n3, 0.82, 1.34)`，下限 0.82 保证大于立方体包围盒归一化半径约 0.73），边缘过渡带用 `blockId` 随机取舍形成稀疏自然过渡，`uClearSeed` 每次加载随机生成使轮廓每次刷新不同。`HeroBackground` 先于 `VPHero` 挂载，首次定位需在 `onMounted` 的 `requestAnimationFrame` 里补算并重绘一次，并在 `resize()`（ResizeObserver）里同步更新。文案容器加宽时不能只写固定 `max-width: 736px`：960~1024px 窄桌面下会把 `.image` 栏挤到 177~224px，导致 `.image-bg` 与立方体视觉网格溢出产生横向滚动条；必须用 `min(736px, calc(100% - 304px))` 给立方体栏保留至少 304px（立方体视觉网格宽约 285px），并把 `.main` 的 `align-self: center` 与 `max-width` 都写在 `@media (min-width: 960px)` 内，移动端不受影响。立方体右对齐不能只给 `.hero-cube` 设 `margin-left: auto` / `flex-end`：根节点盒仅 56px，视觉网格向四周溢出单侧最多约 120px（悬停推入再 +56px），直接贴边会让网格冲出视口产生横向滚动条；必须在 `.image-container` 上加 `padding-right: min(150px, calc(50% - 28px))` 预留溢出量，其中 `50% - 28px`（28px 为根节点半宽）保证 960~1100px 窄桌面栏宽仅 304px 时退化为原居中位置、不左移，更宽的栏才真正向右贴边。

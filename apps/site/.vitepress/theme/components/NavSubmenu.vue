@@ -65,7 +65,7 @@ const href = (item: NavSubmenuItem) => (item.external ? item.link : withBase(ite
   padding: 0 12px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--vp-c-text-1);
+  color: var(--vp-c-text-2);
   transition: color 0.25s;
 }
 

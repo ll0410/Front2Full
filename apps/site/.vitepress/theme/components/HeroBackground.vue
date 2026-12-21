@@ -1,0 +1,544 @@
+<script setup lang="ts">
+/**
+ * 首页第一屏的背景动画层：复刻 trae.ai 首屏的动态方块流体背景。
+ *
+ * 视觉由两层叠加构成（参考站真实 shader 的等价单 pass 移植，不引入 three.js）：
+ * 1. 流体场：3 层 FBM 噪声在 UV 上生成连续流动的「亮度场」；
+ * 2. 方格像素化：把画面切成 5px 方块 + 2px 间隙的网格，每个方格按另一套
+ *    流体 flow 向量去采样亮度场，亮度超过阈值（带随机扰动）的格子显色，
+ *    其余输出背景色；显色格按 blockId 的稳定随机数决定强调色 / 次要色。
+ *
+ * 鼠标靠近时，方块颜色在强调色与次要色之间按距离混合（参考站的颜色反转高亮）。
+ * 配色全部在运行时从站点 CSS 变量读取，明暗主题切换时仅更新 uniform，不重建画布。
+ */
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useData } from 'vitepress'
+
+const { isDark } = useData()
+
+const canvasEl = ref<HTMLCanvasElement | null>(null)
+
+// 与参考站一致的常量：方块 5px + 间隙 2px（CSS 像素，按 DPR 放大保持清晰）
+const PIXEL_SIZE = 5
+const PIXEL_GAP = 2
+// 阈值与着色比例：与参考站 pixelation 参数一致
+const THRESHOLD = 0.87
+const GREEN_RATIO = 0.49
+// 鼠标影响：半径按 UV 归一化（相对整个画布高度/宽度），强度 >1 让中心完全反转
+const MOUSE_RADIUS = 0.3
+const MOUSE_STRENGTH = 1.3
+const MOUSE_EASE = 0.08
+
+const VERTEX_SHADER = `
+attribute vec2 aPos;
+void main() {
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`
+
+const FRAGMENT_SHADER = `
+precision highp float;
+
+uniform vec2 uResolution;
+uniform float uTime;
+uniform float uDpr;
+uniform vec3 uBg;
+uniform vec3 uAccent;
+uniform vec3 uSecondary;
+uniform vec2 uMouse;
+
+// 3D 立方体周围的不规则透明区（UV 坐标与椭圆基准半径）
+uniform vec2 uClearCenter;
+uniform vec2 uClearScale;
+uniform float uClearSeed;
+uniform float uClearActive;
+
+// 与参考站一致的 2D 噪声（Simplex 风格哈希 + FBM）
+vec2 hash(vec2 p) {
+  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);
+}
+
+float noise(vec2 p) {
+  const float K1 = 0.366025404; // (sqrt(3)-1)/2
+  const float K2 = 0.211324865; // (3-sqrt(3))/6
+
+  vec2 i = floor(p + (p.x + p.y) * K1);
+  vec2 a = p - i + (i.x + i.y) * K2;
+  vec2 o = (a.x > a.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec2 b = a - o + K2;
+  vec2 c = a - 1.0 + 2.0 * K2;
+
+  vec3 h = max(0.5 - vec3(dot(a, a), dot(b, b), dot(c, c)), 0.0);
+  vec3 n = h * h * h * h * vec3(dot(a, hash(i + 0.0)), dot(b, hash(i + o)), dot(c, hash(i + 1.0)));
+
+  return dot(n, vec3(70.0));
+}
+
+float fbm(vec2 p) {
+  float value = 0.0;
+  float amplitude = 0.5;
+  float frequency = 1.0;
+  for (int i = 0; i < 3; i++) {
+    value += amplitude * noise(p * frequency);
+    frequency *= 2.0;
+    amplitude *= 0.5;
+  }
+  return value * 0.5 + 0.5;
+}
+
+float random(vec2 st) {
+  return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+}
+
+// 像素化层独立的流动向量（参考站 e1ComputeFluidFlow 的等价实现）
+vec2 fluidFlow(vec2 uv, float time) {
+  float speed = 0.15;
+  float density = 1.5;
+  float frequency = 2.5;
+
+  vec2 q = vec2(
+    fbm(uv * density + vec2(0.0, 0.2 * time * speed)),
+    fbm(uv * density + vec2(1.2, -0.3 * time * speed))
+  );
+
+  vec2 flowVector = vec2(q.x * 0.3, q.y * 0.7) * 2.0;
+  flowVector.x *= 0.5;
+  flowVector.y *= 1.5;
+  return flowVector;
+}
+
+void main() {
+  vec2 pixelCoord = gl_FragCoord.xy;
+  float pixelSize = ${PIXEL_SIZE.toFixed(1)} * uDpr;
+  float pixelGap = ${PIXEL_GAP.toFixed(1)} * uDpr;
+  float totalSize = pixelSize + pixelGap;
+
+  vec2 blockId = floor(pixelCoord / totalSize);
+  vec2 posInBlock = pixelCoord - blockId * totalSize;
+
+  // 方块之间的间隙直接输出背景色
+  if (posInBlock.x > pixelSize || posInBlock.y > pixelSize) {
+    gl_FragColor = vec4(uBg, 1.0);
+    return;
+  }
+
+  vec2 blockCenter = (blockId * totalSize + vec2(pixelSize * 0.5)) / uResolution;
+
+  // 每个方格统一采样同一个被流动推移后的流体位置：
+  // 参考站像素化层时钟约为流体层一半，flow 位移 35px（按 DPR 放大）
+  vec2 flow = fluidFlow(blockCenter, uTime * 0.5) * 35.0 * uDpr;
+  vec2 sampleUv = (blockId * totalSize - flow + vec2(pixelSize * 0.5)) / uResolution;
+
+  // 流体层：density 0.5 / frequency 4 / speed 0.18（与参考站默认参数一致）
+  float t = uTime * 0.18;
+  vec2 q = vec2(
+    fbm(sampleUv * 0.5 + vec2(0.0, 0.2 * t)),
+    fbm(sampleUv * 0.5 + vec2(1.2, -0.3 * t))
+  );
+  float n = fbm(sampleUv * 0.5 + q * 4.0);
+
+  // 参考站用「流体颜色混合后的 RGB 均值」与阈值比较（pixelation 直接采样流体渲染结果，
+  // 亮度后处理并不参与判定）。参考色板 #32F08C / #FFFFFF 的均值分别为 0.562 / 1.0；
+  // 这里保留同一亮度映射，只把最终显色换成主题色，保证明暗主题下密度一致。
+  float brightness = mix(0.562, 1.0, n);
+
+  float rand = random(blockId);
+  float dynamicThreshold = ${THRESHOLD.toFixed(2)} - 0.08 * rand;
+
+  if (brightness > dynamicThreshold) {
+    // 3D 立方体周围挖空：按方向取多层噪声调制边界半径，形成每次刷新都不同的不规则轮廓；
+    // 轮廓内完全隐藏方块，边缘过渡带按 blockId 随机取舍，呈现自然的稀疏过渡而非硬边
+    if (uClearActive > 0.5) {
+      vec2 cp = (blockCenter - uClearCenter) / max(uClearScale, vec2(0.0001));
+      float cd = length(cp);
+      vec2 cd3 = cp / max(cd, 0.0001);
+      float cn1 = noise(vec2(cd3.x * 1.7 + uClearSeed, cd3.y * 1.7 - uClearSeed));
+      float cn2 = noise(vec2(cd3.y * 3.6 - uClearSeed * 1.3, cd3.x * 3.6 + uClearSeed * 0.7));
+      float cn3 = noise(vec2(cd3.x * 7.5 + uClearSeed * 2.1, cd3.y * 7.5 + uClearSeed * 1.6));
+      // 基础半径 0.98、下限 0.82：大于立方体包围盒归一化半径约 0.73，保证主体区域被完整包住
+      float cEdge = clamp(0.98 + 0.32 * cn1 + 0.13 * cn2 + 0.05 * cn3, 0.82, 1.34);
+      float cReveal = smoothstep(cEdge - 0.07, cEdge + 0.10, cd);
+      float cSpot = random(blockId + vec2(91.7, 37.3));
+      if (cSpot > cReveal) {
+        gl_FragColor = vec4(uBg, 1.0);
+        return;
+      }
+    }
+
+    vec3 color = rand < ${GREEN_RATIO.toFixed(2)} ? uAccent : uSecondary;
+
+    // 鼠标附近颜色反转：强调色 ↔ 次要色平滑过渡
+    float dist = distance(blockCenter, uMouse);
+    float mouseFactor = (1.0 - smoothstep(0.0, ${MOUSE_RADIUS.toFixed(2)}, dist)) * ${MOUSE_STRENGTH.toFixed(2)};
+    if (mouseFactor > 0.0) {
+      vec3 other = rand < ${GREEN_RATIO.toFixed(2)} ? uSecondary : uAccent;
+      color = mix(color, other, mouseFactor);
+    }
+
+    gl_FragColor = vec4(color, 1.0);
+  } else {
+    gl_FragColor = vec4(uBg, 1.0);
+  }
+}
+`
+
+type RGB = [number, number, number]
+
+// 兜底色：与 custom.css 的两套主题变量保持一致，仅在变量解析失败时使用
+const FALLBACK_COLORS: Record<'light' | 'dark', { bg: RGB; accent: RGB; secondary: RGB }> = {
+  light: { bg: [0.961, 0.965, 0.949], accent: [0.784, 0.961, 0.376], secondary: [0.239, 0.294, 0.2] },
+  dark: { bg: [0.067, 0.071, 0.078], accent: [0.91, 1, 0.62], secondary: [1, 1, 1] }
+}
+
+function parseColor(value: string, fallback: RGB): RGB {
+  const v = value.trim()
+  const hex3 = v.match(/^#([0-9a-f]{3})$/i)
+  if (hex3) {
+    const [r, g, b] = hex3[1].split('')
+    return [parseInt(r + r, 16) / 255, parseInt(g + g, 16) / 255, parseInt(b + b, 16) / 255]
+  }
+  const hex6 = v.match(/^#([0-9a-f]{6})$/i)
+  if (hex6) {
+    return [
+      parseInt(hex6[1].slice(0, 2), 16) / 255,
+      parseInt(hex6[1].slice(2, 4), 16) / 255,
+      parseInt(hex6[1].slice(4, 6), 16) / 255
+    ]
+  }
+  const rgb = v.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i)
+  if (rgb) {
+    return [Number(rgb[1]) / 255, Number(rgb[2]) / 255, Number(rgb[3]) / 255]
+  }
+  return fallback
+}
+
+let gl: WebGLRenderingContext | null = null
+let program: WebGLProgram | null = null
+let quadBuffer: WebGLBuffer | null = null
+let uniforms: {
+  resolution: WebGLUniformLocation | null
+  time: WebGLUniformLocation | null
+  dpr: WebGLUniformLocation | null
+  bg: WebGLUniformLocation | null
+  accent: WebGLUniformLocation | null
+  secondary: WebGLUniformLocation | null
+  mouse: WebGLUniformLocation | null
+  clearCenter: WebGLUniformLocation | null
+  clearScale: WebGLUniformLocation | null
+  clearSeed: WebGLUniformLocation | null
+  clearActive: WebGLUniformLocation | null
+} | null = null
+
+// 立方体周围不规则透明区的状态：中心/半径用 UV 表示，seed 每次加载随机生成
+const clearCenter = { x: 0.5, y: 0.5 }
+const clearScale = { x: 0, y: 0 }
+const clearSeed = Math.random() * 40 + 3
+let clearActive = 0
+
+let raf = 0
+let themeRaf = 0
+let maskRaf = 0
+let elapsed = 0
+let lastTs = 0
+let intersecting = true
+let resizeObserver: ResizeObserver | null = null
+let intersectionObserver: IntersectionObserver | null = null
+
+// 鼠标平滑后的当前值 / 目标值（UV，y 轴向上，与参考站一致）
+const mouse = { x: 0.5, y: 0.5 }
+const mouseTarget = { x: 0.5, y: 0.5 }
+
+function compile(type: number, source: string) {
+  if (!gl) return null
+  const shader = gl.createShader(type)
+  if (!shader) return null
+  gl.shaderSource(shader, source)
+  gl.compileShader(shader)
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader)
+    return null
+  }
+  return shader
+}
+
+function setupGL() {
+  const canvas = canvasEl.value
+  if (!canvas) return false
+  const context =
+    (canvas.getContext('webgl', {
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance'
+    }) as WebGLRenderingContext | null) ||
+    (canvas.getContext('experimental-webgl') as WebGLRenderingContext | null)
+
+  if (!context) return false
+  gl = context
+
+  const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER)
+  const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER)
+  if (!vs || !fs) return false
+
+  const prog = gl.createProgram()
+  if (!prog) return false
+  gl.attachShader(prog, vs)
+  gl.attachShader(prog, fs)
+  gl.linkProgram(prog)
+  gl.deleteShader(vs)
+  gl.deleteShader(fs)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog)
+    return false
+  }
+  gl.useProgram(prog)
+
+  uniforms = {
+    resolution: gl.getUniformLocation(prog, 'uResolution'),
+    time: gl.getUniformLocation(prog, 'uTime'),
+    dpr: gl.getUniformLocation(prog, 'uDpr'),
+    bg: gl.getUniformLocation(prog, 'uBg'),
+    accent: gl.getUniformLocation(prog, 'uAccent'),
+    secondary: gl.getUniformLocation(prog, 'uSecondary'),
+    mouse: gl.getUniformLocation(prog, 'uMouse'),
+    clearCenter: gl.getUniformLocation(prog, 'uClearCenter'),
+    clearScale: gl.getUniformLocation(prog, 'uClearScale'),
+    clearSeed: gl.getUniformLocation(prog, 'uClearSeed'),
+    clearActive: gl.getUniformLocation(prog, 'uClearActive')
+  }
+  program = prog
+
+  quadBuffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer)
+  // 覆盖整个裁剪空间的大三角形（比两个三角形少一次 draw 拼接）
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  const posLoc = gl.getAttribLocation(prog, 'aPos')
+  gl.enableVertexAttribArray(posLoc)
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0)
+
+  return true
+}
+
+function applyThemeColors() {
+  if (!gl || !program || !uniforms) return
+  const theme = isDark.value ? 'dark' : 'light'
+  const fallback = FALLBACK_COLORS[theme]
+  const styles = getComputedStyle(document.documentElement)
+  const bg = parseColor(styles.getPropertyValue('--vp-c-bg'), fallback.bg)
+  const accent = parseColor(
+    styles.getPropertyValue('--f2f-hero-block-accent') || styles.getPropertyValue('--f2f-brand-vivid'),
+    fallback.accent
+  )
+  const secondary = parseColor(
+    styles.getPropertyValue('--f2f-hero-block-secondary') || styles.getPropertyValue('--vp-c-text-1'),
+    fallback.secondary
+  )
+
+  gl.useProgram(program)
+  gl.uniform3fv(uniforms.bg, bg)
+  gl.uniform3fv(uniforms.accent, accent)
+  gl.uniform3fv(uniforms.secondary, secondary)
+
+  const canvas = canvasEl.value
+  if (canvas) {
+    // 画布容器背景与 theme-color 保持一致，避免首帧闪烁
+    canvas.parentElement?.style.setProperty('--hero-bg-color', `rgb(${bg.map(c => Math.round(c * 255)).join(', ')})`)
+  }
+}
+
+/**
+ * 计算 3D 立方体周围的不规则透明区参数（UV 中心 + 各向异性基准半径）：
+ * 立方体网格以根节点右下角为中心向外溢出约 145×155px（含旋转/透视波动），
+ * 基准半径取根节点尺寸的 5× / 5.4×，具体边界形状在片元着色器里用噪声按方向随机调制。
+ * <960px 立方体隐藏时关闭透明区，让方块铺满整个首屏。
+ */
+function updateCubeMask() {
+  const canvas = canvasEl.value
+  const host = canvas?.parentElement
+  if (!canvas || !host) return
+  const cube = document.querySelector<HTMLElement>('.hero-cube')
+  const image = document.querySelector<HTMLElement>('.VPHero .image')
+  const cubeRect = cube?.getBoundingClientRect()
+  const visible =
+    cube && image && getComputedStyle(image).display !== 'none' && cubeRect && cubeRect.width > 0
+
+  if (!visible || !cubeRect) {
+    clearActive = 0
+    return
+  }
+
+  const hostRect = host.getBoundingClientRect()
+  if (!hostRect.width || !hostRect.height) {
+    clearActive = 0
+    return
+  }
+
+  const unit = cubeRect.width
+  const cx = cubeRect.left + cubeRect.width / 2 - hostRect.left
+  // 立方体视觉包围盒中心比根节点中心略偏上（实测 1440×900 下约 18px）
+  const cy = cubeRect.top + cubeRect.height / 2 - hostRect.top - unit * 0.32
+
+  clearCenter.x = cx / hostRect.width
+  // 着色器里的 UV y 轴向上（gl_FragCoord 原点在左下），这里翻转
+  clearCenter.y = 1 - cy / hostRect.height
+  clearScale.x = (unit * 5) / hostRect.width
+  clearScale.y = (unit * 5.4) / hostRect.height
+  clearActive = 1
+}
+
+function resize() {
+  const canvas = canvasEl.value
+  if (!canvas || !gl) return
+  const rect = canvas.parentElement?.getBoundingClientRect()
+  if (!rect) return
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const width = Math.max(1, Math.round(rect.width * dpr))
+  const height = Math.max(1, Math.round(rect.height * dpr))
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
+  gl.viewport(0, 0, canvas.width, canvas.height)
+  if (uniforms && program) {
+    gl.useProgram(program)
+    gl.uniform2f(uniforms.resolution, canvas.width, canvas.height)
+    gl.uniform1f(uniforms.dpr, dpr)
+  }
+  updateCubeMask()
+}
+
+function render() {
+  if (!gl || !program || !uniforms) return
+
+  // 鼠标按帧缓动逼近目标（与参考站每帧 ease 0.08 一致）
+  mouse.x += (mouseTarget.x - mouse.x) * MOUSE_EASE
+  mouse.y += (mouseTarget.y - mouse.y) * MOUSE_EASE
+
+  gl.useProgram(program)
+  gl.uniform1f(uniforms.time, elapsed)
+  gl.uniform2f(uniforms.mouse, mouse.x, mouse.y)
+  gl.uniform1f(uniforms.clearActive, clearActive)
+  gl.uniform2f(uniforms.clearCenter, clearCenter.x, clearCenter.y)
+  gl.uniform2f(uniforms.clearScale, clearScale.x, clearScale.y)
+  gl.uniform1f(uniforms.clearSeed, clearSeed)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+}
+
+function shouldAnimate() {
+  return intersecting && !document.hidden && Boolean(gl)
+}
+
+function tick(ts: number) {
+  raf = 0
+  if (!gl) return
+  const dt = Math.min(Math.max((ts - lastTs) / 1000, 0), 0.1)
+  lastTs = ts
+  elapsed += dt
+  render()
+  if (shouldAnimate()) raf = requestAnimationFrame(tick)
+}
+
+function start() {
+  if (raf || !gl) return
+  lastTs = performance.now()
+  raf = requestAnimationFrame(tick)
+}
+
+function stop() {
+  if (!raf) return
+  cancelAnimationFrame(raf)
+  raf = 0
+}
+
+function syncAnimation() {
+  if (shouldAnimate()) start()
+  else stop()
+}
+
+function onPointerMove(event: MouseEvent) {
+  mouseTarget.x = event.clientX / Math.max(window.innerWidth, 1)
+  mouseTarget.y = 1 - event.clientY / Math.max(window.innerHeight, 1)
+}
+
+function onVisibilityChange() {
+  syncAnimation()
+}
+
+onMounted(() => {
+  if (!setupGL()) return
+
+  resize()
+  applyThemeColors()
+  render()
+
+  // HeroBackground 先于 VPHero 挂载，等一帧让立方体完成布局后再补一次透明区定位
+  maskRaf = requestAnimationFrame(() => {
+    updateCubeMask()
+    render()
+  })
+
+  const canvas = canvasEl.value
+  if (!canvas) return
+
+  resizeObserver = new ResizeObserver(() => {
+    resize()
+    render()
+  })
+  resizeObserver.observe(canvas.parentElement ?? canvas)
+
+  if ('IntersectionObserver' in window) {
+    intersectionObserver = new IntersectionObserver((entries) => {
+      intersecting = entries.some((entry) => entry.isIntersecting)
+      syncAnimation()
+    })
+    intersectionObserver.observe(canvas.parentElement ?? canvas)
+  }
+
+  window.addEventListener('mousemove', onPointerMove, { passive: true })
+  document.addEventListener('visibilitychange', onVisibilityChange)
+
+  start()
+})
+
+// 主题切换时 CSS 变量在同一次样式计算内更新，rAF 后读取可拿到新值
+watch(
+  isDark,
+  () => {
+    if (themeRaf) cancelAnimationFrame(themeRaf)
+    themeRaf = requestAnimationFrame(() => {
+      themeRaf = 0
+      applyThemeColors()
+      if (!raf) render()
+    })
+  },
+  { flush: 'post' }
+)
+
+onBeforeUnmount(() => {
+  stop()
+  if (themeRaf) cancelAnimationFrame(themeRaf)
+  if (maskRaf) cancelAnimationFrame(maskRaf)
+  resizeObserver?.disconnect()
+  intersectionObserver?.disconnect()
+  window.removeEventListener('mousemove', onPointerMove)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (gl) {
+    if (program) gl.deleteProgram(program)
+    if (quadBuffer) gl.deleteBuffer(quadBuffer)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  gl = null
+  program = null
+  quadBuffer = null
+  uniforms = null
+})
+</script>
+
+<template>
+  <div class="hero-bg" aria-hidden="true">
+    <canvas ref="canvasEl" class="hero-bg__canvas" />
+    <div class="hero-bg__fade" />
+  </div>
+</template>

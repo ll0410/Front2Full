@@ -108,6 +108,13 @@
 
   /* 导航栏滚动毛玻璃：画布色 72% 不透明，配合 backdrop-filter 模糊背后内容 */
   --f2f-nav-glass-bg: rgba(245, 246, 242, 0.72);
+
+  /* 首页首屏背景动画层上下渐隐的中段底色（画布色 60% 不透明） */
+  --f2f-hero-fade: rgba(245, 246, 242, 0.6);
+
+  /* 首屏背景方块配色：独立于正文强调色，提高明度 */
+  --f2f-hero-block-accent: #c8f560;
+  --f2f-hero-block-secondary: #3d4b33;
 }
 
 .dark {
@@ -173,6 +180,13 @@
 
   /* 深色画布 72% 不透明，滚动时毛玻璃 */
   --f2f-nav-glass-bg: rgba(17, 18, 20, 0.72);
+
+  /* 深色下首屏背景渐隐中段底色 */
+  --f2f-hero-fade: rgba(17, 18, 20, 0.6);
+
+  /* 深色下首屏背景方块配色：亮青柠提亮、次要色提到纯白 */
+  --f2f-hero-block-accent: #e8ff9e;
+  --f2f-hero-block-secondary: #ffffff;
 }
 
 /* 文本选中：参考站的亮青柠标签效果 */
@@ -1231,6 +1245,115 @@
   #VPContent .VPHero.has-image .tagline {
     margin: 0;
   }
+}
+
+/* ---------- 首页两屏布局与背景动画层 ----------
+   第一屏高度恒等于可视区域（VPHero 自带 -nav-height 负外边距，盒子从 y=0 起算）：
+   - 背景动画层（home-hero-before 插槽）绝对定位铺满首页首屏，z-index 0；
+   - 文案与 3D 立方体所在的 VPHero 成为 100svh 的底部对齐容器，z-index 1；
+   - 第二屏 VPHomeContent（.vp-doc.container）从首屏底部起独立成屏，不透明底色盖住画布。 */
+.VPHome {
+  position: relative;
+  margin-bottom: 0;
+}
+
+.hero-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--hero-bg-color, var(--vp-c-bg));
+}
+
+.hero-bg__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 上下渐隐：与参考站一致，两端完全融进页面底色、中段只保留 40% 背景可见度 */
+.hero-bg__fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--vp-c-bg) 0%,
+    var(--f2f-hero-fade) 30%,
+    var(--f2f-hero-fade) 60%,
+    var(--vp-c-bg) 100%
+  );
+}
+
+#VPContent .VPHome .VPHero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100svh;
+  padding-bottom: clamp(40px, 8vh, 88px);
+}
+
+#VPContent .VPHome .VPHero .container {
+  width: 100%;
+}
+
+@media (min-width: 960px) {
+  /* 仅桌面端是横向 flex：align-items 控制纵向，把文案与立方体一起压到底部；
+     移动端 container 是纵向 flex，若继承 flex-end 会把 .main 挤到右侧（文字块右贴边） */
+  #VPContent .VPHome .VPHero .container {
+    align-items: flex-end;
+  }
+
+  /* 加宽文案容器，把右侧立方体栏整体推得更靠右；在父 .container 内垂直居中。
+     上限 736px；同时用 100% - 304px 给立方体栏保留 304px（立方体视觉网格宽约 285px），
+     避免 960~1100px 窄桌面下立方体与 .image-bg 溢出右侧产生横向滚动条 */
+  #VPContent .VPHome .VPHero .main {
+    max-width: min(736px, calc(100% - 304px));
+    align-self: center;
+  }
+
+  #VPContent .VPHome .VPHero .image {
+    display: flex;
+    align-items: flex-end;
+    min-height: 0;
+  }
+
+  /* 立方体视觉网格以根节点为中心向四周溢出（实测单侧最多约 120px，悬停推入再 +56px），
+     给盒子固定 280px 高度，保证网格整体沉底后仍在首屏内；
+     右对齐父容器：根节点靠右贴 flex-end，padding-right 预留视觉溢出量，
+     保证网格不越出视口；窄桌面（栏宽 < ~356px）时 padding 退化为 50%-28 保持居中不左移 */
+  #VPContent .VPHome .VPHero .image-container {
+    align-items: center;
+    justify-content: flex-end;
+    height: 280px;
+    padding-right: min(150px, calc(50% - 28px));
+  }
+}
+
+/* 第二屏：全部专题卡片，整屏起始，内容多时自然向下滚动 */
+#VPContent .VPHome .vp-doc.container {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: clamp(48px, 8vh, 96px);
+  padding-bottom: 96px;
+  background: var(--vp-c-bg);
 }
 
 /* ---------- 首页 hero 立方体联动文案（home-hero-info 插槽：默认文案 ↔ 专题卡片信息） ----------
