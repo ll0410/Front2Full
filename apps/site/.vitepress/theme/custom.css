@@ -1044,8 +1044,8 @@
 .hero-cube {
   /* 必须取偶数：透视原点落在 --w/2，奇数会让透视原点、cell 偏移、面偏移全部落在半像素上，
      整数边框在半像素边界被抗锯齿拉成灰线/灰块 */
-  --w: 56px;
-  --g: 8px;
+  --w: 50px;
+  --g: 7px;
   --t: calc(var(--w) + var(--g));
   --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
     translateZ(calc(-0.5 * var(--w)));
@@ -1054,9 +1054,9 @@
   position: relative;
   width: var(--w);
   aspect-ratio: 1;
-  /* 近端放大倍数 = 透视距离 / (透视距离 - 立方体半径)，立方体半径约 159px；
-     189px 时放大约 5.8 倍，近端面边框被同倍放大成灰条，这里放宽到约 2.6 倍 */
-  perspective: 260px;
+  /* 近端放大倍数 = 透视距离 / (透视距离 - 立方体半径)，立方体半径约 142px；
+     169px 时放大约 5.8 倍，近端面边框被同倍放大成灰条，这里保持约 2.6 倍（与 56px 基准观感一致） */
+  perspective: 232px;
   transform-style: preserve-3d;
   cursor: pointer;
 }
@@ -1327,15 +1327,16 @@
     min-height: 0;
   }
 
-  /* 立方体视觉网格以根节点为中心向四周溢出（实测单侧最多约 120px，悬停推入再 +56px），
+  /* 立方体视觉网格以根节点为中心向四周溢出（实测单侧最多约 120px，悬停推入再 +50px），
      给盒子固定 280px 高度，保证网格整体沉底后仍在首屏内；
      右对齐父容器：根节点靠右贴 flex-end，padding-right 预留视觉溢出量，
-     保证网格不越出视口；窄桌面（栏宽 < ~356px）时 padding 退化为 50%-28 保持居中不左移 */
+     保证网格不越出视口；窄桌面（栏宽 < ~356px）时 padding 退化为 50%-25 保持居中不左移
+     （25px 为根节点 --w 50px 的一半） */
   #VPContent .VPHome .VPHero .image-container {
     align-items: center;
     justify-content: flex-end;
     height: 280px;
-    padding-right: min(150px, calc(50% - 28px));
+    padding-right: min(150px, calc(50% - 25px));
   }
 }
 

@@ -21,8 +21,8 @@ const canvasEl = ref<HTMLCanvasElement | null>(null)
 // 与参考站一致的常量：方块 5px + 间隙 2px（CSS 像素，按 DPR 放大保持清晰）
 const PIXEL_SIZE = 5
 const PIXEL_GAP = 2
-// 阈值与着色比例：与参考站 pixelation 参数一致
-const THRESHOLD = 0.87
+// 阈值与着色比例：参考站为 0.87，这里取中间值 0.90，在避免大面积聚集的同时保持适当密度
+const THRESHOLD = 0.9
 const GREEN_RATIO = 0.49
 // 鼠标影响：半径按 UV 归一化（相对整个画布高度/宽度），强度 >1 让中心完全反转
 const MOUSE_RADIUS = 0.3
