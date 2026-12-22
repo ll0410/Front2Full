@@ -15,6 +15,8 @@ const HIDE_DELAY = 160
 
 const open = ref(false)
 const revealed = ref(false)
+// 定位同步完成前保持隐藏：SSR 初始位置在 (0, 0)，移动端若提前可见会产生 CLS
+const positioned = ref(false)
 // 图标相对视口的定位，跟随搜索按钮的位置
 const pos = ref({ left: 0, top: 0, height: 40 })
 
@@ -27,6 +29,7 @@ const syncPosition = () => {
   if (!button) return
   const rect = button.getBoundingClientRect()
   pos.value = { left: rect.left - 40, top: rect.top, height: rect.height }
+  positioned.value = true
 }
 
 let hideTimer = 0
@@ -107,7 +110,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="nav-game-reveal"
-    :class="{ 'is-shown': revealed }"
+    :class="{ 'is-shown': revealed, 'is-ready': positioned }"
     :style="{ left: `${pos.left}px`, top: `${pos.top}px`, height: `${pos.height}px` }"
     @pointerenter="show"
     @pointerleave="hide"

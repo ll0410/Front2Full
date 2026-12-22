@@ -148,3 +148,10 @@ apps/site/.vitepress/dist/
 - **GitHub Pages**：`.github/workflows/deploy-pages.yml`，构建时注入 `SITE_BASE=/Front2Full/` → 子路径
 
 需要凭据 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`（GitHub Secrets），项目名在 workflow 的 `env.PROJECT_NAME` 配置。
+
+两个域名的首屏缓存策略不同：
+
+- **Cloudflare Pages**：根路径部署，`apps/site/public/_headers` 为 `/assets/*` 提供一年 `immutable` 缓存；不注册 Service Worker。
+- **GitHub Pages**：子路径部署，平台无法自定义响应头，带 hash 的 `/assets/*` 也只有 `max-age=600`；由 `apps/site/public/sw.js` 在子路径构建下缓存 `/assets/*`（cache-first），HTML 始终走网络，避免部署后拿到旧页面。
+
+首屏复测使用 Lighthouse 移动端模拟限速（如 Lighthouse 12.8.2，`--form-factor=mobile --throttling-method=simulate`）分别检查两个域名；Service Worker 的复访收益需用持久浏览器 profile 二次打开验证——Lighthouse 每次使用全新临时 profile，首次访问尚未安装 SW。

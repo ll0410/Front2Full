@@ -511,25 +511,25 @@
   color: #17210d;
 }
 
-/* 小屏搜索图标与汉堡按钮相邻、没有滑出空间：改为常驻显示在搜索图标左侧（位置由组件计算） */
+/* 小屏搜索图标与汉堡按钮相邻、没有滑出空间：定位同步完成（.is-ready）后常驻显示在搜索图标左侧 */
 @media (max-width: 767px) {
-  .nav-game-reveal {
+  .nav-game-reveal.is-ready {
     visibility: visible;
     transition: none;
   }
 
-  .nav-game-entry {
+  .nav-game-reveal.is-ready .nav-game-entry {
     transform: none;
   }
 }
 
-/* 触屏设备没有 hover，同样常驻显示在搜索框左侧 */
+/* 触屏设备没有 hover，同样在定位同步完成后常驻显示在搜索框左侧 */
 @media (hover: none) and (min-width: 768px) {
-  .nav-game-reveal {
+  .nav-game-reveal.is-ready {
     visibility: visible;
   }
 
-  .nav-game-entry {
+  .nav-game-reveal.is-ready .nav-game-entry {
     transform: translateX(0);
   }
 }

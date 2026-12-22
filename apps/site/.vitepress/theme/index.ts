@@ -12,6 +12,7 @@ import HeroCube from './components/HeroCube.vue'
 import HeroTopicInfo from './components/HeroTopicInfo.vue'
 import TopicGrid from './components/TopicGrid.vue'
 import { setupThemeColor } from './theme-color'
+import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
 import { setupHeroFlip } from '../utils/heroFlip'
 import './custom.css'
@@ -33,6 +34,8 @@ export default {
     }),
   enhanceApp({ app, router }: { app: import('vue').App; router?: Parameters<typeof setupRoutePrefetch>[0] }) {
     setupThemeColor()
+    // GitHub Pages 子路径部署启用 hashed assets 的 Service Worker 缓存
+    setupServiceWorker()
     // hero 翻卡移出时多转一圈的回旋（只在客户端生效）
     setupHeroFlip()
     // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待

@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitepress'
 import mathjax3 from 'markdown-it-mathjax3'
+import fs from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { columns, topicPath } from './data/catalog'
 import { buildSidebar } from './utils/sidebar'
@@ -43,6 +45,31 @@ function renderVersionNumber(version: string): string {
     })
     .join('')
   return `<span class="f2f-ver" role="img" aria-label="版本号 ${version}">${chars}</span>`
+}
+
+/**
+ * VitePress 无条件在每个 HTML 中注入 vp-icons.css 的阻塞样式表链接，但站点未使用
+ * 内置 simple-icons 时该文件是 0 字节。构建结束后若确认文件为空，删除文件并移除
+ * 全部 HTML 中的对应 link，避免首屏多一次无意义的阻塞请求；文件非空时原样保留。
+ */
+function dropEmptyIconsCss(outDir: string, base: string) {
+  const cssFile = path.join(outDir, 'vp-icons.css')
+  if (!fs.existsSync(cssFile) || fs.statSync(cssFile).size > 0) return
+  fs.rmSync(cssFile)
+  const link = `<link rel="preload stylesheet" href="${base}vp-icons.css" as="style">`
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+      } else if (entry.isFile() && entry.name.endsWith('.html')) {
+        const html = fs.readFileSync(full, 'utf8')
+        if (!html.includes(link)) continue
+        fs.writeFileSync(full, html.replaceAll(link, ''))
+      }
+    }
+  }
+  walk(outDir)
 }
 
 export default defineConfig({
@@ -96,6 +123,10 @@ export default defineConfig({
     ['link', { rel: 'manifest', href: `${base}manifest.webmanifest` }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }]
   ],
+  // vp-icons.css 由 VitePress 在全部页面渲染后才写出，只能在这里判断是否为空
+  buildEnd(siteConfig) {
+    dropEmptyIconsCss(siteConfig.outDir, base)
+  },
   themeConfig: {
     logo: '/logo.svg',
     outline: {
