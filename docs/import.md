@@ -36,12 +36,12 @@ apps/site/manual/<column>/<topic>/
 内容已发布在独立站点、本站只提供入口时，不迁移正文，只登记一条带 `externalUrl` 的记录：**不建目录、不写 `parts`、不注册侧边栏**，卡片点击后在新窗口打开源站。上面的目录形态与五步流程均不适用。
 
 ```ts
-const viteQuickStart: Topic = {
-  slug: 'vite-quick-start',
-  column: 'tools',
-  title: 'Vite 快速入门',
-  description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
-  externalUrl: 'https://ll0410.github.io/vite-learning/docs/'
+const agentCoding: Topic = {
+  slug: 'agent-coding',
+  column: 'engineering-practice',
+  title: 'Agent Coding 前端工程实践',
+  description: '以一个可运行的 Vue 3 示例，逐层拆解 Agent Coding 的前端落地方案。',
+  externalUrl: 'https://ll0410.github.io/ACForge/'
 }
 ```
 
@@ -289,6 +289,7 @@ hr_re = re.compile(r'^ {0,3}([-*_])\1\1+\s*$')   # 匹配 --- / *** / ___ 主题
 | 卡片文字变蓝带下划线 | `.vp-doc a` 默认样式命中卡片 | 组件样式需显式重置颜色与下划线 |
 | 站外专题点开仍是站内 404 | 只登记了 `slug`，漏了 `externalUrl` | 补全 `externalUrl`，确认协议为 `https://` |
 | h2 上方出现两条分割线 | 正文里 `---` 紧邻 `##`，与 h2 自带 `border-top` 叠加 | 删除 h2 前的 `---`，保留一个空行；按 6.8 用脚本批量清理（排除 frontmatter / 代码块 / setext） |
+| 构建报 `http://localhost:xxxx` 死链 | 教程里的本地 demo 地址被 VitePress 当作内部链接校验 | 在 `config.mts` 增加 `ignoreDeadLinks: [/^http:\/\/localhost/]`，不要改写原文链接 |
 
 ## 10. 一页版 Checklist
 

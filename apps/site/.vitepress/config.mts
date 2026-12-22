@@ -87,6 +87,8 @@ export default defineConfig({
     plugins: [localSearchAsyncPlugin()]
   },
   cleanUrls: true,
+  // Vite 专题教程里的示例地址指向本地 demo 服务（http://localhost:xxxx），构建时无需校验
+  ignoreDeadLinks: [/^http:\/\/localhost/],
   // 首页 hero 大标题做成纸片翻卡：正面是站点名，背面只有自动版本号。
   // hero.name 由 VPHero 以 v-html 渲染，因此这里拼接正反面两层 span；
   // 外层 f2f-hero-name 承载 3D 翻转，nowrap 保证窄屏不折行。

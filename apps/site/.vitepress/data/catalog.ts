@@ -437,6 +437,88 @@ const numerical: Topic = {
     ]
   }
 
+const viteQuickStart: Topic = {
+  slug: 'vite-quick-start',
+  column: 'tools',
+  title: 'Vite 快速入门',
+  description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
+  parts: [
+    {
+      title: '快速入门',
+      articles: [
+        { title: 'Vite 概述', slug: 'overview' },
+        { title: '快速开始', slug: 'quick-start' },
+        { title: '默认配置与常见问题', slug: 'config-basics' },
+        { title: '环境变量', slug: 'env' },
+        { title: '框架加入：Vue + TypeScript', slug: 'vue' },
+        { title: '依赖预构建', slug: 'dep-prebundle' },
+        { title: 'CSS 工程化', slug: 'css' },
+        { title: '静态资源处理', slug: 'assets' },
+        { title: 'HMR 模块热替换', slug: 'hmr' },
+        { title: 'Vite 插件机制', slug: 'plugin-mechanism' },
+        { title: 'Code Splitting 代码分割', slug: 'code-splitting' },
+        { title: 'Vite 性能优化', slug: 'performance' }
+      ]
+    },
+    {
+      title: '代码分割进阶',
+      articles: [
+        { title: '批量懒加载：import.meta.glob 与路由分组', slug: 'route-glob' },
+        { title: '懒加载失败与发版后旧 chunk 404', slug: 'chunk-load-error' },
+        { title: 'Rolldown codeSplitting.groups 调优', slug: 'rolldown-groups' },
+        { title: '预加载、modulepreload 与 chunkImportMap', slug: 'preload-and-importmap' }
+      ]
+    },
+    {
+      title: '构建与部署进阶',
+      articles: [
+        { title: '图片与字体：首屏体积的另一半', slug: 'image-and-font' },
+        { title: '老浏览器兼容：@vitejs/plugin-legacy 的代价', slug: 'legacy-browsers' },
+        { title: 'SSR、SSG 与预渲染怎么选', slug: 'ssr-and-prerender' },
+        { title: '缓存、CDN 与部署产物', slug: 'cache-and-deploy' },
+        { title: '体积预算、sourcemap 与线上可观测性', slug: 'budget-and-observability' }
+      ]
+    },
+    {
+      title: '插件开发',
+      articles: [
+        { title: '自动生成 API 客户端、路由表、i18n 资源聚合', slug: 'generated-modules' },
+        { title: '编译期常量：版本号、构建时间、Git commit、环境标识', slug: 'build-constants' },
+        { title: '组件自动注册、目录约定式路由', slug: 'auto-discovery' },
+        { title: '大体积静态数据按需导出', slug: 'on-demand-data' },
+        { title: '移除 console / debugger / 测试代码', slug: 'strip-debug' },
+        { title: '组件挂载点埋点自动注入', slug: 'inject-tracking' },
+        { title: '多租户 / 多品牌差异化构建', slug: 'tenant-build' },
+        { title: '生产配置替换与条件编译', slug: 'conditional-build' },
+        { title: 'API 自动导入与组件按需引入', slug: 'auto-import' },
+        { title: '注入 CDN、监控脚本与统计代码', slug: 'inject-scripts' },
+        { title: '注入 CSP meta、主题变量与首屏骨架', slug: 'head-assets' },
+        { title: 'MPA 按入口注入不同标签', slug: 'mpa-entry' },
+        { title: '注入 preconnect 做性能优化', slug: 'preconnect' },
+        { title: 'Mock API', slug: 'mock-api' },
+        { title: '本地代理特殊逻辑与接口转发兜底', slug: 'proxy-fallback' },
+        { title: '调试接口：查看运行时配置、清缓存', slug: 'debug-endpoints' },
+        { title: '模拟 SSO 登录回调与文件上传', slug: 'auth-upload' },
+        { title: '生成 SSR / 资源映射 manifest', slug: 'ssr-manifest' },
+        { title: '生成 hash 版本文件和 CDN 上传清单', slug: 'deployment-artifacts' },
+        { title: '生成 SRI、robots.txt、_headers', slug: 'static-deployment' },
+        { title: '替换产物中的占位域名', slug: 'replace-built-assets' },
+        { title: '自定义文件类型：Markdown / GraphQL / CSV', slug: 'custom-file-types' },
+        { title: '复用老工具链中的 Rollup 兼容逻辑', slug: 'legacy-rollup' }
+      ]
+    },
+    {
+      title: '附录',
+      articles: [
+        { title: 'Vite 8 的关键变化', slug: 'vite8-changes' },
+        { title: '预压缩产物（.gz / .br）', slug: 'precompressed-assets' },
+        { title: '插件的高频使用场景', slug: 'plugin-scenarios' },
+        { title: '开发必备插件清单', slug: 'essential-plugins' }
+      ]
+    }
+  ]
+}
+
 export const columns: Column[] = [
   {
     slug: 'agent',
@@ -1195,13 +1277,7 @@ export const columns: Column[] = [
           }
         ]
       },
-      {
-        slug: 'vite-quick-start',
-        column: 'tools',
-        title: 'Vite 快速入门',
-        description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
-        externalUrl: 'https://ll0410.github.io/vite-learning/docs/'
-      }
+      viteQuickStart
     ]
   },
   {
