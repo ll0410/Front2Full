@@ -440,7 +440,7 @@ const numerical: Topic = {
 const viteQuickStart: Topic = {
   slug: 'vite-quick-start',
   column: 'tools',
-  title: 'Vite 快速入门',
+  title: 'Vite 使用手册',
   description: '从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite。',
   parts: [
     {
@@ -1170,7 +1170,7 @@ export const columns: Column[] = [
       {
         slug: 'git-manual',
         column: 'tools',
-        title: 'Git 手册',
+        title: 'Git 使用手册',
         description:
           '从底层对象模型到命令速查、团队工作流、合并策略与 45 个实战场景，把 Git 从原理到日常用法一次讲清。',
         parts: [

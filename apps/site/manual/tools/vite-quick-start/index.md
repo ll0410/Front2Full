@@ -1,10 +1,10 @@
 ---
-title: "Vite 快速入门"
+title: "Vite 使用手册"
 description: "从开发服务器、依赖预构建到构建与插件，循序渐进地上手 Vite 8。"
 source: "https://github.com/ll0410/vite-learning"
 ---
 
-# Vite 快速入门
+# Vite 使用手册
 
 > 内容来源：[ll0410/vite-learning](https://github.com/ll0410/vite-learning) · 原文基于 Vite 8.3.8
 

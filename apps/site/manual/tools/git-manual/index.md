@@ -1,10 +1,10 @@
 ---
-title: "Git 手册"
+title: "Git 使用手册"
 description: "从底层对象模型到命令速查、团队工作流、合并策略与 45 个实战场景，把 Git 从原理到日常用法一次讲清。"
 source: "本地 Obsidian 笔记：Git"
 ---
 
-# Git 手册
+# Git 使用手册
 
 > 内容来源：本地 Obsidian 笔记《Git》，原文未标注作者与更新日期。
 
