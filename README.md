@@ -152,6 +152,12 @@ apps/site/.vitepress/dist/
 两个域名的首屏缓存策略不同：
 
 - **Cloudflare Pages**：根路径部署，`apps/site/public/_headers` 为 `/assets/*` 提供一年 `immutable` 缓存；不注册 Service Worker。
-- **GitHub Pages**：子路径部署，平台无法自定义响应头，带 hash 的 `/assets/*` 也只有 `max-age=600`；由 `apps/site/public/sw.js` 在子路径构建下缓存 `/assets/*`（cache-first），HTML 始终走网络，避免部署后拿到旧页面。
+- **GitHub Pages**：子路径部署，平台无法自定义响应头，带 hash 的 `/assets/*` 也只有 `max-age=600`；由 `apps/site/public/sw.js` 在子路径构建下缓存 `/assets/*`（cache-first）与导航 HTML（stale-while-revalidate：复访先返回缓存并后台更新，下一次导航拿新版；旧 hash 资源继续保留在 assets 缓存中）。
 
-首屏复测使用 Lighthouse 移动端模拟限速（如 Lighthouse 12.8.2，`--form-factor=mobile --throttling-method=simulate`）分别检查两个域名；Service Worker 的复访收益需用持久浏览器 profile 二次打开验证——Lighthouse 每次使用全新临时 profile，首次访问尚未安装 SW。
+首页首屏关键外壳（仅首页 `/`，文档页保持原加载路径）：
+
+- `apps/site/.vitepress/utils/optimizeHomeShell.ts` 在 `buildEnd` 处理 `dist/index.html`：Beasties 内联首屏关键 CSS、全量 CSS 改为非阻塞加载；97KB 内联站点数据脚本外置为 `assets/vp-data.*.js`；移除 `modulepreload`，VitePress app 入口改为 FCP 之后动态加载，并等全量 CSS 应用后再 hydration。
+- SSR 阶段 `HomeColumns` 与 `HeroCube` 只输出占位：立方体在 hydration 后挂载，第二屏卡片在滚动到附近时再挂载，因此首页 HTML 不包含卡片与 162 个立方体面片。
+- 维护约束：新增首屏 DOM 或首屏样式时，需查看构建日志的 `critical css` 体积，并用「阻断全量 CSS 请求」的方式核对关键 CSS-only 首屏在移动/桌面、明暗主题下是否完整；首屏关键样式缺失会表现为无样式闪烁或 CLS。
+
+首屏复测使用 Lighthouse 移动端模拟限速（如 Lighthouse 12.8.2，`--form-factor=mobile --throttling-method=simulate`）分别检查两个域名；Service Worker 的复访收益需用持久浏览器 profile 二次打开验证——Lighthouse 每次使用全新临时 profile，首次访问尚未安装 SW，看不到复访缓存效果。

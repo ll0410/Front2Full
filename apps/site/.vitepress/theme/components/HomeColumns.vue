@@ -4,6 +4,11 @@ import { withBase } from 'vitepress'
 import { columns, topicMeta, topicPath } from '../../data/catalog'
 import TopicCard from './TopicCard.vue'
 
+// 第二屏不进入首屏 HTML：SSR 只输出占位，滚动到第二屏附近后再挂载全部卡片
+const ready = ref(false)
+const sentinelEl = ref<HTMLElement | null>(null)
+let mountObserver: IntersectionObserver | null = null
+
 const columnEls = ref<HTMLElement[]>([])
 
 // 鼠标悬停或键盘聚焦的专栏优先；否则取滚动后最靠近视口中心的专栏。
@@ -53,12 +58,28 @@ const onFocusOut = (event: FocusEvent) => {
 }
 
 onMounted(() => {
+  if (!('IntersectionObserver' in window)) {
+    ready.value = true
+  } else if (sentinelEl.value) {
+    mountObserver = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        ready.value = true
+        mountObserver?.disconnect()
+        mountObserver = null
+      },
+      { rootMargin: '0px' }
+    )
+    mountObserver.observe(sentinelEl.value)
+  }
   // 首屏不计算，只有用户真正滚动后才判定居中专栏
   window.addEventListener('scroll', onScroll, { passive: true })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  mountObserver?.disconnect()
+  mountObserver = null
   if (frame) cancelAnimationFrame(frame)
 })
 
@@ -80,7 +101,7 @@ const sections = columns
 </script>
 
 <template>
-  <div class="home-columns">
+  <div v-if="ready" class="home-columns">
     <section
       v-for="section in sections"
       :key="section.slug"
@@ -110,4 +131,5 @@ const sections = columns
       </ul>
     </section>
   </div>
+  <div v-else ref="sentinelEl" class="home-columns-placeholder" aria-hidden="true"></div>
 </template>

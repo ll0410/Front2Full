@@ -172,6 +172,8 @@ function pushStyleOf(cellId: string) {
 }
 
 const rootEl = ref<HTMLElement | null>(null)
+// 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
+const ready = ref(false)
 const isPlaying = ref(false)
 
 // 入场自转：挂载后整体转一圈（2s，末段减速）再停住，回到随机停靠角度。
@@ -570,6 +572,7 @@ async function toggleMusic() {
 }
 
 onMounted(() => {
+  ready.value = true
   spinOffset.value = randomSpinOffset()
   introPhase.value = 'running'
   window.addEventListener('pointermove', onWindowPointerMove)
@@ -606,6 +609,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    v-if="ready"
     ref="rootEl"
     class="hero-cube"
     :class="{
@@ -668,4 +672,5 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </div>
+  <div v-else class="hero-cube-placeholder" aria-hidden="true"></div>
 </template>

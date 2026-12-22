@@ -7,6 +7,7 @@
     "preview": "vitepress preview --port 4173"
   },
   "devDependencies": {
+    "beasties": "^0.5.7",
     "markdown-it-mathjax3": "^4.3.2",
     "vitepress": "1.6.4"
   }

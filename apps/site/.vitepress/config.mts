@@ -7,6 +7,7 @@ import { columns, topicPath } from './data/catalog'
 import { buildSidebar } from './utils/sidebar'
 import { appVersion } from './utils/version'
 import { localSearchAsyncPlugin } from './utils/localSearchAsync'
+import { optimizeHomeShell } from './utils/optimizeHomeShell'
 
 // base 由环境变量 SITE_BASE 驱动：
 // - Cloudflare Pages（主站，根域名 *.pages.dev）不设该变量 → '/'
@@ -124,8 +125,9 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }]
   ],
   // vp-icons.css 由 VitePress 在全部页面渲染后才写出，只能在这里判断是否为空
-  buildEnd(siteConfig) {
+  async buildEnd(siteConfig) {
     dropEmptyIconsCss(siteConfig.outDir, base)
+    await optimizeHomeShell(siteConfig.outDir, base)
   },
   themeConfig: {
     logo: '/logo.svg',
