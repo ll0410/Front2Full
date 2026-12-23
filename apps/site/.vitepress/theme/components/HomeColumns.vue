@@ -4,10 +4,32 @@ import { withBase } from 'vitepress'
 import { columns, topicMeta, topicPath } from '../../data/catalog'
 import TopicCard from './TopicCard.vue'
 
-// 第二屏不进入首屏 HTML：SSR 只输出占位，滚动到第二屏附近后再挂载全部卡片
+// 第二屏不进入首屏 HTML：SSR 只输出占位；客户端在首屏空闲时预挂载卡片
+// （或滚动到第二屏附近时立即挂载），避免滚动吸附途中集中挂载造成卡顿 / 抖动
 const ready = ref(false)
 const sentinelEl = ref<HTMLElement | null>(null)
 let mountObserver: IntersectionObserver | null = null
+let idleHandle = 0
+let idleTimer = 0
+
+const cancelIdleMount = () => {
+  if (idleHandle) {
+    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idleHandle)
+    idleHandle = 0
+  }
+  if (idleTimer) {
+    window.clearTimeout(idleTimer)
+    idleTimer = 0
+  }
+}
+
+const mountColumns = () => {
+  if (ready.value) return
+  cancelIdleMount()
+  ready.value = true
+  mountObserver?.disconnect()
+  mountObserver = null
+}
 
 const columnEls = ref<HTMLElement[]>([])
 
@@ -59,18 +81,31 @@ const onFocusOut = (event: FocusEvent) => {
 
 onMounted(() => {
   if (!('IntersectionObserver' in window)) {
-    ready.value = true
+    mountColumns()
   } else if (sentinelEl.value) {
     mountObserver = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return
-        ready.value = true
-        mountObserver?.disconnect()
-        mountObserver = null
+        mountColumns()
       },
       { rootMargin: '0px' }
     )
     mountObserver.observe(sentinelEl.value)
+  }
+  // 首屏渲染后的空闲时段预挂载第二屏卡片，让吸附滚动只做滚动、不在途中挂载 DOM
+  if (typeof requestIdleCallback === 'function') {
+    idleHandle = requestIdleCallback(
+      () => {
+        idleHandle = 0
+        mountColumns()
+      },
+      { timeout: 1800 }
+    )
+  } else {
+    idleTimer = window.setTimeout(() => {
+      idleTimer = 0
+      mountColumns()
+    }, 1200)
   }
   // 首屏不计算，只有用户真正滚动后才判定居中专栏
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -78,6 +113,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  cancelIdleMount()
   mountObserver?.disconnect()
   mountObserver = null
   if (frame) cancelAnimationFrame(frame)

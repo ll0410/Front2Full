@@ -4,13 +4,12 @@
  * - 第一屏（scrollY = 0）触发向下滚动（滚轮 / 键盘 / 触摸）时，自动完整滚动到第二屏顶部；
  * - 第二屏顶部继续向上滚动，累计超过阈值（或键盘明确向上翻页）时，自动完整滚回第一屏；
  * - 第二屏内容长于视口，进入第二屏内部后允许正常滚动浏览，回到顶部边界后再触发吸附；
- * - 滚动动画播放期间屏蔽滚动输入，避免与动画争抢 scrollY。
+ * - 吸附动画交给浏览器原生 smooth 滚动（compositor 驱动，比 rAF 逐帧 scrollTo 更顺滑）；
+ *   动画期间以及滚轮惯性期间拦截输入，结束后释放，避免刚到目标屏又被惯性带偏。
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 
-/** 一屏吸附动画时长（ms） */
-const SNAP_DURATION = 620
 /** 第二屏顶部向上累计滚动超过该距离（px）才滚回第一屏，防止误触 */
 const UP_THRESHOLD = 60
 /** 向上累计的静默重置时间（ms），松手或停顿后重新累计 */
@@ -19,8 +18,12 @@ const GESTURE_IDLE = 200
 const EDGE_TOLERANCE = 2
 /** 触摸滚动的最小位移（px），避免轻点误触发 */
 const TOUCH_TRIGGER = 4
-/** 动画结束后短暂吞掉残余滚轮惯性，避免刚到第二屏就被惯性带进内容 */
-const WHEEL_SETTLE = 160
+/** 滚轮手势静默多久后才解除锁定（ms）；每次滚轮事件都会续期，吞掉整段惯性 */
+const WHEEL_IDLE = 140
+/** 动画结束后忽略 scroll 事件的保护期（ms），避免收尾事件触发二次吸附 */
+const SCROLL_GRACE = 160
+/** 外部滚动停稳多久后检查是否卡在两屏之间（ms） */
+const SETTLE_DELAY = 150
 
 const { frontmatter, page } = useData()
 
@@ -29,11 +32,16 @@ interface SnapPoints {
   second: number
 }
 
-let frame = 0
 let animating = false
-let wheelSettleUntil = 0
+let snapTarget = 0
+let safetyTimer = 0
+let wheelLocked = false
+let wheelUnlockTimer = 0
 let upAccum = 0
 let upResetTimer = 0
+let settleTimer = 0
+let ignoreScrollUntil = 0
+let scrollDirection: 1 | -1 = 1
 let lastTouchY: number | null = null
 let lastScrollY = 0
 
@@ -77,8 +85,9 @@ const zoneOf = (y: number, points: SnapPoints): ScrollZone => {
   return 'between'
 }
 
-const easeInOutCubic = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+const scrollInstant = (top: number) => {
+  window.scrollTo({ top, behavior: 'instant' as ScrollBehavior })
+}
 
 const clearUpAccum = () => {
   upAccum = 0
@@ -88,40 +97,78 @@ const clearUpAccum = () => {
   }
 }
 
-const stopAnimation = () => {
-  if (frame) cancelAnimationFrame(frame)
-  frame = 0
+const clearSettleTimer = () => {
+  if (settleTimer) {
+    window.clearTimeout(settleTimer)
+    settleTimer = 0
+  }
+}
+
+const clearSafetyTimer = () => {
+  if (safetyTimer) {
+    window.clearTimeout(safetyTimer)
+    safetyTimer = 0
+  }
+}
+
+// 滚轮锁定：动画期间与结束后持续续期，直到滚轮事件真正静默 WHEEL_IDLE 才解除
+const lockWheel = () => {
+  wheelLocked = true
+  if (wheelUnlockTimer) window.clearTimeout(wheelUnlockTimer)
+  wheelUnlockTimer = window.setTimeout(() => {
+    wheelUnlockTimer = 0
+    // 动画还在进行时不解锁，finishSnap 会重新计时
+    if (animating) return
+    wheelLocked = false
+  }, WHEEL_IDLE)
+}
+
+const clearWheelLock = () => {
+  wheelLocked = false
+  if (wheelUnlockTimer) {
+    window.clearTimeout(wheelUnlockTimer)
+    wheelUnlockTimer = 0
+  }
+}
+
+const finishSnap = () => {
+  if (!animating) return
   animating = false
+  clearSafetyTimer()
+  // 兜底落点：原生 smooth 被外部因素打断 / 取整停在差 1px 处时补齐
+  if (Math.abs(window.scrollY - snapTarget) > 1) scrollInstant(snapTarget)
+  ignoreScrollUntil = performance.now() + SCROLL_GRACE
+  lastScrollY = window.scrollY
+  if (wheelLocked) lockWheel()
 }
 
-const scrollInstant = (top: number) => {
-  window.scrollTo({ top, behavior: 'instant' as ScrollBehavior })
+// 取消进行中的平滑滚动：用即时滚动到当前位置来终止原生 smooth
+const stopAnimation = () => {
+  clearSafetyTimer()
+  if (!animating) return
+  animating = false
+  scrollInstant(window.scrollY)
 }
 
-const snapTo = (target: number) => {
+const snapTo = (target: number, fromWheel = false) => {
   stopAnimation()
   clearUpAccum()
+  clearSettleTimer()
   const startY = window.scrollY
-  const distance = target - startY
-  if (Math.abs(distance) < 1) return
+  if (Math.abs(target - startY) < 1) return
+  if (fromWheel) lockWheel()
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     scrollInstant(target)
     return
   }
+  snapTarget = target
   animating = true
-  const startTime = performance.now()
-  const step = (now: number) => {
-    const progress = Math.min(1, (now - startTime) / SNAP_DURATION)
-    scrollInstant(startY + distance * easeInOutCubic(progress))
-    if (progress < 1) {
-      frame = requestAnimationFrame(step)
-    } else {
-      frame = 0
-      animating = false
-      wheelSettleUntil = performance.now() + WHEEL_SETTLE
-    }
-  }
-  frame = requestAnimationFrame(step)
+  ignoreScrollUntil = 0
+  window.scrollTo({ top: target, behavior: 'smooth' })
+  // 不支持 / 未触发 scrollend 时的兜底（正常会由 scrollend 提前收尾）
+  const distance = Math.abs(target - startY)
+  const timeout = Math.max(1000, Math.min(2500, 600 + distance * 0.7))
+  safetyTimer = window.setTimeout(finishSnap, timeout)
 }
 
 // 第二屏顶部向上滚动累计；超过阈值即滚回第一屏，未超过则在停顿后清零
@@ -145,11 +192,14 @@ function onWheel(event: WheelEvent) {
   if (event.ctrlKey || !isHome()) return
   if (isOverlayTarget(event.target) || isEditableTarget(event.target)) return
   if (animating) {
+    lockWheel()
     event.preventDefault()
     return
   }
-  if (performance.now() < wheelSettleUntil) {
+  if (wheelLocked) {
+    // 吞掉上一次滚动留下的惯性事件，并持续续期直到真正静默
     event.preventDefault()
+    lockWheel()
     return
   }
   const delta = normalizeWheelDeltaY(event)
@@ -161,7 +211,7 @@ function onWheel(event: WheelEvent) {
   if (zone === 'first') {
     if (delta > 0) {
       event.preventDefault()
-      snapTo(points.second)
+      snapTo(points.second, true)
     } else {
       clearUpAccum()
     }
@@ -180,7 +230,7 @@ function onWheel(event: WheelEvent) {
 
   if (zone === 'between') {
     event.preventDefault()
-    snapTo(delta > 0 ? points.second : points.first)
+    snapTo(delta > 0 ? points.second : points.first, true)
     return
   }
 
@@ -296,21 +346,28 @@ function onTouchEnd() {
   clearUpAccum()
 }
 
-// 兜底：触摸惯性 / 其他方式把页面带到两屏之间时，按滚动方向补齐到目标整屏
+// 兜底：触摸惯性 / 其他外部滚动停在两屏之间时，等滚动停稳后再按方向补齐到整屏；
+// 用防抖而非逐帧抢占，避免与平滑滚动收尾的 scroll 事件互相打架造成抖动
 function onScroll() {
-  if (!isHome()) {
-    lastScrollY = window.scrollY
-    return
-  }
-  if (animating) return
   const y = window.scrollY
-  const prevY = lastScrollY
+  if (y !== lastScrollY) scrollDirection = y > lastScrollY ? 1 : -1
   lastScrollY = y
-  const points = getSnapPoints()
-  if (!points) return
-  if (zoneOf(y, points) !== 'between') return
-  if (y < prevY) snapTo(points.first)
-  else if (y > prevY) snapTo(points.second)
+  if (animating || performance.now() < ignoreScrollUntil) return
+  if (!isHome()) return
+  clearSettleTimer()
+  settleTimer = window.setTimeout(() => {
+    settleTimer = 0
+    if (animating || !isHome()) return
+    const points = getSnapPoints()
+    if (!points) return
+    const cur = window.scrollY
+    if (zoneOf(cur, points) !== 'between') return
+    snapTo(scrollDirection < 0 ? points.first : points.second)
+  }, SETTLE_DELAY)
+}
+
+function onScrollEnd() {
+  if (animating) finishSnap()
 }
 
 watch(
@@ -318,8 +375,11 @@ watch(
   () => {
     stopAnimation()
     clearUpAccum()
+    clearSettleTimer()
+    clearWheelLock()
     lastTouchY = null
-    wheelSettleUntil = 0
+    ignoreScrollUntil = 0
+    scrollDirection = 1
     lastScrollY = window.scrollY
   }
 )
@@ -333,11 +393,14 @@ onMounted(() => {
   window.addEventListener('touchend', onTouchEnd)
   window.addEventListener('touchcancel', onTouchEnd)
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('scrollend', onScrollEnd)
 })
 
 onBeforeUnmount(() => {
   stopAnimation()
   clearUpAccum()
+  clearSettleTimer()
+  clearWheelLock()
   window.removeEventListener('wheel', onWheel)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('touchstart', onTouchStart)
@@ -345,6 +408,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchend', onTouchEnd)
   window.removeEventListener('touchcancel', onTouchEnd)
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('scrollend', onScrollEnd)
 })
 </script>
 
