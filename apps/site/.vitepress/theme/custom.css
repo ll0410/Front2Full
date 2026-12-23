@@ -391,6 +391,34 @@
   pointer-events: none;
 }
 
+/* ---------- 首页首次进入：导航等背景波前到达顶部后再下滑出现 ---------- */
+/* VitePress 仅首页给 .VPNavBar 加 .home。初始状态先隐藏导航（SSR 首帧即生效，避免闪现），
+   HeroBackground 在波前扫到导航下沿时给 <html> 加 .nav-revealed 触发下滑；
+   离开首页 / 卸载时移除该类，从其他页面回到首页可重新播放。
+   只位移 .VPNavBar，不给 fixed 的 .VPNav 加 transform（否则其 fixed 子树 .VPNavScreen 的定位基准会被改） */
+#app .VPNavBar.home {
+  transition: none;
+}
+
+html:not(.nav-revealed) #app .VPNavBar.home {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+html.nav-revealed #app .VPNavBar.home {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.4s ease,
+    visibility 0s linear 0s,
+    background-color 0.25s;
+}
+
 /* ---------- 导航栏：专栏入口折叠为按钮，hover / 第二屏向右展开 ---------- */
 
 /* 默认搜索容器 flex-grow: 1 占满左侧，菜单靠右；
@@ -1796,6 +1824,13 @@
     transform: none;
     will-change: auto;
   }
+
+  #VPContent .VPHero .hero-info .hero-info__default-tagline {
+    animation: none;
+    transform: none;
+    opacity: 1;
+    will-change: auto;
+  }
 }
 
 #VPContent .VPHero .hero-info .tagline {
@@ -1812,6 +1847,25 @@
 /* 默认态 tagline 四个单词的首字母用主题色（品牌青柠，浅色自动压深保证可读） */
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial {
   color: var(--vp-c-brand-1);
+}
+
+/* 默认态 tagline 缓动上移淡入：与主标题逐字母入场（0.9s 内）同步收尾。
+   基态保持可见；动画用 both 让延迟前（backwards）停在 from 的透明下沉态，
+   结束后（forwards）停在 to 的可见终态，prefers-reduced-motion 关闭动画时直接显示终态 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline {
+  will-change: transform, opacity;
+  animation: f2f-tagline-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+@keyframes f2f-tagline-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 /* ---- 专题预览态（仅 ≥960px 桌面端可达；立方体在窄屏仍显示并自转，但不联动预览）----

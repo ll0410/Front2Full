@@ -13,6 +13,28 @@ export const HERO_SCAN_HANDOFF_MS = HERO_SCAN_MAX_DELAY_MS
 // 移除 is-scanning 类名的时刻（需大于 最大延迟 + 单格脉冲时长）
 export const HERO_SCAN_CLEANUP_MS = 1500
 
+// 背景作色波前的几何与速度参数：着色器与导航出现时机共用，改一处两边保持同步
+export const HERO_REVEAL_SPEED = 0.9
+export const HERO_REVEAL_DOWN_WEIGHT = 0.25
+export const HERO_REVEAL_UP_WEIGHT = 1.25
+export const HERO_REVEAL_X_WEIGHT = 0.55
+
+/**
+ * 计算某 UV 点到波前原点的「到达距离」，与 HeroBackground 片元着色器里的公式完全一致。
+ * UV 的 y 轴向上（与 gl_FragCoord / uRevealOrigin 一致）。
+ */
+export function heroRevealDistance(
+  origin: { x: number; y: number },
+  targetUvX: number,
+  targetUvY: number,
+  aspect: number
+) {
+  const dx = (targetUvX - origin.x) * aspect
+  const dy = targetUvY - origin.y
+  const ry = dy < 0 ? dy * HERO_REVEAL_DOWN_WEIGHT : dy * HERO_REVEAL_UP_WEIGHT
+  return Math.hypot(dx * HERO_REVEAL_X_WEIGHT, ry)
+}
+
 // 背景开始作色的时刻（performance.now 时间轴）；0 表示当前页面没有立方体扫描信号
 let handoffAt = 0
 

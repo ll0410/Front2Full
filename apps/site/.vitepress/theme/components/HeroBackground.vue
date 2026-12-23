@@ -13,7 +13,14 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
-import { getHeroScanHandoffAt } from '../composables/useHeroScan'
+import {
+  HERO_REVEAL_DOWN_WEIGHT,
+  HERO_REVEAL_SPEED,
+  HERO_REVEAL_UP_WEIGHT,
+  HERO_REVEAL_X_WEIGHT,
+  getHeroScanHandoffAt,
+  heroRevealDistance
+} from '../composables/useHeroScan'
 
 const { isDark } = useData()
 
@@ -136,10 +143,12 @@ void main() {
   // rand 抖动让波前边缘保持像素方块的随机颗粒感，而不是一条规则的圆弧。
   vec2 revealDelta = blockCenter - uRevealOrigin;
   revealDelta.x *= uResolution.x / max(uResolution.y, 1.0);
-  float revealY = revealDelta.y < 0.0 ? revealDelta.y * 0.25 : revealDelta.y * 1.25;
-  float revealDist = length(vec2(revealDelta.x * 0.55, revealY)) + (rand - 0.5) * 0.05;
+  float revealY = revealDelta.y < 0.0
+    ? revealDelta.y * ${HERO_REVEAL_DOWN_WEIGHT.toFixed(2)}
+    : revealDelta.y * ${HERO_REVEAL_UP_WEIGHT.toFixed(2)};
+  float revealDist = length(vec2(revealDelta.x * ${HERO_REVEAL_X_WEIGHT.toFixed(2)}, revealY)) + (rand - 0.5) * 0.05;
   // 波前推进速度（每秒钟扫过的高度比例），约 1.1s 扫完全屏
-  float reveal = uRevealTime * 0.9 - revealDist;
+  float reveal = uRevealTime * ${HERO_REVEAL_SPEED.toFixed(2)} - revealDist;
   if (reveal <= 0.0) {
     gl_FragColor = vec4(uBg, 1.0);
     return;
@@ -278,6 +287,12 @@ let clearActive = 0
 const revealOrigin = { x: 0.5, y: 0.22 }
 let mountedAt = 0
 
+// 首次进入首页时导航栏先隐藏，等背景波前扩散到导航下沿时再给 <html> 加 .nav-revealed 缓动下滑
+const NAV_REVEAL_FALLBACK_MS = 150
+let navRevealed = false
+let navRevealTarget = 0
+let navRevealTimer = 0
+
 let raf = 0
 let themeRaf = 0
 let maskRaf = 0
@@ -398,6 +413,53 @@ function applyThemeColors() {
  * 基准半径取根节点尺寸的 5× / 5.4×，具体边界形状在片元着色器里用噪声按方向随机调制。
  * 立方体在所有视口显示（窄屏仅缩小 --w），取不到尺寸时仍关闭透明区兜底。
  */
+function revealNav() {
+  if (navRevealed) return
+  navRevealed = true
+  if (navRevealTimer) {
+    window.clearTimeout(navRevealTimer)
+    navRevealTimer = 0
+  }
+  document.documentElement.classList.add('nav-revealed')
+}
+
+// 计算波前扫到导航下沿中点的时刻：与片元着色器同一套距离 / 速度公式
+function navRevealAt(handoffAt: number) {
+  const host = canvasEl.value?.parentElement
+  if (!host) return 0
+  const height = host.clientHeight || window.innerHeight
+  const width = host.clientWidth || window.innerWidth
+  if (!height || !width) return 0
+  const navHeight = document.querySelector<HTMLElement>('.VPNavBar')?.offsetHeight || 64
+  const targetY = 1 - navHeight / height
+  const distance = heroRevealDistance(revealOrigin, 0.5, targetY, width / height)
+  return handoffAt + (distance / HERO_REVEAL_SPEED) * 1000
+}
+
+function maybeRevealNav(now: number) {
+  if (navRevealed) return
+  const handoffAt = getHeroScanHandoffAt()
+  if (handoffAt <= 0) {
+    // 无立方体 / 无接管场景：短暂等待确认没有扫描信号后立即显示导航
+    if (now - mountedAt > NAV_REVEAL_FALLBACK_MS) revealNav()
+    return
+  }
+  const target = navRevealAt(handoffAt)
+  if (!target) return
+  if (now >= target) {
+    revealNav()
+    return
+  }
+  if (navRevealTarget === target) return
+  // 目标时刻变化（首帧布局 / resize）时重设定时器；rAF 因切后台或离开首屏暂停也能按时出现
+  navRevealTarget = target
+  if (navRevealTimer) window.clearTimeout(navRevealTimer)
+  navRevealTimer = window.setTimeout(() => {
+    navRevealTimer = 0
+    revealNav()
+  }, Math.max(0, target - now))
+}
+
 function updateCubeMask() {
   const canvas = canvasEl.value
   const host = canvas?.parentElement
@@ -483,6 +545,8 @@ function render() {
   const revealTime = handoffAt > 0 ? (now - handoffAt) / 1000 : now - mountedAt > 150 ? 60 : -1
   gl.uniform1f(uniforms.revealTime, revealTime)
 
+  maybeRevealNav(now)
+
   gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 
@@ -527,7 +591,11 @@ function onVisibilityChange() {
 }
 
 onMounted(() => {
-  if (!setupGL()) return
+  if (!setupGL()) {
+    // WebGL 不可用时背景直接缺席，导航不应一直隐藏
+    revealNav()
+    return
+  }
 
   mountedAt = performance.now()
   resize()
@@ -579,6 +647,13 @@ watch(
 
 onBeforeUnmount(() => {
   stop()
+  if (navRevealTimer) {
+    window.clearTimeout(navRevealTimer)
+    navRevealTimer = 0
+  }
+  navRevealed = false
+  navRevealTarget = 0
+  document.documentElement.classList.remove('nav-revealed')
   if (themeRaf) cancelAnimationFrame(themeRaf)
   if (maskRaf) cancelAnimationFrame(maskRaf)
   resizeObserver?.disconnect()
