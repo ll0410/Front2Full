@@ -35,7 +35,11 @@ interface SnapPoints {
 let animating = false
 let snapTarget = 0
 let safetyTimer = 0
+let snapWatcherFrame = 0
+let snapStableFrames = 0
+let snapLastY = 0
 let wheelLocked = false
+let wheelLockDir: 1 | -1 = 1
 let wheelUnlockTimer = 0
 let upAccum = 0
 let upResetTimer = 0
@@ -111,13 +115,15 @@ const clearSafetyTimer = () => {
   }
 }
 
-// 滚轮锁定：动画期间与结束后持续续期，直到滚轮事件真正静默 WHEEL_IDLE 才解除
-const lockWheel = () => {
+// 滚轮锁定：动画期间与结束后持续续期，直到滚轮事件真正静默 WHEEL_IDLE 才解除；
+// 同时记录锁定方向，用户反方向滚动时立即解锁，避免「卡住没反应」
+const lockWheel = (dir?: 1 | -1) => {
+  if (dir) wheelLockDir = dir
   wheelLocked = true
   if (wheelUnlockTimer) window.clearTimeout(wheelUnlockTimer)
   wheelUnlockTimer = window.setTimeout(() => {
     wheelUnlockTimer = 0
-    // 动画还在进行时不解锁，finishSnap 会重新计时
+    // 动画还在进行时不解锁，completeSnap 会重新计时
     if (animating) return
     wheelLocked = false
   }, WHEEL_IDLE)
@@ -131,20 +137,51 @@ const clearWheelLock = () => {
   }
 }
 
-const finishSnap = () => {
+const clearSnapWatcher = () => {
+  if (snapWatcherFrame) {
+    cancelAnimationFrame(snapWatcherFrame)
+    snapWatcherFrame = 0
+  }
+  snapStableFrames = 0
+}
+
+// 收尾：只在滚动位置确实到达目标时调用（由 scrollend / rAF 稳定检测 / 安全计时器触发）
+const completeSnap = () => {
   if (!animating) return
   animating = false
   clearSafetyTimer()
-  // 兜底落点：原生 smooth 被外部因素打断 / 取整停在差 1px 处时补齐
-  if (Math.abs(window.scrollY - snapTarget) > 1) scrollInstant(snapTarget)
+  clearSnapWatcher()
   ignoreScrollUntil = performance.now() + SCROLL_GRACE
   lastScrollY = window.scrollY
   if (wheelLocked) lockWheel()
 }
 
+// 用 rAF 检测是否已到达目标并稳定（不依赖 scrollend，兼容不支持 scrollend 的浏览器）
+const watchSnap = () => {
+  snapWatcherFrame = 0
+  if (!animating) return
+  const y = window.scrollY
+  if (Math.abs(y - snapTarget) <= 1.5) {
+    if (y === snapLastY) snapStableFrames += 1
+    else {
+      snapLastY = y
+      snapStableFrames = 1
+    }
+    if (snapStableFrames >= 2) {
+      completeSnap()
+      return
+    }
+  } else {
+    snapLastY = y
+    snapStableFrames = 0
+  }
+  snapWatcherFrame = requestAnimationFrame(watchSnap)
+}
+
 // 取消进行中的平滑滚动：用即时滚动到当前位置来终止原生 smooth
 const stopAnimation = () => {
   clearSafetyTimer()
+  clearSnapWatcher()
   if (!animating) return
   animating = false
   scrollInstant(window.scrollY)
@@ -156,7 +193,8 @@ const snapTo = (target: number, fromWheel = false) => {
   clearSettleTimer()
   const startY = window.scrollY
   if (Math.abs(target - startY) < 1) return
-  if (fromWheel) lockWheel()
+  wheelLockDir = target > startY ? 1 : -1
+  if (fromWheel) lockWheel(wheelLockDir)
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     scrollInstant(target)
     return
@@ -164,11 +202,19 @@ const snapTo = (target: number, fromWheel = false) => {
   snapTarget = target
   animating = true
   ignoreScrollUntil = 0
+  snapLastY = startY
+  snapStableFrames = 0
   window.scrollTo({ top: target, behavior: 'smooth' })
-  // 不支持 / 未触发 scrollend 时的兜底（正常会由 scrollend 提前收尾）
+  snapWatcherFrame = requestAnimationFrame(watchSnap)
+  // 极端兜底：原生 smooth 被外部打断 / 不生效时强制补齐，避免卡在两屏之间
   const distance = Math.abs(target - startY)
-  const timeout = Math.max(1000, Math.min(2500, 600 + distance * 0.7))
-  safetyTimer = window.setTimeout(finishSnap, timeout)
+  const timeout = Math.max(2200, Math.min(3500, 1200 + distance))
+  safetyTimer = window.setTimeout(() => {
+    safetyTimer = 0
+    if (!animating) return
+    if (Math.abs(window.scrollY - snapTarget) > 1.5) scrollInstant(snapTarget)
+    completeSnap()
+  }, timeout)
 }
 
 // 第二屏顶部向上滚动累计；超过阈值即滚回第一屏，未超过则在停顿后清零
@@ -191,18 +237,24 @@ const normalizeWheelDeltaY = (event: WheelEvent) => {
 function onWheel(event: WheelEvent) {
   if (event.ctrlKey || !isHome()) return
   if (isOverlayTarget(event.target) || isEditableTarget(event.target)) return
+  const delta = normalizeWheelDeltaY(event)
   if (animating) {
     lockWheel()
     event.preventDefault()
     return
   }
   if (wheelLocked) {
-    // 吞掉上一次滚动留下的惯性事件，并持续续期直到真正静默
-    event.preventDefault()
-    lockWheel()
-    return
+    const dir: 1 | -1 | 0 = delta > 0 ? 1 : delta < 0 ? -1 : 0
+    if (dir !== 0 && dir !== wheelLockDir) {
+      // 反方向滚动：立即解除锁定并继续处理本次事件，避免刚落地就反向滚时像卡住
+      clearWheelLock()
+    } else {
+      // 同方向：吞掉上一次滚动留下的惯性事件，并持续续期直到真正静默
+      event.preventDefault()
+      lockWheel()
+      return
+    }
   }
-  const delta = normalizeWheelDeltaY(event)
   if (delta === 0 || Math.abs(event.deltaX) > Math.abs(delta)) return
   const points = getSnapPoints()
   if (!points) return
@@ -367,7 +419,10 @@ function onScroll() {
 }
 
 function onScrollEnd() {
-  if (animating) finishSnap()
+  if (!animating) return
+  // 只有确实到达目标才算本次平滑滚动结束；忽略旧滚动 / 被打断产生的 scrollend，
+  // 否则会被提前收尾并瞬间跳到目标屏（表现为「没有动画直接切换」）
+  if (Math.abs(window.scrollY - snapTarget) <= 1.5) completeSnap()
 }
 
 watch(
@@ -377,6 +432,7 @@ watch(
     clearUpAccum()
     clearSettleTimer()
     clearWheelLock()
+    wheelLockDir = 1
     lastTouchY = null
     ignoreScrollUntil = 0
     scrollDirection = 1
