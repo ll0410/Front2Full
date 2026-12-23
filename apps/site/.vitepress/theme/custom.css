@@ -115,6 +115,24 @@
   /* 首屏背景方块配色：独立于正文强调色，提高明度 */
   --f2f-hero-block-accent: #c8f560;
   --f2f-hero-block-secondary: #3d4b33;
+
+  /* 首屏 3D 立方体玻璃线框：浅色下用墨绿半透明描边与不同受光面的浅填充 */
+  --f2f-cube-line: rgba(23, 33, 13, 0.2);
+  --f2f-cube-face-hi: rgba(23, 33, 13, 0.05);
+  --f2f-cube-face-lo: rgba(23, 33, 13, 0.015);
+  --f2f-cube-face-side-hi: rgba(23, 33, 13, 0.075);
+  --f2f-cube-face-side-lo: rgba(23, 33, 13, 0.025);
+  --f2f-cube-face-top-hi: rgba(23, 33, 13, 0.11);
+  --f2f-cube-face-top-lo: rgba(23, 33, 13, 0.04);
+  --f2f-cube-hot-line: rgba(139, 180, 0, 0.92);
+  --f2f-cube-hot-face-hi: rgba(163, 214, 0, 0.16);
+  --f2f-cube-hot-face-lo: rgba(163, 214, 0, 0.04);
+  --f2f-cube-hot-glow: rgba(163, 214, 0, 0.28);
+  /* 初始扫描点亮：同色系但填充更淡，斜切面同时点亮 7 个格子叠在一起也不会发黄发闷 */
+  --f2f-cube-scan-line: rgba(128, 172, 0, 0.9);
+  --f2f-cube-scan-face-hi: rgba(163, 214, 0, 0.07);
+  --f2f-cube-scan-face-lo: rgba(163, 214, 0, 0.018);
+  --f2f-cube-scan-glow: rgba(163, 214, 0, 0.22);
 }
 
 .dark {
@@ -187,6 +205,24 @@
   /* 深色下首屏背景方块配色：亮青柠提亮、次要色提到纯白 */
   --f2f-hero-block-accent: #e8ff9e;
   --f2f-hero-block-secondary: #ffffff;
+
+  /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃 */
+  --f2f-cube-line: rgba(230, 236, 230, 0.15);
+  --f2f-cube-face-hi: rgba(255, 255, 255, 0.07);
+  --f2f-cube-face-lo: rgba(255, 255, 255, 0.015);
+  --f2f-cube-face-side-hi: rgba(255, 255, 255, 0.09);
+  --f2f-cube-face-side-lo: rgba(255, 255, 255, 0.025);
+  --f2f-cube-face-top-hi: rgba(255, 255, 255, 0.15);
+  --f2f-cube-face-top-lo: rgba(255, 255, 255, 0.05);
+  --f2f-cube-hot-line: rgba(213, 248, 127, 0.9);
+  --f2f-cube-hot-face-hi: rgba(200, 245, 96, 0.2);
+  --f2f-cube-hot-face-lo: rgba(200, 245, 96, 0.05);
+  --f2f-cube-hot-glow: rgba(200, 245, 96, 0.38);
+  /* 初始扫描点亮：同色系但填充更淡，斜切面同时点亮 7 个格子叠在一起也不会发黄发闷 */
+  --f2f-cube-scan-line: rgba(213, 248, 127, 0.85);
+  --f2f-cube-scan-face-hi: rgba(200, 245, 96, 0.06);
+  --f2f-cube-scan-face-lo: rgba(200, 245, 96, 0.016);
+  --f2f-cube-scan-glow: rgba(200, 245, 96, 0.2);
 }
 
 /* 文本选中：参考站的亮青柠标签效果 */
@@ -1044,19 +1080,18 @@
 .hero-cube {
   /* 必须取偶数：透视原点落在 --w/2，奇数会让透视原点、cell 偏移、面偏移全部落在半像素上，
      整数边框在半像素边界被抗锯齿拉成灰线/灰块 */
-  --w: 44px;
-  --g: 6px;
+  --w: 56px;
+  --g: 8px;
   --t: calc(var(--w) + var(--g));
   --p: translateX(calc(-0.5 * var(--w))) translateY(calc(-0.5 * var(--w)))
     translateZ(calc(-0.5 * var(--w)));
-  /* 静止时的停靠角度：自转动画停在第 1.5s（X/Z 27°、Y 54°），挂载后组件会换成随机角度 */
-  --spin-offset: 1.5;
   position: relative;
   width: var(--w);
   aspect-ratio: 1;
   /* 近端放大倍数 = 透视距离 / (透视距离 - 立方体半径)，立方体半径约 125px；
-     169px 时放大约 5.8 倍，近端面边框被同倍放大成灰条，这里保持约 2.6 倍 */
-  perspective: 204px;
+     短透视（如 169px）会把近端面边框放大成灰条，也会让 27 个玻璃线框挤成一团。
+     560px 时近端约 1.29 倍，前后层大小接近，才读得出参考图的 3×3×3 玻璃格阵 */
+  perspective: 560px;
   transform-style: preserve-3d;
   cursor: pointer;
 }
@@ -1065,8 +1100,8 @@
    立方体中心位于根节点右下角，所以倾斜原点取 100% 100%；
    角度由组件写入根节点的 --tilt-x / --tilt-y，平滑过渡由 JS 帧插值负责，这里不加 transition */
 .hero-cube-placeholder {
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
 }
 
 .hero-cube__tilt {
@@ -1078,41 +1113,20 @@
   transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
 }
 
-/* 入场自转层：挂载后整体绕自身竖直中心轴转一圈（2s，末段减速停下），转完停在随机停靠角度。
-   单独一层而不是改 cell 的 animation 时长：CSS 动画改时长不重启，当前时间按秒保留，
-   停在哪个角度不可控；cell 上那条 20s 动画还要留给播放 / 暂停使用 */
+/* 整体自转层：由组件每帧写入 translateY + rotateY + 体对角线对齐的 rotateX/rotateZ，所有 cell 共享同一角度。
+   单独一层是为了让 27 个方块围绕同一个立方体中心转，且初始化变速与常速自转由同一
+   驱动连续完成，不存在 CSS 动画与 WAAPI 之间的交接顿挫 */
 .hero-cube__intro {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  /* 网格几何中心落在根节点 (0.5w, 0.5w, -0.5w)：cell 的 --p 位移把网格中心从盒子右下角
-     移到根节点中心，再沿 z 后退半个身位。原点必须取这个点，绕中心轴转才是在原地自转，
-     取 50% 50% 0 会让立方体绕着前方一条轴公转、在画面里游走 */
+  /* 网格几何中心落在根节点 (0.5w, 0.5w, -0.5w)，绕这个点旋转才是在原地自转 */
   transform-origin: 50% 50% calc(var(--w) * -0.5);
   pointer-events: none;
 }
 
-/* 入场自转：绕 Y 轴（竖直中心轴）转一圈 2s，末段减速到 0 再停下（不会突然刹住）；
-   跑完停在 360°（外观与 0° 一致，移除动画也不跳）。
-   入场期间用户点击时 is-intro-frozen 把它停在当前角度，交给播放态继续转 */
-.hero-cube.is-intro .hero-cube__intro {
-  animation: hero-cube-intro 2s cubic-bezier(0.2, 0.7, 0.25, 1) 1 forwards;
-}
-
-.hero-cube.is-intro-frozen .hero-cube__intro {
-  animation-play-state: paused;
-}
-
-@keyframes hero-cube-intro {
-  from {
-    transform: rotateY(0deg);
-  }
-  to {
-    transform: rotateY(360deg);
-  }
-}
-
-/* 每个网格位置的外壳：承载整体自转。自身是平整盒子，不能拦截面的 hover */
+/* 每个网格位置的外壳：只做网格平移，不再承载自转动画。
+   自身是平整盒子，不能拦截面的 hover */
 .hero-cube__cell {
   position: absolute;
   width: var(--w);
@@ -1121,14 +1135,7 @@
   right: calc(var(--w) * -0.5);
   transform-style: preserve-3d;
   pointer-events: none;
-  animation: hero-cube-spin 20s linear infinite paused;
-  /* 负 delay 让 paused 的动画停在指定帧：默认也能看到立体角度，播放时从该角度继续转 */
-  animation-delay: calc(var(--spin-offset) * -1s);
-}
-
-/* 默认静止，点击音乐按钮进入播放态后才开始自转 */
-.hero-cube.is-spinning .hero-cube__cell {
-  animation-play-state: running;
+  transform: var(--p);
 }
 
 /* 推入位移单独一层：面只保留静态朝向，位移交给这一层做过渡，
@@ -1173,13 +1180,13 @@
   --fy: 0;
   position: absolute;
   inset: 0;
-  background: #fff1;
-  /* 162 个 3D 面使用 backdrop-filter 会让桌面 Chrome 在自转时反复采样背景，造成明显掉帧。
-     边框必须用整数 1px：0.5px 在倾斜面上走次像素抗锯齿，会在立方体轮廓外闪缩出孤立细线，
-     透明度取 #0002 使整体线条明暗与原来的 0.5px #0004 接近 */
-  border: 1px solid #0002;
+  /* 玻璃线框：透明面用纵向渐变制造轻微受光感，描边走主题变量（浅色墨绿 / 深色浅灰）。
+     162 个 3D 面使用 backdrop-filter 会让桌面 Chrome 在自转时反复采样背景，造成明显掉帧。
+     边框默认 1px（1x 屏整数像素不闪缩）；2x 屏在下方媒体查询里改为 0.5px = 1 物理像素的细线 */
+  background: linear-gradient(180deg, var(--f2f-cube-face-hi), var(--f2f-cube-face-lo));
+  border: 1px solid var(--f2f-cube-line);
   pointer-events: auto;
-  transition: background 0.3s ease;
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
   --a: translateZ(calc(0.5 * var(--w)))
     translateX(calc(var(--x) * var(--t) - 0.5 * var(--fy) * var(--w)))
     translateY(calc(var(--y) * var(--t) - 0.5 * var(--fx) * var(--w)))
@@ -1212,19 +1219,117 @@
   transition: none;
 }
 
-/* 悬停高亮面：改用主题的亮青柠（原来是红色，与新的强调色不统一） */
-.hero-cube__cube.is-hot {
-  background: rgba(200, 245, 96, 0.92);
+/* 玻璃受光差异：顶面最亮，侧面次之，前后与底面更暗，让透明网格有体积感 */
+.hero-cube__cube--left,
+.hero-cube__cube--right {
+  background: linear-gradient(180deg, var(--f2f-cube-face-side-hi), var(--f2f-cube-face-side-lo));
 }
 
-@keyframes hero-cube-spin {
-  0% {
-    transform: var(--p) rotateZ(0deg) rotateY(0deg) rotateX(0deg);
+.hero-cube__cube--top {
+  background: linear-gradient(180deg, var(--f2f-cube-face-top-hi), var(--f2f-cube-face-top-lo));
+}
+
+/* 悬停高亮：整个小立方体变成半透明青柠玻璃（亮青柠描边 + 柔光），不再是单面实心色块 */
+.hero-cube__cube.is-hot {
+  background: linear-gradient(180deg, var(--f2f-cube-hot-face-hi), var(--f2f-cube-hot-face-lo));
+  border-color: var(--f2f-cube-hot-line);
+  box-shadow: 0 0 6px var(--f2f-cube-hot-glow);
+}
+
+/* 已读方块常驻高亮：直接复用 hover 的青柠玻璃样式，保证点亮态与悬停态完全一致 */
+.hero-cube__cell.is-read .hero-cube__cube--visual {
+  background: linear-gradient(180deg, var(--f2f-cube-hot-face-hi), var(--f2f-cube-hot-face-lo));
+  border-color: var(--f2f-cube-hot-line);
+  box-shadow: 0 0 6px var(--f2f-cube-hot-glow);
+}
+
+/* 初始扫描点亮层：盖在面最上方的青柠玻璃高亮，只做 opacity 动画，不改变面本身的推入 / 悬停样式 */
+.hero-cube__cube--visual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--f2f-cube-scan-line);
+  background: linear-gradient(180deg, var(--f2f-cube-scan-face-hi), var(--f2f-cube-scan-face-lo));
+  box-shadow: 0 0 6px var(--f2f-cube-scan-glow);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 2x 屏细描边：Chrome 会把 border-width:0.5px 向上取整回 1px（实测仍占 2 个设备像素），
+   改用 inset 0 0 0 0.5px 的 box-shadow（实测正好 1 个设备像素），同时把 border 清零保持外盒尺寸；
+   必须写在 .is-hot 之后，才能用同优先级覆盖它的 box-shadow 并保留柔光。
+   1x 屏不加这条，继续用 1px 整数 border 兜底，避免次像素抗锯齿闪缩 */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
+  .hero-cube__cube {
+    border-width: 0;
+    box-shadow: inset 0 0 0 0.5px var(--f2f-cube-line);
   }
-  to {
-    transform: var(--p) rotateZ(360deg) rotateY(720deg) rotateX(360deg);
+
+  .hero-cube__cube.is-hot {
+    box-shadow:
+      inset 0 0 0 0.5px var(--f2f-cube-hot-line),
+      0 0 6px var(--f2f-cube-hot-glow);
+  }
+
+  .hero-cube__cell.is-read .hero-cube__cube--visual {
+    box-shadow:
+      inset 0 0 0 0.5px var(--f2f-cube-hot-line),
+      0 0 6px var(--f2f-cube-hot-glow);
+  }
+
+  .hero-cube__cube--visual::after {
+    border-width: 0;
+    box-shadow:
+      inset 0 0 0 0.5px var(--f2f-cube-scan-line),
+      0 0 6px var(--f2f-cube-scan-glow);
   }
 }
+
+/* 初始扫描点亮：与初始化自转加速同时开始，斜切波前沿网格本地 (1,1,1) 方向推进，
+   各格按 --scan-delay 依次亮成青柠玻璃，只用点亮波前表达扫描，不再叠加可见光束元素。
+   点亮只动伪元素的 opacity（合成层），不触发各面自身的 transition；1.5s 后组件移除
+   is-scanning 类名，卸载伪元素动画，避免常驻 162 个动画层 */
+.hero-cube.is-scanning .hero-cube__cell:not(.is-read) .hero-cube__cube--visual::after {
+  animation: hero-cube-scan-light 0.3s ease-out var(--scan-delay, 0ms) both;
+}
+
+@keyframes hero-cube-scan-light {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.86;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 已读专题对应的方块：扫描波前经过时同样按 --scan-delay 亮起（峰值与 hover 一致），
+   之后不回落到 0，而是由上面的常驻高亮样式保持与 hover 完全相同的青柠玻璃效果 */
+.hero-cube.is-scanning .hero-cube__cell.is-read .hero-cube__cube--visual {
+  animation: hero-cube-scan-read 0.3s ease-out var(--scan-delay, 0ms) both;
+}
+
+@keyframes hero-cube-scan-read {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.86;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+
 
 /* VitePress 给 hero 配图加了 translate(-32px, -32px) 的视觉补偿，会把立方体网格整体抬高
    约 30px、越过标题顶部；这里去掉补偿，让网格顶部与 hero 文案顶部对齐 */

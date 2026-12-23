@@ -95,3 +95,12 @@ export function resolveHeroFaceTopic(
 
   return heroTopicPreviews[index % heroTopicPreviews.length] ?? null
 }
+
+/**
+ * 小方块 → 专题：取该方块 0 号面（正面）的专题作为方块的唯一代表专题。
+ * 27 个方块的前面在 162 面序列里的序号为 6n，6 与专题数互素（当前 23），
+ * 因此每个专题都恰好能落到至少一个方块上；已读状态按这个代表专题判定。
+ */
+export function resolveHeroCellTopic(cellId: string): HeroTopicPreview | null {
+  return resolveHeroFaceTopic(`${cellId}#0`)
+}

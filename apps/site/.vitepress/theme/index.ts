@@ -11,6 +11,7 @@ import HeroBackground from './components/HeroBackground.vue'
 import HeroCube from './components/HeroCube.vue'
 import HeroTopicInfo from './components/HeroTopicInfo.vue'
 import TopicGrid from './components/TopicGrid.vue'
+import ReadTracker from './components/ReadTracker.vue'
 import { setupThemeColor } from './theme-color'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
@@ -23,8 +24,8 @@ export default {
     h(DefaultTheme.Layout, null, {
       'doc-before': () => h(DocBreadcrumb),
       'nav-bar-title-after': () => h(NavBrandCanvas),
-      // 挂在布局末尾的纯行为组件：游戏入口，以及首页标题点击切换主题
-      'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink)],
+      // 挂在布局末尾的纯行为组件：游戏入口、首页标题点击切换主题、专题阅读停留计时
+      'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink), h(ReadTracker)],
       // 首页第一屏的背景动画层（仅首页渲染 VPHome）
       'home-hero-before': () => h(HeroBackground),
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）

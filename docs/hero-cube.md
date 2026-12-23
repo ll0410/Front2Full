@@ -1,19 +1,20 @@
 # 首页 Hero 3D 立方体规范
 
-本文档描述首页 hero 右侧装饰性 3D 立方体的来源、结构、尺寸参数、布局对齐、动画行为、与左侧 Hero 文案的专题联动（见第 13 节）、站点名翻卡背面的版本号逐位滚动（见第 14 节）以及修改方式。立方体组件位于 [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue)，联动文案组件位于 [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue)，映射层位于 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts)，样式位于 [custom.css](../apps/site/.vitepress/theme/custom.css)，挂载位于 [theme/index.ts](../apps/site/.vitepress/theme/index.ts)。
+本文档描述首页 hero 右侧装饰性 3D 立方体的来源、结构、尺寸参数、布局对齐、动画行为、与左侧 Hero 文案的专题联动（见第 13 节）、站点名翻卡背面的版本号逐位滚动（见第 14 节）已读专题记录与保持点亮（见第 16 节）以及修改方式。立方体组件位于 [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue)，联动文案组件位于 [HeroTopicInfo.vue](../apps/site/.vitepress/theme/components/HeroTopicInfo.vue)，映射层位于 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts)，样式位于 [custom.css](../apps/site/.vitepress/theme/custom.css)，挂载位于 [theme/index.ts](../apps/site/.vitepress/theme/index.ts)。
 
 ## 1. 组件概述
 
-一个可以点开的 3D 立方体播放器：由 27 个半透明白色小立方体（每个 6 个面，共 162 个面）拼成 3×3×3 的网格，**进入页面后先整体自转一圈（约 2s，末段减速后停住）再停在一个随机倾斜角度**（能看出整体是多面立体，而非正对相机的平面），没有额外界面元素。指针一进入视口，整体角度就会朝指针方向偏转（磁吸跟随，最大 24°，指针离开视口后平滑归位）。点击魔方（或聚焦后按 Enter / Space）开始自转并播放 Boombap Type Beat “Straight”（房间里的大象），同时按离线分析得到的起音时间表，用采样级精度的 Web Audio 时钟驱动小方块推入与回弹；再次点击暂停（停转、收回方块）。指针移到任意小面时该面瞬间变半透明红色，同时它所属的小立方体朝相对面方向推入一个身位（0.3s 缓动）；推入方向上相邻的小立方体会被一起推动，整条线同步平移，方块之间始终保留原有间隙、不会重叠；推入方向上没有相邻方块（已贴在该方向的网格边缘）时只变色、不推入。只要指针还在立方体范围内就保持推入与红色（不复位），指针离开后位移与颜色在 0.3s 内一起复位，位移末端带一次回弹。
+一个可以点开的 3D 立方体播放器：由 27 个玻璃线框小立方体（每个 6 个面，共 162 个面）拼成 3×3×3 的网格，**默认即持续自动旋转**（按参考视频的悬浮立方体姿态：绕体对角线匀速自转、该体对角线竖直对齐画布 Y 轴、6.8s 一圈，同时叠加 1.5s 周期 ±12px 的余弦上下浮动；进入页面后第 0 帧起即保持 4 倍峰值速度转 0.6s、再用 0.6s 线性减速平滑回到常速（总时长 1.2s），全程同一旋转轴、不停顿、不跳角度）（能看出整体是多面立体，而非正对相机的平面）。自转开始的同时，一道斜切青柠扫描波前沿 `(1,1,1)` 方向扫过整块网格，小立方体按扫过的先后依次被点亮成青柠玻璃（不渲染独立光束元素），扫描约 1.3s 结束；其中代表专题已在 7 天有效期内的方块，扫描经过后不回落、保持点亮（见第 16 节）；没有额外界面元素。每个小立方体都是半透明幽灵面 + 细描边，穿过前面的面能看到背面与内层方块的棱线。指针一进入视口，整体角度就会朝指针方向偏转（磁吸跟随，最大 24°，指针离开视口后平滑归位）。点击魔方（或聚焦后按 Enter / Space）播放 / 暂停 Boombap Type Beat “Straight”（房间里的大象），同时按离线分析得到的起音时间表，用采样级精度的 Web Audio 时钟驱动小方块推入与回弹；再次点击暂停音乐并收回方块（自动旋转保持运行）。指针移到任意小面时该面所属的小立方体整颗变成半透明亮青柠玻璃（6 个面同步青柠描边 + 柔光），同时它朝相对面方向推入一个身位（0.3s 缓动）；推入方向上相邻的小立方体会被一起推动，整条线同步平移，方块之间始终保留原有间隙、不会重叠；推入方向上没有相邻方块（已贴在该方向的网格边缘）时只高亮、不推入。只要指针还在立方体范围内就保持推入与高亮（不复位），指针离开后位移与颜色在 0.3s 内一起复位，位移末端带一次回弹。
 
 **行为约束**：
 
 | 项目 | 说明 |
 | --- | --- |
 | 是否为加载态 | 否。外观来自 Uiverse 的 loader 组件，但本站没有任何等待状态需要提示，它是首页的视觉元素 |
-| 交互 | 指针移动命中某个面 → 该面高亮为亮青柠 + 小立方体推入；指针进入视口 → 整体角度即磁吸跟随指针（离开视口归零）；进入页面 → 入场自转一圈（约 2s，末段减速停下）后停在随机倾斜角度，入场期间点击会打断入场、旋转从当前角度无缝交给播放态；点击魔方（或 Enter / Space）→ 播放/暂停音乐并开始/停止自转与节拍推入；交互状态由组件内 JS 维护 |
+| 交互 | 指针移动命中某个面 → 该面所属小立方体整体高亮为半透明青柠玻璃 + 推入，同线相邻方块只同步推入、不再点亮；指针进入视口 → 整体角度即磁吸跟随指针（离开视口归零）；进入页面 → 默认立即持续自动旋转（绕体对角线、对角线对齐画布 Y 轴、6.8s 一圈 + 1.5s 周期上下浮动 ±12px），第 0 帧即以 4 倍峰值速度旋转并保持 0.6s，再用 0.6s 线性减速回到常速（无加速段，总时长 1.2s），同时斜切扫描波前扫过、27 格按 `--scan-delay` 依次点亮（只播一次，约 1.3s 结束）；点击魔方（或 Enter / Space）→ 播放/暂停音乐与节拍推入（自动旋转不受暂停影响）；交互状态由组件内 JS 维护 |
 | 音乐 | 曲目 Boombap Type Beat “Straight” · 房间里的大象（[网易云](https://music.163.com/song?id=1456500419&userid=332778500)）；音频走 jsDelivr 外链（`testingcf` 与 `cdn` 双节点互为备份，单源 20s 超时换源，自带 CORS），工作区不再存放 mp3；外链不可用时点击不会进入播放态 |
-| 数据 | 不请求接口；音频走同源静态文件，DOM 完全由 `v-for` 确定性生成 |
+| 数据 | 不请求接口；音频走同源静态文件，DOM 完全由 `v-for` 确定性生成；已读专题只存浏览器 `localStorage`（`f2f:read-topics:v1`：专题 key → 到期时间戳），SSR 不读写 |
+| 已读判定 | 在专题页（`/manual/<专栏>/<专题>/...`，同一专题内切换文章持续累计）单次连续停留超过 2 分钟记为已读，有效期 7 天；有效期内再次满足停留条件刷新到期时间；`ReadTracker.vue` 挂在 `layout-bottom` 纯行为计时，`useReadTopics.ts` 负责读写与过滤过期项 |
 | 适用范围 | 只出现在首页（只有 `index.md` 使用 `layout: home`，其它页面不渲染 `VPHero`） |
 
 ## 2. 文件与挂载
@@ -39,18 +40,18 @@
 ```text
 .hero-cube
 └── .hero-cube__tilt × 1             （磁吸倾斜，承载整体角度偏移）
-    └── .hero-cube__intro × 1        （入场自转，挂载后绕竖直中心轴转一圈 2s）
-        └── .hero-cube__cell × 27    （网格位置，承载停靠角度与播放自转）
+    └── .hero-cube__intro × 1        （整体自转/浮动层，JS 每帧写 translateY + rotateY + 体对角线对齐的 rotateX/rotateZ）
+        └── .hero-cube__cell × 27    （网格位置，只做网格平移 transform: var(--p)；内联 --scan-delay；代表专题已读时加 is-read）
             ├── .hero-cube__push × 1 （视觉推入位移，承载 translate 过渡）
             │   └── .hero-cube__cube--visual × 6（视觉面：底色/描边/高亮，pointer-events:none）
             └── .hero-cube__cube--hit × 6（命中面：透明、push 的兄弟节点，不随推入移动，承载 data-key）
 ```
 
 - 27 个位置：`--x` / `--y` / `--z` 各取 `-1`、`0`、`1`。
-- 6 个面：上下两片用 `--fz` 区分（`0` / `1`），四个侧面用 `--rx` / `--ry` 旋转 90° 后配合 `--fx` / `--fy` 平移补齐。
+- 6 个面：上下两片用 `--fz` 区分（`0` / `1`），四个侧面用 `--rx` / `--ry` 旋转 90° 后配合 `--fx` / `--fy` 平移补齐；每个面另带 `orient`（`front` / `back` / `bottom` / `top` / `right` / `left`），在视觉面上生成 `hero-cube__cube--<orient>` 类，用来区分顶面 / 侧面 / 前后面三档受光亮度。
 - 生成顺序（与源码一致）：`x` 外层 → `y` → `z` 内层 → 面最内。
 - 根节点是可聚焦的 `role="button"`，`aria-label` 随播放态在「播放 / 暂停：曲目名」间切换，支持 Enter / Space 触发；27 个 cell 全部 `aria-hidden="true"`，纯装饰。
-- **为什么分成五层**：面的 `transform` 若同时承担自转动画，会被动画逐帧覆盖，`transition` 不会生效，所以自转上提到 cell；推入位移再单独拆到 `.hero-cube__push`，视觉面只保留静态朝向，这样过渡只需要插值一个纯平移矩阵 —— 162 个面同时插值完整 3D 变换并与父级自转叠加时，桌面 Chrome 会偶发残留像素；注意 `.hero-cube__push` 内只放**视觉面**，命中面 `.hero-cube__cube--hit` 是 push 的兄弟节点、直接挂在 cell 下，不继承推入位移（命中几何必须与按压动画解耦，见第 6、11 节）；磁吸倾斜另占一层 `.hero-cube__tilt`，否则角度偏移会和自转动画、推入过渡抢同一份 `transform`；入场自转再单独占一层 `.hero-cube__intro`，因为它只跑一次且速度（2s 一圈、末段减速）与播放自转（20s 匀速一圈）不同，换 cell 的动画时长既会让运行中的动画按秒保留当前时间、停在不可控角度，也会和播放/暂停抢同一条动画。合成顺序仍是「倾斜 × 对齐位移 `--p` × 入场 × 自转 × 推入 × 面朝向 `--a`」，与源码矩阵等价（推入是立方体坐标系下的平移），视觉无变化。
+- **为什么分成五层**：面的 `transform` 若同时承担自转，会被逐帧覆盖，`transition` 不会生效；自转整体上提一层到 `.hero-cube__intro`，由组件用 JS 每帧写入 `translate3d(0, 浮动px, 0) rotateY(自转角) rotateX(-35.264deg) rotateZ(45deg)`（单层驱动、无 CSS 动画 / WAAPI 交接，见第 6 节）；推入位移再单独拆到 `.hero-cube__push`，视觉面只保留静态朝向，这样过渡只需要插值一个纯平移矩阵 —— 162 个面同时插值完整 3D 变换并与父级自转叠加时，桌面 Chrome 会偶发残留像素；注意 `.hero-cube__push` 内只放**视觉面**，命中面 `.hero-cube__cube--hit` 是 push 的兄弟节点、直接挂在 cell 下，不继承推入位移（命中几何必须与按压动画解耦，见第 6、11 节）；磁吸倾斜另占一层 `.hero-cube__tilt`，否则角度偏移会和自转、推入过渡抢同一份 `transform`；`.hero-cube__cell` 只做静态网格平移 `transform: var(--p)`，不再承载自转。合成顺序为「倾斜 × 自转（intro）× 对齐位移 `--p`（cell）× 推入（push）× 面朝向 `--a`」，与源码矩阵等价（推入是立方体坐标系下的平移），视觉无变化。
 - 网格坐标写在 cell 上由面继承，推入变量写在 push 层，面只内联朝向变量，样式表保留默认值与变换公式：
 
 | 变量 | 默认值 | 作用 |
@@ -61,6 +62,7 @@
 | `--a` | 由上述变量计算 | 单个面的静态变换（平移到网格位置 + 旋转面朝向），不含推入 |
 | `--p` | `translate(-0.5w, -0.5w, -0.5w)` | 把立方体中心对齐到宿主盒子的右下角基点，写在 `.hero-cube` 上 |
 | `--tilt-x` `--tilt-y` | `0deg` | 磁吸倾斜角，指针移动时由组件按帧写到 `.hero-cube` 根节点上，`.hero-cube__tilt` 继承使用 |
+| `--scan-delay` | 280 ~ 910ms | 初始扫描点亮延迟，按 `280 + (x+y+z+3) * 105` 计算，形成沿斜切波前推进的逐格点亮顺序 |
 
 ## 4. 尺寸参数
 
@@ -68,11 +70,12 @@
 
 | 参数 | 当前值 | 与 `--w` 的关系 | 说明 |
 | --- | --- | --- | --- |
-| `--w` | `44px` | 基准 | 单个小立方体边长，也是宿主盒子的宽高；**必须取偶数**，否则透视原点、cell 偏移、面偏移落在半像素上 |
-| `--g` | `6px` | ≈ `--w / 7` | 立方体之间的间隙 |
-| `--t` | `calc(--w + --g)` | — | 网格步长（相邻立方体中心距，当前 50px） |
-| `perspective` | `204px` | ≈ `--w × 4.6` | 近端放大倍数 = 透视距离 / (透视距离 − 立方体半径约 125px)；`169px` 时约 5.8 倍，会把近端面的 1px 边框放大成灰条 |
-| 边框 | `1px solid #0002` | ≈ `--w × 0.018` | 极细描边，黑色约 13% 透明度；必须用整数像素，`0.5px` 会在倾斜面上走次像素抗锯齿并闪缩出轮廓外细线 |
+| `--w` | `56px` | 基准 | 单个小立方体边长，也是宿主盒子的宽高（占位 `.hero-cube-placeholder` 同步 56px）；**必须取偶数**，否则透视原点、cell 偏移、面偏移落在半像素上 |
+| `--g` | `8px` | ≈ `--w / 7` | 立方体之间的间隙 |
+| `--t` | `calc(--w + --g)` | — | 网格步长（相邻立方体中心距，当前 64px） |
+| `perspective` | `560px` | `--w × 10` | 近端放大倍数 = 透视距离 / (透视距离 − 立方体半径约 125px)，当前约 **1.29 倍**；透视太短（如 204px 约 2.6 倍、169px 约 5.8 倍）会把后两排玻璃线框压进中心、27 格挤成一条隧道，也会把近端面的 1px 边框放大成灰条 |
+| 边框 | 1x：`1px solid var(--f2f-cube-line)`；2x：`box-shadow: inset 0 0 0 0.5px` | 1 物理像素 | 极细描边，颜色走主题变量（深色浅灰 `rgba(230,236,230,.15)`、浅色墨绿 `rgba(23,33,13,.2)`）；2x 屏 Chrome 会把 `border-width:0.5px` 向上取整回 `1px`，必须用媒体查询 `(-webkit-min-device-pixel-ratio:2), (min-resolution:2dppx)` 把 border 清零并改为 `inset 0 0 0 0.5px` 的 box-shadow（实测 1 物理像素），高亮态同时叠加 `0 0 6px` 柔光；1x 屏保持 `1px` border 兜底 |
+| 面填充 | 3 档受光渐变变量 | — | 顶面 `--f2f-cube-face-top-hi/lo` 最亮、左右侧面 `--f2f-cube-face-side-hi/lo` 次之、前后底面 `--f2f-cube-face-hi/lo` 更暗；高亮整颗小立方体用 `--f2f-cube-hot-face-hi/lo` + `--f2f-cube-hot-line` + `--f2f-cube-hot-glow` |
 
 **调整尺寸时四个值必须同步缩放**：只改 `--w` 会让透视变平（间隙过密、边框过粗），看起来与原始组件不一致。
 
@@ -85,25 +88,29 @@
 | 横向 | 立方体网格位于 hero 文案右侧，不覆盖标题与标语（实测网格 left 705px > 文案 right 656px） |
 | 纵向 | 首页已改为两屏（见第 15 节）：`VPHero` 是第一屏 `100svh` 的底部对齐容器，文案与立方体一起沉在首屏底部；第二屏 `VPHomeContent` 从首屏底部开始排全部专题卡片 |
 
-**对齐口径**：目标是「立方体视觉网格与 hero 文案整体位于第一屏底部、视觉底边齐平且不穿出首屏」。立方体根节点右下角是网格中心，网格向四周溢出约 96px，因此 `.image-container` 必须保留固定 280px 高度让网格完整落在盒内，不能把容器高度压成 56px（会把网格顶出首屏底部）。立方体自转期间包围盒会浮动，以首屏底部的视觉平衡为准。
+**对齐口径**：目标是「立方体视觉网格与 hero 文案整体位于第一屏底部、视觉底边齐平且不穿出首屏」。立方体根节点右下角是网格中心，网格向四周溢出约 110px（1440 视口实测投影约 256×238px，root 56×56px），因此 `.image-container` 必须保留固定 280px 高度让网格完整落在盒内，不能把容器高度压成 56px（会把网格顶出首屏底部）。立方体自转与上下浮动（±12px）期间包围盒会浮动，以首屏底部的视觉平衡为准。
 
 ## 6. 动画与交互
 
 | 项目 | 值 |
 | --- | --- |
-| 入场自转 | `.hero-cube__intro` 上的 `hero-cube-intro 2s cubic-bezier(0.2, 0.7, 0.25, 1) 1 forwards`：挂载后绕立方体自身的**竖直中心轴**（Y）转一圈后停在 360°，外观与 0° 完全一致，所以停下不会跳变；缓动让转速先快后慢、末段减速到 0，不会突然刹住；入场期间点击（`is-intro-frozen`）把这条动画 `animation-play-state: paused` 冻结在当前角度，交给播放态继续转，不抹掉已转过的角度 |
-| 自转 | `.hero-cube__cell` 上的 `hero-cube-spin 20s linear infinite paused`；`.hero-cube.is-spinning`（播放态）时改为 `animation-play-state: running`，入场结束后静止 |
-| 停靠角度 | 根节点 `--spin-offset` 作为负 `animation-delay`，让 paused 的动画停在倾斜帧而不是正对相机的平面：随机取 1.1~1.9s（X/Z 20~34°、Y 40~68°）或其镜像 18.1~18.9s；SSR 与首帧统一 1.5s，挂载后由组件随机，播放时从该角度继续转 |
+| 初始化高速与线性减速 | 自转由组件内 `startSpin()` 用 `requestAnimationFrame` 每帧推进 `.hero-cube__intro` 的 transform，不做独立入场动画，也不用 CSS 动画 / WAAPI。常速 `BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC`（`SPIN_PERIOD_SEC = 6.8`，约 52.9°/s，6.8s 一圈；参考视频约 6s 一圈，因观感偏快放慢）；初始化曲线 `introSpinRate(elapsed)`：第 0 帧起直接返回 `INTRO_SPIN_PEAK_RATE = 4` 倍并保持 `INTRO_SPIN_HOLD_MS = 600`（无加速段），随后 `INTRO_SPIN_DECEL_MS = 600` 内线性减速 `4 - 3u` 回到 1 倍，总计 1.2s。每帧按区间中点速率积分推进角度（`dt` 上限 50ms），写 `rotateY(a) rotateX(-35.264deg) rotateZ(45deg)`；`startSpin` 只在桌面视口（`min-width: 960px`）挂载/进入时启动，跨断点离开桌面或卸载时 `stopSpin()` 取消 rAF，中途暂停再恢复不重置角度与已完成进度 |
+| 初始扫描点亮 | 与初始化自转加速同时启动：不渲染可见光束，仅由每个视觉面的 `::after` 叠一层青柠描边 + 淡填充 + 柔光，按 `--scan-delay`（`280 + (x+y+z+3)*105`ms，对应斜切波前 `(1,1,1)` 经过各格：中心 s=0 约 595ms、两端约 280 / 910ms）播放 `hero-cube-scan-light 0.3s ease-out both` 的 opacity 脉冲（22% 亮到 1，55% 仍 0.86，100% 回 0），用逐格依次点亮表达扫描。`scanning` 初始为 true，1.5s 后置 false 移除 `is-scanning`，卸载 162 个伪元素动画；只播一次，不随悬停 / 播放重播 |
+| 已读保持点亮 | 方块的「代表专题」`resolveHeroCellTopic(cell.id)` 命中未过期已读记录时，cell 加 `is-read`；常驻样式直接复用 hover 的 `--f2f-cube-hot-*`（填充 / 描边 / 柔光与 `.hero-cube__cube.is-hot` 完全一致，2x 屏同步 `inset 0 0 0 0.5px`）。扫描阶段只让视觉面自身播 `hero-cube-scan-read 0.3s ease-out var(--scan-delay) both`（0% 0 → 22% 1 → 55% 0.86 → 100% 1），延迟期间由 backwards fill 锁在 0，扫描经过后亮起并最终保持与 hover 相同的点亮态；未读格的 `::after` 扫描规则带 `:not(.is-read)` 避免叠加，扫描类名移除后仍由 `is-read` 保持点亮 |
+| 自转 | `.hero-cube__intro` 的 transform 由 `startSpin()` 每帧写入 `translate3d(0, floatY, 0) rotateY(a) rotateX(-35.264deg) rotateZ(45deg)`：旋转轴是立方体的一条体对角线（局部 `(1,1,1)` 方向），内层固定角 `rotateX(-atan(1/√2) ≈ -35.264°) rotateZ(45°)` 把这条对角线映射到画布 `+Y` 方向（竖直向下），最外层 `rotateY(a)` 即绕画布 Y 轴 / 体对角线自转，立方体的两个对角顶点始终落在竖直中线上；6.8s 一圈常速（约 52.9°/s）；不随音乐播放/暂停变化，也没有 `is-spinning` 类、不再有 `hero-cube-spin` CSS 动画 |
+| 上下浮动 | 与自转同层同帧计算：`floatY = FLOAT_AMP_PX × cos(2π × spinElapsed / FLOAT_PERIOD_MS)`，`FLOAT_PERIOD_MS = 1500`、`FLOAT_AMP_PX = 12`（±12px，约为整块立方体 184px 边长的 6%，对齐参考视频约 150px 边长上 21px 峰峰值）；余弦让首帧从最低点起浮，参考视频中最高点出现在约 0.75s / 2.25s / 3.75s / 5.25s，最低点约为 0 / 1.5s / 3.0s / 4.5s / 6.0s |
+| 初始角度 | `spinOffset`（单位秒，按 `360 / SPIN_PERIOD_SEC` 换算；组件内随机取一整圈 0~6.8s，SSR 与首帧统一 1.7s ≈ 90°，挂载后随机）换算为初始 `spinAngle = spinOffset × (360 / SPIN_PERIOD_SEC)`，启动时由 `renderSpin()` 先写入首帧角度，让自转从随机帧开始而不是正对相机的平面；不再通过 `--spin-offset` 负 `animation-delay` 注入 CSS |
 | 磁吸倾斜 | `.hero-cube__tilt` 上 `rotateX(var(--tilt-x)) rotateY(var(--tilt-y))`，原点 `100% 100%`（根节点右下角，与网格几何中心不同轴，所以倾斜会顺带带几像素平移）；指针在视口内任意位置都跟随：满幅范围取立方体中心到指针所在方向视口边缘距离的一半，越过一半即打满 `24°`（保证常见区域内倾角足够明显），指针偏右 → `--tilt-y` 取负（右侧面朝观察者转出），指针偏下 → `--tilt-x` 取正（底面转出）；组件用 rAF 每帧向目标角逼近 `0.18`（轻微滞后的磁吸感），到达目标后停帧，指针离开视口（`document` `mouseleave`）时目标归零后平滑回落；**不加 CSS `transition`**（会与逐帧写变量打架），也不加 `will-change` |
-| 基础过渡 | `.hero-cube__push` 上 `transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)`：复位时位移 0.3s，末端因贝塞尔的 y 超过 1 而产生过冲回弹；面本身只过渡 `background 0.3s ease` |
-| 推入 | 命中的面加 `is-hot`（`background: rgba(200, 245, 96, 0.92)` 瞬时变为固定亮青柠，与站点强调色一致，不再旋转色相）；该线（推入方向上从悬停格到网格边缘的所有小立方体）的 push 层都加 `is-pushed`（`transition: transform 0.3s ease`）并同步向内平移一个 `--w`；**位移只作用于视觉层**，可命中的 `.hero-cube__cube--hit` 是 push 外的透明兄弟面，按压动画不移动命中几何，否则推入本身会制造 hover 反馈环（见第 11 节） |
-| 音乐 | 音频解码为 `AudioBuffer` 后用 `AudioBufferSourceNode` 循环播放（Web Audio），点击魔方切换播放/暂停，播放态给根节点加 `is-spinning`；暂停记录播放偏移，继续播放从偏移处接着放 |
+| 基础过渡 | `.hero-cube__push` 上 `transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)`：复位时位移 0.3s，末端因贝塞尔的 y 超过 1 而产生过冲回弹；面本身过渡 `background / border-color / box-shadow 0.3s ease` |
+| 推入 | 悬停格的所有视觉面加 `is-hot`（`active.cell === cell.id`，整颗小立方体 6 个面同时变青柠玻璃：半透明青柠渐变填充 + 亮青柠描边 + `0 0 6px` 柔光，不再只高亮悬停的单个面，也不再是实心色块）；该线（推入方向上从悬停格到网格边缘的所有小立方体）的 push 层都加 `is-pushed`（`transition: transform 0.3s ease`）并同步向内平移一个 `--w`；**位移只作用于视觉层**，可命中的 `.hero-cube__cube--hit` 是 push 外的透明兄弟面，按压动画不移动命中几何，否则推入本身会制造 hover 反馈环（见第 11 节） |
+| 音乐 | 音频解码为 `AudioBuffer` 后用 `AudioBufferSourceNode` 循环播放（Web Audio），点击魔方切换播放/暂停，暂停音乐只停音频与节拍推入，不停止自动旋转（自转与 `isPlaying` 解耦）；暂停记录播放偏移，继续播放从偏移处接着放 |
 | 节拍推入 | `detectOnsets` 离线计算起音时间（对数短时能量包络 hop 256 / win 1024，起音强度 = 当前帧 − 前 4 帧均值，局部峰值 + 超过前后 0.5s 均值 1.6 倍 + 最小间隔 160ms）；播放中用**采样级精度**的 `audioCtx.currentTime` 算出已渲染位置，减去 `outputLatency` 得到「用户当前听到的位置」，提前 50ms 触发，随机挑一条无重叠的线用 `is-beat` 0.1s 推入，120ms 后松开走 0.24s 回弹。每个 cell 独立计时，不同线的动画可以重叠且不会互相截断；同一 cell 被新节拍重新命中时重启自己的周期，并用递增 token 让旧定时器失效。不用 `<audio>` 的 `currentTime`：它几十到几百毫秒才更新一次，推入会成串慢半拍 |
-| 底色 | 所有面统一 `background: #fff1`（约 6% 白，高度透明）+ `1px` 约 13% 透黑（`#0002`）边框；不使用 `backdrop-filter`，避免桌面 Chrome 在 3D 自转时对 162 个面反复采样背景而掉帧 |
+| 扫描配色 | 扫描点亮用独立变量 `--f2f-cube-scan-line/-face-hi/-face-lo/-glow`：色相与 hover 青柠一致，但面填充明显更淡（`0.06~0.07` vs hover `0.16~0.2`），避免斜切面同时点亮 7 个格子时多层透明面叠加成实心黄块 |
+| 底色 | 玻璃线框：所有面 `1px solid var(--f2f-cube-line)` 描边 + 纵向渐变半透明填充（`linear-gradient(180deg, hi, lo)`），按 `orient` 类区分顶面 / 侧面 / 前后底面三档受光；描边与填充值全部在 `custom.css` 顶层主题变量（浅色 `:root` 墨绿系、深色 `.dark` 浅灰系）里，两侧主题共享同一套规则。不使用 `backdrop-filter`，避免桌面 Chrome 在 3D 自转时对 162 个面反复采样背景而掉帧 |
 | hover 音效 | 命中新面时用 Web Audio 现场合成三声上行「叮叮叮」（A5 → C♯6 → E6，间隔 70ms，每声 0.2s 指数衰减），不引入音频文件；`180ms` 内只响一次；浏览器只在用户手势里允许启动音频，因此在 `window` 的首次 `pointerdown` / `keydown` 上提前解锁上下文，未解锁前 hover 静默不响 |
 | 响应式动画 | 未接入 `prefers-reduced-motion`，与源码行为保持一致 |
 
-**入场旋转为什么单独一层**：不要用「把 `.hero-cube__cell` 的 `animation-duration` 临时改成 `2s`、转完再改回 `20s`」来实现入场 —— CSS 动画改时长不会重启，当前时间按**秒**保留、进度被重新换算，停在哪个角度不可控，会和随机停靠角度对不上产生跳变；而且 cell 上那条动画还要留给播放 / 暂停复用，改时长等于两处状态抢同一条动画。另外 `hero-cube-spin` 的关键帧首帧带 `var(--p)` 对齐位移、且是 Z/Y/X 三轴复合旋转，直接套到新层上会二次平移、也不是绕单一中心轴，所以 `.hero-cube__intro` 用独立的 `hero-cube-intro`（单轴 `rotateY`，不含 `--p`），并把原点显式写在网格几何中心 `50% 50% calc(--w * -0.5)` 上（实测网格中心就落在根节点的这个点，写成 `100% 100%` 或丢掉 z 偏移都会变成绕边缘公转）。
+**初始化加速为什么用单层 JS 驱动而不是 CSS 动画 / WAAPI**：① 早期独立入场层只能绕 Y 轴转，结束停稳后再切到 cell 三轴自转，会因速度归零与换轴产生明显停顿、角度不连贯；② 改为对同一条 CSS 动画连续 `updatePlaybackRate` 后，实测 Chrome 在 CSSAnimation 提交帧会出现 `currentTime` 单帧跳变（约 300ms），肉眼速度尖峰；③ 暂停动画手动写 `currentTime` 再交还 CSS，交接帧又会冻结一次（矩阵 1 帧 0 步进），且曲线首帧即峰值、回落无缓动。最终改为 `.hero-cube__intro` 单层 transform 由 rAF 每帧累积角度：所有小方块共用同一角度、没有交接，加减速曲线完全可控；不要再用 CSSAnimation `playbackRate` 连续调速，也不要再做 paused → running 交接或改 `animation-duration`。
 
 **推入方向**：悬停某个面时，小立方体朝「相对面」方向移动自身宽度（即推进立方体内部），方向按面在 cell 中的实际位置判定，与 `FACES` 索引一一对应：
 
@@ -116,7 +123,7 @@
 | 4 | `{ ry: '1', fy: '-1' }` | 右 | `-1 / 0 / 0`（向左推） |
 | 5 | `{ ry: '1', fy: '1' }` | 左 | `1 / 0 / 0`（向右推） |
 
-推入距离固定为 `1 × --w`（56px），网格步长 `--t` 为 64px。56px 的位移会压进推入方向上的邻居（默认间隙只有 8px），因此**推入方向上有相邻方块时必须一起推动**：从悬停格沿推入向量逐格延伸到网格边缘，整条线（最多 3 个）同步平移一个身位，线与线之间、线与邻行之间的 8px 间隙始终保留，方块不会重叠；链尾方块会向立方体外凸出一个身位，观感就是「整列被按穿出去」。**推入方向上没有相邻方块时不推入**（悬停方块本身已贴在该方向的网格边缘，推出去会脱离立方体），此时只保留变红。
+推入距离固定为 `1 × --w`（56px），网格步长 `--t` 为 64px。56px 的位移会压进推入方向上的邻居（默认间隙只有 8px），因此**推入方向上有相邻方块时必须一起推动**：从悬停格沿推入向量逐格延伸到网格边缘，整条线（最多 3 个）同步平移一个身位，线与线之间、线与邻行之间的 8px 间隙始终保留，方块不会重叠；链尾方块会向立方体外凸出一个身位，观感就是「整列被按穿出去」。**推入方向上没有相邻方块时不推入**（悬停方块本身已贴在该方向的网格边缘，推出去会脱离立方体），此时只保留青柠玻璃高亮（不推入）。
 
 **交互状态**：组件用 `active = { cell, face }` 记录最近悬停的面，hover 期间一直保持、不复位：
 
@@ -134,7 +141,7 @@
 
 - 组件内**不写 `<style>`**，样式统一进 `custom.css`，与本项目其它组件一致。
 - 类名沿用源码语义但加前缀避免冲突：`.container` → `.hero-cube`，`.cube` → `.hero-cube__cube`；新增的归组外壳为 `.hero-cube__cell`，推入位移层为 `.hero-cube__push`。
-- keyframes 同样加前缀：`rotate` → `hero-cube-spin`。
+- keyframes 同样加前缀：`hero-cube-scan-light`、`hero-cube-scan-read` 等；自转已改为 JS 单层驱动，不再有 `hero-cube-spin` keyframes。
 - 覆盖 VitePress 默认主题样式时用 `#VPContent` 提高特异性，压过默认主题带 `[data-v-*]` 的规则（与本文件其它覆盖写法一致）。
 
 ## 8. 无障碍与性能
@@ -143,9 +150,10 @@
 - 27 个 cell + 162 个面由 `v-for` 生成，SSG 会把它们渲染进首页 HTML（约 20KB 未压缩，gzip 后极小）；组件只有根节点上的 `pointermove` / `pointerleave` / `click`、`window` 上的一个兜底 `pointermove` 与音频解锁监听，没有逐面监听。
 - 首屏不下载音频：桌面视口（≥960px）挂载 1.5s 后才 `fetch` + 解码一次（解码用 `OfflineAudioContext`，无需用户手势、不触发自动播放警告），移动端不预取；播放中只按采样级时钟查表调度，暂停即 `cancelAnimationFrame`。
 - hover 音效与音频解码共用同一个 `AudioContext`；组件卸载时暂停音频、取消动画帧、关闭上下文。
-- 自转只运行在 27 个 cell 上；162 个面不再永久运行 `hue-rotate` 滤镜动画，也不使用 `backdrop-filter`，避免透明面产生无效滤镜绘制和 3D 运动时的背景重复采样。各面保留透明底色与边框，DOM 数量不变。
-- 入场动画同样只作用在单层 `.hero-cube__intro`（一个 `div`，内部仍是同样的 27 个 cell），没有逐 cell 的额外动画，也不给它加 `will-change`。
-- 不要在 27 个 `.hero-cube__cell` 上加 `will-change: transform`：根节点只有 44px，配合短透视会把 3D 内容放大多倍，每个 cell 单独成层后光栅面积可达上千像素见方，27 层叠加会耗尽分块显存，桌面 Chrome 上出现大片未栅格化的灰色矩形。合成层只能提升到 `.hero-cube` 根节点这一层。
+- 自转只写单层 `.hero-cube__intro` 的 transform（一个 `div`，内部是 27 个 cell）；27 个 cell 仅静态 `var(--p)` 平移，没有逐 cell 自转动画，也不给任何层加 `will-change`。162 个面不再永久运行 `hue-rotate` 滤镜动画，也不使用 `backdrop-filter`，避免透明面产生无效滤镜绘制和 3D 运动时的背景重复采样。各面保留透明底色与边框，DOM 数量不变。
+- 不要在 27 个 `.hero-cube__cell` 上加 `will-change: transform`：根节点只有 56px，透视会把 3D 内容放大，每个 cell 单独成层后光栅面积可达上千像素见方，27 层叠加会耗尽分块显存，桌面 Chrome 上出现大片未栅格化的灰色矩形。合成层只能提升到 `.hero-cube` 根节点这一层。
+- 初始扫描点亮只在约 1.5s 内存在：未读格由 `::after` 跑 opacity 脉冲（22% 峰值后回落到 0）；已读格扫描时由视觉面自身跑 opacity 淡入（终态 opacity 1），结束后由常驻 `is-read` 样式直接复用 hover 的 `--f2f-cube-hot-*` 青柠玻璃效果，视觉与 `is-hot` 完全一致。组件 1.5s 后把 `scanning` 置 false 移除 `is-scanning`，卸载扫描动画；没有额外扫描 DOM 元素、无滤镜、无 `backdrop-filter`。
+- 已读专题判定由 `ReadTracker.vue` 单个 `setTimeout` 计时，不轮询、不请求接口；`HeroCube` 挂载时只读一次 `localStorage`（并过滤过期项），按代表专题映射算出 0~27 个 `is-read` 方块。
 - 推入位移独立在 `.hero-cube__push`（每 cell 一个，共 27 个）：过渡只插值一个纯平移矩阵，面片保持静态朝向；162 个面同时插值完整 3D 变换再叠加父级自转，是桌面 Chrome 残留像素的另一条来源。
 
 ## 9. 修改指南
@@ -158,29 +166,31 @@
 | 调整推入时长 | 改 `.hero-cube__push.is-pushed` 的 `0.3s` |
 | 调整复位时长与回弹 | 改基础 `transition` 里 `transform` / `background` 的 `0.3s`；回弹幅度由 `cubic-bezier(0.34, 1.56, 0.64, 1)` 的第二个值（>1 的过冲）决定，去掉回弹把它换成 `ease` 即可 |
 | 调整 hover 范围 | 改组件 `isInsideCube` 里的 `rect.width * 3`（覆盖旋转投影所需半径约为根节点宽度的 3 倍） |
-| 调整磁吸倾斜幅度 | 改组件 `TILT_MAX`（当前 `24`，单位度）；根节点透视 `204px`，实测 `24°` 下无灰条/细线，再往上需重新截图确认近端面边框 |
+| 调整磁吸倾斜幅度 | 改组件 `TILT_MAX`（当前 `24`，单位度）；根节点透视 `560px`，实测 `24°` 下无灰条/细线，再往上需重新截图确认近端面边框 |
 | 调整磁吸范围与跟手速度 | 磁吸跟随整个视口，角度按「指针相对立方体中心的偏移 / 该方向到视口边缘距离的一半」归一化（越过一半距离即打满），改跟手速度调整 `TILT_EASE`（当前 `0.18`，越大越跟手、越小越飘） |
-| 调整入场旋转速度与刹车手感 | 改 `.hero-cube.is-intro .hero-cube__intro` 的 `2s`（只改速度）与 `cubic-bezier(0.2, 0.7, 0.25, 1)`（第二个值越大起转越猛，末段减速由后两个控制点决定，换成 `ease-out` 会更早开始减速，换回 `linear` 就变回匀速并突然停住） |
-| 换入场旋转的轴 | 改 `hero-cube-intro` 的 `rotateY`：`rotateX` 绕水平轴、`rotateZ` 绕正对相机的轴，原点不用动（`50% 50% calc(--w * -0.5)` 就是网格几何中心，三条轴都过这个点）；角度保持一整圈，转完才会回到原角度 |
-| 取消 / 恢复入场旋转 | 删掉组件的 `introPhase`、`onMounted` 里的 `introPhase.value = 'running'`、`toggleMusic` 开头的打断，以及 `custom.css` 里 `is-intro` / `is-intro-frozen` 与 `hero-cube-intro` 相关规则，即回到「默认静止」 |
+| 调整初始化高速幅度 / 时长 / 正常自转速度 | 改组件 `SPIN_PERIOD_SEC`（当前 `6.8`，即 6.8s 一圈；`BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC`，修改后需同步调整 `spinOffset` 的 SSR 默认值 = 约 1/4 圈）、`INTRO_SPIN_PEAK_RATE`（当前 `4`）、`INTRO_SPIN_HOLD_MS`（高速保持时长，当前 `600`，第 0 帧即峰值无加速段）、`INTRO_SPIN_DECEL_MS`（线性减速时长，当前 `600`）与 `introSpinRate` 曲线（线性减速末速率精确回到 1）；`randomSpinOffset` 的随机区间按「秒 × 常速」写，改常速时若要保持随机相位覆盖一整圈，范围要同步改成 `360 / BASE_SPIN_DEG_PER_SEC` |
+| 调整体对角线与上下浮动 | 体对角线对齐画布 Y 轴的预处理角改 `SPIN_DIAG_X_DEG`（当前 `-35.26438968`）与 `SPIN_DIAG_Z_DEG`（当前 `45`），两者组合需满足 `rotateX(-atan(1/√2)) rotateZ(45°)` 把 `(1,1,1)` 映射到画布 `+Y`；若想换到另一条体对角线，改 `SPIN_DIAG_Z_DEG` 为 `-45` / `135` / `-135`（`SPIN_DIAG_X_DEG` 需按对应组合重算）；浮动幅度改 `FLOAT_AMP_PX`（当前 `12`），节奏改 `FLOAT_PERIOD_MS`（当前 `1500`）；当前用余弦从最低点起步（首帧即最低点），若改成从最高点起浮可换 `cos` 为 `-cos` 或把相位加 π |
+| 取消初始化加速 / 改为手动播放才自转 | 取消加速把 `introSpinRate` 改为恒返回 1（或删掉 `startSpin` 的速率因子）即可，默认自转保留；若要恢复「默认静止、点击播放才转」，在 `startSpin` 外增加随 `isPlaying` 启停 rAF 的控制 |
 | 关闭 / 调整音效 | 删掉 `onPointerMove` 里的 `playDing()` 调用即可静音；音高改 `notes` 数组，节奏改 `index * 0.07`，音量改包络峰值 `0.25`，最小触发间隔改 `180` |
 | 换歌 / 换音频路径 | 改组件 `MUSIC_SOURCES` 数组（首项为同源 `${import.meta.env.BASE_URL}straight.mp3`，由站点 CDN 分发；其后为 jsDelivr 兜底节点，必须带 CORS 头才能 `fetch` 解码）；曲目信息在 `TRACK_TITLE`，根节点 `aria-label` 同步 |
 | 调节拍疏密 | 改 `detectOnsets`：`0.16` 是两次起音的最小间隔（秒），`(sum / count) * 1.6` 是相对局部均值的峰值倍数（调大更稀疏），`value < 0.2` 是起音强度绝对下限 |
 | 调节拍推入的速度与停留 | 推入 / 回弹时长改 `.hero-cube__push.is-beat` 两条 transition；停留改 `triggerBeatPush` 里 `setTimeout(..., 120)`（松开）与 `380`（清空）；触发提前量改 `startBeatLoop` 里的 `position + 0.05`，听觉对齐由 `audiblePosition` 里的 `outputLatency` 补偿 |
-| 换配色 | 改 `.hero-cube__cube` 的 `background` 与 `.hero-cube__cube.is-hot` 的 `background`，两侧主题共享 |
+| 换配色 | 只改 `custom.css` 顶层 `--f2f-cube-*` 变量（浅色 `:root`、深色 `.dark`）：描边 `--f2f-cube-line`，受光面 `--f2f-cube-face(-side/-top)-hi/lo`，高亮 `--f2f-cube-hot-line/-face-hi/-face-lo/-glow`，初始扫描 `--f2f-cube-scan-line/-face-hi/-face-lo/-glow`；组件里不写死颜色，两侧主题共享同一套规则 |
+| 调初始扫描节奏与强度 | 格子错峰改组件 `scanDelay` 的 `280` / `105`（每级 105ms，越小波前推进越快）；单格脉冲时长 / 包络改 `hero-cube-scan-light` 的 `0.3s` 与关键帧；清理定时改 `onMounted` 的 `1500`ms（要大于 `910 + 300`）；点亮颜色与亮度只改 `--f2f-cube-scan-line/-face-hi/-face-lo/-glow` |
 | 回退成纯 hover 变色 | 删掉组件的 `active` 状态与两个事件、`is-pushed` / `is-hot` 规则，恢复 `.hero-cube__cube:hover`；由于不再有推入位移，反馈环根源消失，可把 `--visual` / `--hit` 双层合并回每 cell 6 个面的单层（模板与 `pointer-events` 三层分工规则一并回退，注意 cell 仍要 `pointer-events:none`）。**只要保留推入动画，就不能把命中面放回 `.hero-cube__push` 内**（见第 11 节抖动踩坑） |
 | 换尺寸断点 | 修改 `custom.css` 里 `959px` / `960px` 两处媒体查询，保持隐藏与补偿成对出现 |
-| 修改「面 → 专题」映射 | 默认循环改 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts) 的 `heroFaceOrderIndex` 与取模逻辑；把个别面稳定钉到某专题改 `HERO_FACE_TOPIC_OVERRIDES`（key 为 `"x,y,z#面索引"`，value 为 `` `${column.slug}/${topic.slug}` ``）；专题清单与描述本身在 `data/catalog.ts` |
+| 修改「面 → 专题」映射 | 默认循环改 [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts) 的 `heroFaceOrderIndex` 与取模逻辑；把个别面稳定钉到某专题改 `HERO_FACE_TOPIC_OVERRIDES`（key 为 `"x,y,z#面索引"`，value 为 `` `${column.slug}/${topic.slug}` ``）；专题清单与描述本身在 `data/catalog.ts`。方块的代表专题由 `resolveHeroCellTopic` 取该方块 0 号面（正面）的专题 |
+| 调整已读停留时长 / 有效期 / 保持亮度 | 停留阈值改 `useReadTopics.ts` 的 `READ_TOPIC_DWELL_MS`（当前 2 分钟），有效期改 `READ_TOPIC_TTL_MS`（当前 7 天），存储 key 改 `STORAGE_KEY`（`f2f:read-topics:v1`）；已读方块常驻高亮直接复用 hover 的 `--f2f-cube-hot-*`（`is-read` 规则与 `.hero-cube__cube.is-hot` 同值，2x 屏同步 `inset 0 0 0 0.5px` 细描边）；改扫描淡入节奏改 `hero-cube-scan-read` 关键帧，终态固定 `opacity: 1` |
 | 修改联动文案排版 / 截断行数 | 预览态标题、描述、meta 的字号、行数截断（`-webkit-line-clamp`）、`min-height` 与间距都在 `custom.css`「首页 hero 立方体联动文案」段的 `.hero-info--preview` 规则；三行内容字段在 `heroCubeMap.ts` 的 `heroTopicPreviews` |
 | 修改淡入淡出时长 / 位移 | 双层交叉过渡改 `.hero-info--default` 与 `.hero-info-stack.is-preview .hero-info--default` 的 `0.22s / 0.14s` 与 `translateY`；预览层内部换专题改 `.hero-info-swap-*`；`prefers-reduced-motion` 段必须同步 |
 | 临时关闭左侧联动 | 在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 删除 `'home-hero-info'` 插槽注册即恢复 VPHero 默认文案；立方体与其它交互不受影响（HeroCube 里的 watch 仍会写总线 ref，如要彻底摘除再删 `useHeroPreview` 的 import / watch 与卸载时的 `clearHeroPreview()`） |
 
-**验证方式**：`apps/site` 下 `pnpm dev`，在 ≥960px 视口确认：进入首页后立方体立刻入场自转、约 2s 转完一圈且末段明显减速后停在随机倾斜角度、没有跳变也没有突然刹住（多次刷新停在各不相同的角度）、只有立方体没有额外按钮；入场还没转完时点击立方体，旋转从当前角度无缝接上播放自转；指针在视口内任意位置移动时整体角度平滑跟随指针方向（带轻微滞后，越靠视口边缘倾角越大），指针移出视口后平滑回落到停靠角度；点击魔方（或 Tab 聚焦后按 Enter）开始自转并播放音乐、按鼓点出现推入与回弹，倾斜与自转可同时存在；再次点击暂停后停转、方块收回；指针移到某个面确认该面变红且所属小立方体推入一个身位；指针停在面上做 ±2px 轻微抖动（或停在推入过渡中的面附近）确认高亮与推入线稳定、**不出现推入 / 回弹短时间反复触发**（CDP 量化回归用 `/tmp/f2f-jitter-repro.mjs`，真实多面切换用 `/tmp/f2f-multi-hover.mjs`）；指针仍在立方体范围内（即使面片已滑走）时确认不复位；把指针移到立方体范围外确认位移与颜色在 0.3s 内复位且末端有一次回弹；缩到 <960px 确认右侧栏消失、首页文案仍左对齐。
+**验证方式**：`apps/site` 下 `pnpm dev`，在 ≥960px 视口确认：进入首页后立方体立刻开始持续自动旋转（绕体对角线、对角线竖直对齐画布 Y 轴、6.8s 一圈，并叠加 1.5s 周期 ±12px 余弦上下浮动；首帧在最低点，CDP 采样 transform 矩阵 `m42` 应在 ±12px 之间往复、相邻最高点间隔约 1500ms），第 0 帧起即以峰值约 4 倍速度旋转并保持 0.6s，随后 0.6s 线性减速平滑回到常速、全程角度 / 位置连续无停顿无跳变（CDP 每帧采样 `.hero-cube__intro` 的 transform 旋转分量，断言无 0 步进帧 / 无回退，分段步进中位数前 0.6s 稳定在基线约 4 倍、后 0.6s 逐段线性下降、尾段回到常速基线；多次刷新起始随机角度不同）、只有立方体没有额外按钮；刷新页面时观察自转启动的同时，网格按从左上到右下的斜切波前顺序逐格亮成青柠玻璃，全程没有明显光柱 / 光束元素，未读格脉冲约 1.3s 内收完且不残留亮格（1.5s 后 `.is-scanning` 已卸载）；在任意专题页停留超过 2 分钟后返回首页，对应方块扫描经过后保持点亮（`.hero-cube__cell.is-read`，其余格回落到 0），把 localStorage 记录改成过期时间再刷新即不再点亮；初始化高速阶段点击立方体只切换音乐，不影响自转速度波形与角度；指针在视口内任意位置移动时整体角度平滑跟随指针方向（带轻微滞后，越靠视口边缘倾角越大），指针移出视口后倾斜平滑归零（自动旋转继续）；点击魔方（或 Tab 聚焦后按 Enter）播放音乐、按鼓点出现推入与回弹，倾斜与自转可同时存在；再次点击暂停后停止音乐与节拍推入、方块收回，自动旋转继续；指针移到某个面确认该面所属小立方体整颗变为青柠玻璃高亮（6 个面同步青柠描边与柔光）且推入一个身位；指针停在面上做 ±2px 轻微抖动（或停在推入过渡中的面附近）确认高亮与推入线稳定、**不出现推入 / 回弹短时间反复触发**（CDP 量化回归用 `/tmp/f2f-jitter-repro.mjs`，真实多面切换用 `/tmp/f2f-multi-hover.mjs`）；沿一条 3 格推入线悬停确认相邻 2 格只同步推入、不出现任何额外点亮（不再有 `is-conducting` 类与 `::before` 发光层）；指针仍在立方体范围内（即使面片已滑走）时确认不复位；把指针移到立方体范围外确认位移与颜色在 0.3s 内复位且末端有一次回弹；缩到 <960px 确认右侧栏消失、首页文案仍左对齐。
 
 ## 10. 已知限制
 
-- **包围盒随旋转浮动**：暴露了 `getBoundingClientRect()` 的顶部会在 90 ~ 184px 之间变化，无法做到像素级顶部对齐。
-- **透视近大远小**：靠近相机的立方体被放大，网格的实际投影高度（约 300px）远大于 `--w` 宿主盒子，这是原始组件的观感来源，不要试图让盒子高度等于视觉高度。
+- **包围盒随旋转与上下浮动变化**：暴露了 `getBoundingClientRect()` 的顶部会在 90 ~ 184px 之间变化（另叠加 ±12px 的 1.5s 周期上下浮动），无法做到像素级顶部对齐。
+- **透视近大远小**：靠近相机的立方体被放大，网格的实际投影高度（约 238px）远大于 `--w` 宿主盒子，这是原始组件的观感来源，不要试图让盒子高度等于视觉高度。
 - **hover 范围是圆形近似**：用半径 `3 × --w` 的圆覆盖旋转投影，圆比立方体略大，指针停在立方体边缘外侧一点点仍保持推入状态。
 - **音频依赖外链 CDN**：mp3 不在仓库工作区，而是通过 jsDelivr 引用含音频的 commit（文件仍存在于 Git 历史，约 5.2MB）。外链被墙、超时或未开启 CORS 时，解码失败、点击不会进入播放态；首次加载需要完整下载后才能出声，慢网下预取可能还没完成。
 - **节拍是起音近似**：离线检测基于能量包络的突升，鼓点最敏感，但踩镲、贝斯重音等起音也会被计入；换歌后如果推入过密，把 `detectOnsets` 的 `1.6` 倍峰值阈值调高即可。音频在挂载后预取解码，若用户在解码完成前就点击，会等解码就绪才出声（通常不到一秒）。
@@ -199,8 +209,8 @@
 | 推入位移过渡不生效、只能瞬间跳变 | 以为是 `transition` 写法问题 | 面的 `transform` 同时被自转动画逐帧覆盖，过渡无从插值 | 自转放 cell、推入放 `.hero-cube__push`、面只保留静态朝向，过渡层只插值一个纯平移矩阵 |
 | 立方体轮廓外闪缩出现孤立细线 | 判断为「没提升合成层导致局部重绘」，于是给 27 个 cell 加 `will-change: transform` | 提升合成层的方向本身就是放大器：短透视下单层光栅面积可达上千像素见方 | 合成层只能提升到 `.hero-cube` 根节点；cell 与面一律不加 `will-change` |
 | 加 `will-change` 之后出现大片纯灰色矩形与灰色竖条（比原问题严重得多） | 继续在合成层上找原因 | 27 个 `preserve-3d` 合成层在短透视下把分块显存吃光，出现未栅格化的灰色分块 | 同上；同时把透视放宽，降低单层光栅面积 |
-| 面上出现与立方体脱节的灰色条带 | 认为是渲染残留，反复调整动画与图层 | `--w` 为奇数（55px）让透视原点、cell 偏移、面偏移全部落在半像素；短透视又把近端面的 1px 边框放大约 5.8 倍 | `--w` 必须取偶数（当前 44px）；边框必须是整数 `1px`，不能用 `0.5px`；`perspective` 不能短到放大倍数失控（当前 204px，约 2.6 倍） |
-| 入场自转看起来是绕着立方体一侧边缘公转、整个立方体在画面里游走，不是原地自转 | 直接照搬 `.hero-cube__tilt` 的 `transform-origin: 100% 100%`，以为立方体中心就在根节点右下角 | cell 关键帧里的 `--p` 含 `translate(-0.5w, -0.5w, -0.5w)`，网格几何中心实际落在根节点的 `(0.5w, 0.5w, -0.5w)`（中心 + 后退半个身位），右下角只是 cell 盒子自己的位置 | 绕立方体自身旋转的层，原点必须写 `50% 50% calc(var(--w) * -0.5)`；漏掉 z 偏移同样会变成绕前方一条轴公转 |
+| 面上出现与立方体脱节的灰色条带 | 认为是渲染残留，反复调整动画与图层 | `--w` 为奇数（55px）让透视原点、cell 偏移、面偏移全部落在半像素；短透视又把近端面的 1px 边框放大约 5.8 倍 | `--w` 必须取偶数（当前 56px）；边框在 1x 屏必须是整数 `1px`（2x 屏用媒体查询换成 `inset 0 0 0 0.5px` 的 box-shadow 细线）；`perspective` 不能短到放大倍数失控（当前 560px，约 1.29 倍） |
+| （历史）独立入场自转层曾绕着立方体一侧边缘公转、整个立方体在画面里游走 | 直接照搬 `.hero-cube__tilt` 的 `transform-origin: 100% 100%`，以为立方体中心就在根节点右下角 | cell 关键帧里的 `--p` 含 `translate(-0.5w, -0.5w, -0.5w)`，网格几何中心实际落在根节点的 `(0.5w, 0.5w, -0.5w)`，右下角只是 cell 盒子自己的位置 | 若确需绕立方体自身旋转的层，原点必须写 `50% 50% calc(var(--w) * -0.5)`；当前自转统一由 `.hero-cube__intro` 单层 JS 驱动，仍沿用该原点 |
 | 量立方体几何中心时测出偏右下角约 43px，误判「中心在右下角」 | 以为 `animation: none` 等价于「停住」 | `animation: none` 把 keyframes 0% 里的 `--p` 位移一起干掉了，网格失去对齐位移才偏到右下角 | 要把动画停在某个角度只能用 `animation-play-state: paused` + `animation-delay: 0s`（保留 `--p`），不能用 `animation: none` 做静态测量 |
 | 接入 `home-hero-info` 插槽后，默认 Hero 文案的字号 / 行高 / margin 全部失联，退化成浏览器默认 h1/p 排版 | 以为插槽内容仍写在 VPHero 模板内，其 `<style scoped>` 会继续作用 | Vue scoped 样式靠 `[data-v-xxx]` 属性选择器生效；插槽 DOM 由**父级**（主题 `index.ts` 的渲染函数与 HeroTopicInfo 组件）提供，不带 VPHero 的 data-v 属性，VPHero 的 scoped 规则一条都匹配不到 | 替换 / 覆盖 VitePress 组件插槽时，必须在自己的命名空间（`.hero-info`）内自带一份默认排版镜像，数值对照所锁定 VitePress 版本（当前 1.6.4）的 `VPHero.vue`；不要假设插槽继承 scoped 样式，升级 VitePress 后要重新核对 |
 | 联动第一版用单块 + `<Transition mode="out-in">` 重建内容：hover 时首行 top 不变，但整个 hero 高度从 276px 缩到 221px，下方专栏卡片上移 55px、右侧立方体重新居中 | 以为给预览态三行各自加 `min-height`（标题 2 行、描述 3 行）就能锁住高度；但逐行 min-height 只防预览**内部**跳动，默认态（56px 大字号 + 24px 标语，总高 276）与预览态（44/18/14，总高 221）的总高差锁不住；且 out-in 在旧块移除、新块未入场的间隙让容器塌缩 | 两个状态共用同一个容器，「重建式」切换必然让容器高度随当前挂载内容变化，内容高度不同就会引起重排 | 改用**双层 grid 叠放**：`.hero-info-stack{display:grid}`，默认层与预览层都 `grid-area:1/1`，行高恒取两层最大值（默认层常驻，通常就是较高的一层）；层间用 opacity/transform 交叉淡入淡出；默认层常驻还顺带保住了翻卡 `.f2f-hero-name` 的 WAAPI 动画状态与 document 委托（DOM 不再被销毁重建） |
@@ -215,16 +225,33 @@
 | 首页内容区比顶部导航内容窄：1920 视口下导航内容横跨 272–1648（1376px），Hero 与专栏区仅 384–1536（1152px）；1440 下左右各差 112px，1280 / 1024 下各差 32px | 以为 Hero 与 VPHomeContent 的内容宽都已是 1152px，两者左右已对齐就无需再动 | 导航内容盒口径是 `.VPNavBar .wrapper` 左右 32px + `.container` max-width `calc(var(--vp-layout-max-width) - 64px)` = 1376px，内容宽 = min(vw − 64px, 1376px)；而 VPHero 自带 64px 水平 padding（≥960）且容器 max-width 1152px，VPHomeContent 的 `.vp-doc.container` 是 max-width 1280px 含 64px 内边距，两处内容宽都只有 min(vw − 128px, 1152px) | 首页版心统一到导航口径：≥768px 时 `#VPContent .VPHero` 水平 padding 改 32px、容器 max-width `calc(var(--vp-layout-max-width) - 64px)`；`#VPContent .VPHome .vp-doc.container` 设 max-width `var(--vp-layout-max-width)` + 水平 padding 32px（border-box 扣完内边距同为 1376px）；选择器必须带 `#VPContent` 才压得过 VitePress scoped `.container[data-v-*]`。验收用 CDP 对比 `.VPNavBar .container` / `.VPHero .container` / `.home-columns` 三者 rect，1920 / 1440 / 1280 / 1024 / 768 五档 left/right 必须完全一致；Hero `.main` 固定 592px，容器加宽不会移动立方体（image 居中，中心恒为视口中心 + 296px） |
 | 专栏页版心同样比导航内容窄：1920 下专栏页 `.topic-grid` 仅 416–1504（1088px），导航内容 272–1648（1376px） | 以为自定义规则已把 `.VPDoc .container` 放开到 1152px 就与导航对齐 | 专栏页走 VPDoc：`.VPDoc` 自带左右 32px padding，`.content` 在 ≥960px 又有左右 32px padding，1152px 容器内的正文被两层内边距再缩到 1088px；容器上限 1152 本身也不是导航口径 | 与首页同口径：`#VPContent .VPDoc:not(.has-sidebar) .container` max-width `calc(var(--vp-layout-max-width) - 64px)`，`#VPContent .VPDoc:not(.has-sidebar) .content` 去掉左右 padding（保留底部 128px），`.VPDoc` 的 32px 左右外边距保留，内容宽即 min(vw − 64px, 1376px)；CDP 校验 `.VPDoc .container` / `.topic-grid` 与 `.VPNavBar .container` 1920 / 1440 / 1280 / 1024 / 960 / 768 同 rect，另确认带侧边栏文档页不受影响（`.vp-doc` 仍 688px） |
 | 搜索弹窗打开后点击空白区域关闭出现明显卡顿与延迟（本机 Chrome 更明显），DOM 消失时间看似正常但页面会冻住 | 先怀疑遮罩点击处理、焦点陷阱或自定义全局 click/pointerdown 监听拖慢关闭 | VitePress 1.6.4 的 `VPLocalSearchBox.vue` 每次挂载都会同步执行 `MiniSearch.loadJSON` 重建索引；本站搜索索引约 7MB / 108428 个词项 / 6258 个文档分段，CPU profile 实测 `createPath` 等同步构建阻塞主线程 0.5~1.5s，期间的 click 事件只能排队，表现为关闭延迟或关闭后长卡顿 | 在 `.vitepress/utils/localSearchAsync.ts` 写 Vite 转换插件 `localSearchAsyncPlugin`（config.mts 的 `vite.plugins` 注册，`enforce:'pre'`）改写 `VPLocalSearchBox.vue`：改用 `MiniSearch.loadJSONAsync` 分批构建并把每个 locale 的索引 Promise 缓存到 `globalThis.__f2fSearchIndexCache`（HMR 更新索引时清空），重复打开弹窗不再重建索引；升级 VitePress 后若找不到 `searchIndex` 代码块插件会直接抛错，需对照新版组件重新核对；验收用本机 Chrome + CDP `Input.dispatchMouseEvent` + `PerformanceObserver('longtask')`/CPU profile，同时检查真实流程（打开即点空白、输入查询后关闭、二次打开结果就绪时间），不能只看 `.VPLocalSearchBox` 是否从 DOM 移除 |
+| 深色首页的 3×3×3 立方体只见一团灰白方块、几乎看不到棱线，27 格挤成隧道；悬停只有单面实心青柠色块，与目标「半透明玻璃线框 + 整颗青柠玻璃高亮」不符 | 以为把 `#0002` 黑描边稍微提亮、把 `#fff1` 面再调透明一点就够，透视保持 204px 不动 | ①`#0002` 半透明黑在深色画布 `#111214` 上等于没有轮廓，透明面叠在一起只剩无棱线的灰块；②6 个面共用同一填充、没有顶/侧/底受光差异，读不出玻璃体积；③短透视（近端约 2.6 倍、远端被打回）把后两排压进中心，线框越透越显拥挤；④`is-hot` 只绑单面且写死实心青柠，无法表达整颗小立方体发光 | 玻璃线框的面填充与描边只走 `custom.css` 顶层主题变量（深色浅灰线 `rgba(230,236,230,.15)` / 浅色墨绿线 `rgba(23,33,13,.2)`），按 `orient` 的 top/side/base 三档渐变制造受光；`is-hot` 绑定 `active.cell === cell.id` 让整颗小立方体 6 个面同步青柠渐变 + 亮青柠描边 + `0 0 6px` 柔光；要读得出 3×3×3 需用 560px 温和透视（约 1.29 倍）并同步把 `--w/--g` 提到 56/8（`--w` 保持偶数、边框保持整数 1px、`.hero-cube-placeholder` 同步 56px）；验收必须用 CDP 真实鼠标悬停 + 深/浅两套主题截图 + 960 窄桌面检查无横向溢出，不能只看 build 或单靠计算值 |
+| 玻璃线框在 2x 屏上仍显得边框偏粗（1 CSS px = 2 物理像素）；试了媒体查询 `border-width:0.5px` 后计算值仍是 `1px`、截图线宽没变化 | 以为 `0.5px` 边框在 2x 屏会画成 1 物理像素，媒体查询匹配成功（`matchMedia` 为 true）就以为生效 | Chrome 会把小于 1px 的 `border-width` 向上取整回 `1px`（DPR2 实测测试块 `border:0.5px` 仍绘制 2 个设备像素）；而 `box-shadow` 的 spread 不做这个取整，`inset 0 0 0 0.5px` 在 DPR2 实测正好绘制 1 个设备像素 | 1x 屏保留 `border:1px`；2x 屏媒体查询里把 `.hero-cube__cube` 设 `border-width:0` + `box-shadow: inset 0 0 0 0.5px var(--f2f-cube-line)`，`.is-hot` 规则必须写在同一媒体查询之后，用 `inset ... , 0 0 6px ...` 同时保留细描边与柔光；改完必须在 DPR2 截图放大看线宽，并验证 `matchMedia` 与实测像素一致，不能只看 computed 或媒体查询命中 |
+| 初始扫描点亮第一版沿纯 X 轴整列扫过、复用 hover 的高亮青柠变量：截图中整列 9 个小立方体（54 个面）同时点亮，斜面叠成一大块发亮黄色板，光束也像一条过曝长条，和玻璃线框的克制感不符 | 以为扫过整列更整齐、hover 的高亮色直接复用即可；没有估算透明面多层叠加后的亮度累积 | 透明面按 alpha 叠加：单独 1 颗 0.2 的填充好看，斜切面上 7 颗（42 个面）同时亮且 0.4~0.5s 脉冲拖尾重叠时就会叠成实心黄块；而且网格 3×3×3 的斜切面（x+y+z=常数）最多同时穿过 7 格，本身就比整列 9 格少且更像「扫描面」在推进；光束的 3D 平面法线要按 `rotateY(45deg) rotateX(-35.264deg)` 才是 `(1,1,1)`，位移 `v` 加到 x/y/z 三轴、`v=s*t/3` 才与格子的 `s=x+y+z` 对齐 | 扫描改用独立 `--f2f-cube-scan-*` 变量（填充仅 hover 的 1/3 左右），按 `280+(x+y+z+3)*157`ms 的斜切顺序点亮，伪元素只做 opacity 脉冲；光束 1.5s 扫完、峰值透明 0.85、渐变收窄并上下 mask 渐隐，脉冲 0.4s；验证时按时间点截图统计同时点亮面数（峰值约 78 面 = 13 格）并确认 2.4s 后 `.is-scanning` / `.hero-cube__scan` 卸载、无残留亮面 |
+| 初始扫描点亮时有一条非常显眼的发光光柱跟着扫过，抢过立方体本身、像过曝灯条 | 以为斜切面光束能把「扫描」表达得更直观，叠一层中心高亮 + 柔光的 3D 平面 | 大尺寸半透明发光平面在玻璃线框中没有遮挡关系可依托，正对相机时就是一条粗光柱；逐格延迟点亮本身已经形成清晰的斜切波前，额外可见光束只会过曝抢焦点 | 删除 `.hero-cube__scan` 元素、样式与 `hero-cube-scan-sweep` 动画，扫描只保留各格 `--scan-delay` 驱动的 `::after` opacity 脉冲；验收以逐帧截图确认无独立光柱、仍能看出斜切依次点亮，2.4s 后无残留亮格 |
+| 用户反馈初始扫描点亮节奏偏慢；仅把错峰间隔从 157ms 压到 105ms 后，实测 t+750ms 同时点亮 132 个面（近整颗发亮），斜切波前被脉冲拖尾糊掉 | 以为只调小 `scanDelay` 步长即可整体变快，没有同时补偿单格 0.4s 脉冲，波前宽度随扫速被同比增长 | 扫描波前在屏幕上的可见厚度 ≈ 脉冲时长 / 错峰间隔：间隔从 157→105ms（快 1.5 倍）时，0.4s 脉冲会同时覆盖约 4 级波前（20+ 格），看起来像整块闪亮而不是扫描 | 提速必须同步收短单格脉冲：本轮改为间隔 105ms（280~910ms，全程约 1.21s）+ 脉冲 0.3s + 1.5s 清理类名，并用 CDP 按时间点统计点亮面数确认峰值未铺满整颗（不再出现 132/162 面同时亮） |
+| 已读方块不能直接常驻 `opacity` 或只加 `.is-read` 静态亮度：切换后会让方块在扫描开始瞬间就亮起，违反「扫描经过后才保持点亮」；CSS 顺序放错时 `is-scanning` 的回落动画又会压过已读终态 | 以为给已读 cell 加个静态点亮类最简单，或把两条规则按书写顺序随意摆放 | 已读与未读共用同一层 `::after`，必须先按 `--scan-delay` 从 0 亮起再停在非 0 终态；两条规则特异性相同，后写的 `.hero-cube__cell.is-read ...` 才能覆盖 `.hero-cube.is-scanning ...`；`animation-fill-mode: both` 负责延迟期锁 0 与结束后保持；现在已读扫描改为视觉面自身 opacity 淡入（终态 1）+ 常驻 `is-read` 样式复用 hover（见下一行） | 已读记录只由 `ReadTracker` 停留满 2 分钟写入（SSR 不碰 localStorage），读取时过滤 `expiresAt <= now`，再次满 2 分钟覆盖为 `now + 7 天`；验收需覆盖停留写入、首页保持点亮、过期后不亮、复读刷新四步 |
+| 入场（默认旋转）结束后有明显停顿，才“咔”一下开始自动旋转，而且旋转角度看起来不连贯 | 以为只要把「入场绕 Y 轴 360° 的独立层」在 `animationend` 时停稳，再把 `is-spinning` 打开让 cell 的 20s 复合旋转从 paused 帧继续，位置对得上就算无缝；还曾把问题归因于 `animationend` 延迟或 Vue 晚一帧更新 | 两个动画不是同一条运动：入场是单轴 `rotateY`、缓动末段速度降到 0，cell 自动旋转是 Z/Y/X 三轴复合匀速，paused 帧虽能接上位置，但速度从 0 突变到常速、旋转轴也瞬间换掉，人眼感知为停顿后重新启动 + 角度不连贯；任何跨动画层 / 跨轴的交接都会留下这种接缝 | 停止做独立入场动画与交接：默认就让 `.hero-cube__cell` 的 `hero-cube-spin` 常速无限运行，初始化加速只通过 `animation.updatePlaybackRate()` 对同一条动画调制速率（`1 → 10 → 1` 的 `sin²` 波），`currentTime` / 轴向 / 初始相位全程不变；禁止改 `animation-duration`、禁止 `paused → running` 换动画层、禁止用 `animationend` 衔接自转；验收逐帧采样 `currentTime` 前进速度与 `transform`，确认速度从 1 平滑升到峰值再回 1、无 0 速停顿、无回退与矩阵跳变 |
+| 用户反馈「旋转的节奏和速度不对：①第 1 帧起就是最快旋转速度，看不到加速过程；②停下来要有缓动效果，不要急停」（此前已达到「无停顿无缝旋转」，但用的是 CSSAnimation + WAAPI `updatePlaybackRate` 方案） | 以为 `sin²(πt)` 波形的首尾速率都是 1，就已经有可见的缓入缓出；实际旧实现每帧循环 `updatePlaybackRate(1 + 9 * sin²(πt))`，`sin²` 在 t=0 附近斜率最大、速率瞬间冲高，叠加 WAAPI 提交帧 `currentTime` 跳变，首帧观感就是峰值；回落到常速段也近似线性截断，没有缓出收尾 | ①要看见加速过程，速率曲线必须从 1 起步且起步斜率小（缓入），上升时间要足够长（1.4s），不能把 1→8 压缩在很短区间；②减速段要缓出到常速、末段斜率归零，用三次方 `(1 - u)³` 而不是线性；③连续调 `updatePlaybackRate` 不可靠：CDP 实测 t≈1714ms 提交帧 `currentTime` 单帧跳约 300ms、速度尖峰 59x；改用 paused 手动写 `currentTime` 后交还 `play()` 或保持 running 停手，交接帧都会冻结 1 帧（矩阵 d=0） | 曲线与实现固定为：废弃 CSSAnimation 驱动，改由 rAF 驱动单层 `.hero-cube__intro` 的 transform，每帧按区间中点速率积分角度；`INTRO_SPIN_ACCEL_MS = 1400` 二次方缓入 `1 + (peak - 1) * u²`（首帧即 1 倍常速、斜率 0 起步）、`INTRO_SPIN_HOLD_MS = 200` 维持峰值（当轮为 8 倍，参考视频改造后改为 4 倍，见下一行）、`INTRO_SPIN_DECEL_MS = 2200` 三次方缓出 `1 + (peak - 1) * (1 - u)³`（末段斜率归零平滑并入常速），总时长 3.8s；验收必须采样 `.hero-cube__intro` 矩阵步进：首帧约 0.0088 常速基线而非峰值、分段中位数从 ~0.011 平滑升到 ~0.072（约 8 倍）再回 ~0.008、`zeroSteps: []`（无冻结帧 / 无回退）。注：后续用户改口要求「0 帧起保持最快速度，停止时增加线性缓动效果」，已改为无加速段 + 线性减速，见下方最新记录 |
+| 需求要求「参考 Dribbble 悬浮立方体视频（`cdn.dribbble.com/userupload/10097123/...original-fa244ca0e50b4491842ad7439a7a96e0.mp4`）的旋转方式 / 角度，并增加相同的上下浮动悬停效果」，旧实现是三轴复合翻转、无浮动 | ①肉眼凭印象以为视频是「自由三轴翻滚」；②手边没有 ffmpeg / cv2 / avconvert，差点放弃抽帧、直接凭感觉统一调参；③只靠帧间缩略图 MAD 相似度想精确反推每帧角度，受浮动位移、粒子背景和光照变化干扰噪声过大 | 改用 Chrome headless CDP 加载本地 Range 服务视频，每 0.25s seek 截图 25 帧 + canvas 阈值统计（限定区域 `x 0.36~0.65W, y 0.16~0.63H`，cyan `b>150 && g>90 && b>r+30` 或 white `r>170 && g>180 && b>180`，阈值过宽会把水柱和光晕算进去把宽度撑到 274px）得出：立方体约 150px 边长、上下浮动 21px 峰峰值（±7%）周期 1.5s、最高点约在 0.75 / 2.25 / 3.75 / 5.25s（余弦形态、首帧最低点），旋转为绕体对角线连续自转、约 6s 一圈 | ①改为单层 `.hero-cube__intro` 每帧写 `translate3d(0, floatY, 0) rotateY(a) rotateX(-35.264deg) rotateZ(45deg)`：把立方体体对角线竖直对齐画布 Y 轴后绕该轴自转（最初曾用固定斜置 `rotateZ(-30deg) rotateX(-16deg) rotateY(a)`，绕的是倾斜后的面法线而非体对角线，后按用户纠正改为体对角线方案，见下一行）；②`BASE_SPIN_DEG_PER_SEC = 360 / 6`（60°/s），`INTRO_SPIN_PEAK_RATE` 相应由 8 降为 4（峰值 240°/s 与原 288°/s 相当）；③`FLOAT_PERIOD_MS = 1500`、`FLOAT_AMP_PX = 12`（约 ±6% 边长），`floatY = amp × cos(2π × elapsed / 1500)`；④`spinOffset` 随机区间由 1.1~1.9s 改为 0~6s 一整圈，SSR 默认 1.5s = 90°；⑤验收：`/tmp/f2f-spin-check.mjs` 采样 `m42` 得 `tyRange [-12,12]`、最高点间隔 1500ms、`zeroSteps 0`；`/tmp/f2f-intro-spin-test.mjs` 分段旋转步进中位数 0.0116 → 0.0507（峰值约 4.4×，含基底）→ 0.0116 回到常速；另用 `.hero-cube` 裁剪截图肉眼核对菱形斜置与顶面可见。抽帧时不要通过 `matrix3d(` 正则首字符解析矩阵数字（`3` 会被匹配导致索引整体错位），应直接用 `DOMMatrixReadOnly` |
+| 参考视频改造第一版把 `rotateZ(-30deg) rotateX(-16deg)` 当作固定斜置姿态，再在最内层 `rotateY(a)` 自转；用户纠正「立方体应该绕其体对角线旋转，这条对角线即画布 Y 轴」 | 以为「固定斜置 + 绕 Y 轴」就等于绕竖轴自转，没检查旋转轴在立方体局部坐标里指向哪里；实际 CSS 变换矩阵 `T × R_y(a)` 是让立方体先绕自身面法线 Y 轴转、再整体刚性倾斜，旋转轴在立方体上不是体对角线，截图里可见面朝向随自转晃动、没有二维六边形轮廓的稳定对角顶点 | 要绕体对角线且对角线竖直，需要总变换 `R_y(a) × T`，其中 `T` 把局部体对角线 `d=(1,1,1)/√3` 映射到画布 `+Y`：`T = rotateX(-atan(1/√2) ≈ -35.264°) rotateZ(45°)` 满足 `T·(1,1,1) = (0,√3,0)`；最外层 `rotateY(a)` 才是绕画布 Y 轴（立方体中心在 transform-origin，竖直线保持竖直） | ①transform 改为 `translate3d(0, floatY, 0) rotateY(a) rotateX(-35.26438968deg) rotateZ(45deg)`（常量 `SPIN_DIAG_X_DEG` / `SPIN_DIAG_Z_DEG`），CSS 字符串最右侧先作用；②判定方法：截取不同自转帧应看到截角顶点始终落在立方体竖直中线上（上下各一个对角顶点不动），轮廓在六边形与菱形之间连续形变；本轮 4 张 `.hero-cube` 裁剪截图中第 4 张为完整六边形轮廓、上下顶点居中；③浮动与常速节奏不变，复核 `tyRange [-12,12]`、`highTimes` 间隔 1500ms、`zeroSteps 0` |
+| 用户要求「移除 hover 方块时相邻方块推入时的点亮传导效果」 | 预期只需隐藏 `is-conducting` 的动画或把脉冲调短 | 只需移除「点亮」部分，推入线相邻方块同步推入的位移效果要保留；传导逻辑由 `active` watch 里的 `startConduction` / 定时器组与模板 `is-conducting` 类、CSS `::before` 发光层 + `hero-cube-conduct` 关键帧共同组成，残留任何一处都会留下死代码或隐形发光层 | 删除 `HeroCube.vue` 的 `CONDUCT_*` 常量、`conductingCells` / `conductTimers`、`clearConduction` / `startConduction`、`onBeforeUnmount` 清理与模板 `is-conducting` 绑定，只保留 `watch(active)` 里同步 `setActiveFace`；删除 `custom.css` 的 `.hero-cube__cube--visual::before`（1x 与 2x 两条）与 `hero-cube-conduct` 关键帧；全仓 grep `conduct` 确认无残留；`lineCells` 仍被 `hoverCells` 用于推入线，不能误删 |
+| 用户要求「继续优化旋转逻辑：0 帧起保持最快速度，停止时增加线性缓动效果」 | 沿用上一轮方案，以为用户仍要保留 1.4s 二次方加速段、只把三次方缓出改线性 | 本轮需求与上一轮相反：明确不要加速段，第 0 帧就必须是峰值速度；「停止时」指高速段结束减速回常速的阶段，要的是速度随时间线性下降（恒定减速度），不是三次方缓出；总时长 3.8s（后按用户要求逐步缩短：先 `HOLD = 800` 总时长 3s，再 `HOLD = 600`、`DECEL = 600` 总时长 1.2s，见最新行） | 删除 `INTRO_SPIN_ACCEL_MS`，`introSpinRate` 改为：`elapsed < INTRO_SPIN_HOLD_MS` 返回 `INTRO_SPIN_PEAK_RATE(4)`，之后 `4 - 3u`（u 截断到 1）线性回落到 1；CDP 采样验证 `/tmp/f2f-intro-spin-test.mjs`（`HOLD + DECEL` 内前段中位数稳定约 4× 基线，随后等步长线性回落至常速基线）：此前 HOLD=1600 实测首帧起 `0-300: 0.0563 ≈ 4×`、保持至 1.6s 前均约 `0.056`，随后 `1700-2300: 0.0479 → 2300-2900: 0.0361 → 2900-3500: 0.0243 → 3500-3900: 0.0149 → 3900-4300: 0.0141`，`zeroSteps []`、`tyRange [-12,12]`；注意解析 `getComputedStyle().transform` 用 `new DOMMatrixReadOnly(...)`，别用正则匹配字符串（`matrix3d(` 里的 `3` 会打乱索引） |
+| 用户要求「总时长缩短到 1.2 秒，INTRO_SPIN_HOLD_MS 调整为 600」 | 只改 `INTRO_SPIN_HOLD_MS` 会让总时长变 0.6 + 2.2 = 2.8s，不是 1.2s | 总时长 = `INTRO_SPIN_HOLD_MS + INTRO_SPIN_DECEL_MS`；要保持「第 0 帧峰值 + 线性减速」两段结构并让总时长 1.2s，需同时把减速段 `INTRO_SPIN_DECEL_MS` 从 2200 改为 600 | `INTRO_SPIN_HOLD_MS = 600`、`INTRO_SPIN_DECEL_MS = 600`，总时长 1.2s（0~0.6s 峰值 4×，0.6~1.2s 线性降到 1×）；同步更新注释、文档概述/行为表/初始化行/调整指南/验证方式；验收采样前 0.6s 步进约 4× 基线，0.6~1.2s 逐段线性回落，1.2s 后回到常速基线，`zeroSteps []`、浮动范围 [-12,12] 不变 |
+| 用户反馈「6s 转一圈调整为 6.8s，目前有点快」 | 只改 `BASE_SPIN_DEG_PER_SEC = 360 / 6.8` 即可，忽略了依赖它的初始相位与注释 | 改周期必须通过 `SPIN_PERIOD_SEC` 单一常量派生：`BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC`，同时 `randomSpinOffset()` 要用 `Math.random() * SPIN_PERIOD_SEC`（否则随机相位只覆盖 0~6s 而非整圈），SSR `/` 首帧默认 `spinOffset` 需按四分之一圈更新（6.8s 时为 `1.7`，仍约 90°），否则水合前后初始角度注释与文案不一致；文档里把「6s 一圈 / 60°/s」全部替换为「6.8s 一圈 / 约 52.9°/s」 | 新增 `SPIN_PERIOD_SEC = 6.8`，`BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC`，`randomSpinOffset()` 返回 `Math.random() * SPIN_PERIOD_SEC`，`spinOffset = ref(1.7)`；同步更新组件顶部注释、参考视频分析注释与 `docs/hero-cube.md`（概述、行为表、初始化行、初始角度行、调整指南、验证方式、排查章节）；验收采样常速段每帧矩阵步进约 `0.0125`（原 60°/s 时约 0.0141，按步数比例下降）、6.8s 完整一圈、浮动仍为 1.5s ±12px、`zeroSteps []` |
+| 已读方块保持点亮后比 hover 暗一档、颜色偏绿，肉眼不是同一种青柠玻璃效果 | 以为调高 `::after` 终态 opacity（0.72）并沿用 `--f2f-cube-scan-*` 就能近似 hover | `::after` 在原面之上再叠一层半透明扫描渐变，颜色变量本身也比 hover 更淡，且 opacity < 1，无法与 hover 单层 `--f2f-cube-hot-*` 的填充、描边、柔光逐项一致；2x 屏 hover 还有专用 `inset 0 0 0 0.5px` 细描边 | 已读常驻高亮不走 `::after` 近似，而是直接给 `.hero-cube__cell.is-read .hero-cube__cube--visual` 写与 `.hero-cube__cube.is-hot` 相同的 `background` / `border-color` / `box-shadow`，2x 媒体查询内补同款 `inset 0 0 0 0.5px var(--f2f-cube-hot-line), 0 0 6px var(--f2f-cube-hot-glow)`；扫描阶段只让视觉面做 `opacity` 淡入（终态 1），并给未读 `::after` 扫描规则加 `:not(.is-read)` 防止叠加变亮；验收断言已读面计算样式与 `is-hot` 完全相等 |
+| 悬停推入时相邻方块只被平移、没有点亮传导，或传导若直接复用 `is-hot` / 逐格常驻亮起会变成整条线一起常亮、拖过推入动画 | 以为把 `is-hot` 同步挂到整条线即可，或让后续脉冲各跑 0.3s 串联 | `is-hot` 是 hover 持续态，挂整条线会失去「从悬停格向外传导」的方向与节奏；更关键的是 `::after` 已被扫描 / 已读常驻占用，传导灯若也写 `::after` 会与 `.is-read` 终态抢同一个伪元素；同格在连续 hover 换面时若只重写同一类名，CSS 动画不保证重启 | 传导单独用视觉面 `::before` 叠一层 hover 青柠发光（2x 屏同步把描边换成 `inset 0 0 0 0.5px`），只给线上后续相邻格分时加 `is-conducting`，每格 125ms 短脉冲后自动移除；JS 用定时器组按 `active` 统一清理，`CONDUCT_START_MS=170`、`CONDUCT_STEP_MS=65`、`CONDUCT_FLASH_MS=65` 让传导在推入临近结束时启动、最多 2 个邻居时 300ms 收完；验收用合成 pointermove 按 12ms 轮询确认 3 格线在 170ms 后才依次亮 2 个邻居且无重叠残留（2 格线只亮 1 格、无邻居边缘面不亮），并检查 `::before` 动画名与脉冲中段 opacity |
 
 **排错顺序**（遇到新的渲染异常按这个顺序走，不要直接改代码）：
 
 1. **先分清是不是同一类问题**：细线、灰色分块、面片填充异常是三种不同层级的问题，先记录特征（位置是否在投影轮廓内、边缘是否平直、颜色是否均匀、是否随动画帧变化）。
 2. **排除环境因素**：确认 Chrome 没有开启实验性 GPU 特性（`Local State` 里 `enabled_labs_experiments` 为空）、没有针对 `localhost` 的页面缩放（`Preferences` 里 `per_host_zoom_levels` 无该 host 记录）、`chrome://gpu` 显示硬件加速正常。
 3. **做可逆对照**：用 DevTools 临时覆盖样式（去掉某条声明、改某个参数）观察是否复现，确认后再落到文件；一次只改一个变量。
-4. **间歇性问题不能靠单帧判断**：至少连续观察一个完整自转周期（20s），必要时把 `animation-play-state` 临时改成 `running` 让自转常驻以便观察，确认后必须改回 `.hero-cube.is-spinning`。
+4. **间歇性问题不能靠单帧判断**：至少连续观察几个完整自转 / 浮动周期（自转 6.8s 一圈、浮动 1.5s 一个来回）；需要慢速排查时可临时把 `introSpinRate` 改为恒返回 1 或暂停 rAF，确认后必须恢复默认常速自动旋转。
 5. **不要用 IDE 内置浏览器的观感作为结论**：它与桌面 Chrome 的合成/光栅路径不同，桌面 Chrome 才是需要保证的验收环境。
 
 **反向经验**：`will-change`、`translateZ(0)`、`filter` 这类「看起来能提升性能」的写法，在 3D 场景里常常同时放大绘制成本与合成层数量。先用对照证明问题属于哪一类，再决定加不加。
+
 
 ## 12. 来源与许可
 
@@ -396,4 +423,21 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 - **主题适配**：颜色在运行时从 CSS 变量读取，不写死：背景 `--vp-c-bg`、强调色 `--f2f-hero-block-accent`、次要色 `--f2f-hero-block-secondary`（方块专用变量，明度高于正文强调色/文字色；未定义时回退 `--f2f-brand-vivid` / `--vp-c-text-1`）；`useData().isDark` 变化后在下一帧 rAF 重读（此时 html.dark 与 CSS 变量已更新），只改 uniform 不重建画布。深浅两套均以 `--f2f-hero-fade` 做渐变中段底色。
 - **性能 / 生命周期**：`ResizeObserver` 同步画布像素尺寸与 DPR；`IntersectionObserver` + `visibilitychange` 在离开首屏或标签页隐藏时停 rAF，回到首屏继续；卸载时删除 program/buffer 并 `loseContext`。WebGL 不可用时静默退回纯底色 + 渐隐层。
 
-**踩坑记录**：像素化 shader 的亮度判定必须用流体颜色 `(r+g+b)/3` 的均值（`#32F08C` → 0.562），曾误用感知亮度 0.674 并叠加 `-0.2` 的亮度后处理，前者会让方块铺满半屏、后者会让亮度永远达不到 0.87 阈值导致背景空白；参考站的 brightness 后处理并不作用于 pixelation 采样的流体纹理。另外 `.VPHero` 的 100svh 高度依赖其自带的 `margin-top: -nav-height`，不要去掉该负外边距，否则首屏会整体下移一个导航高度。移动端 `<960px` 时 `VPHero .container` 是纵向 flex，`align-items: flex-end` 必须只写在 `@media (min-width: 960px)` 里（桌面横向 flex 时它才控制纵向贴底）；若全局声明会把 `.main` 挤到右侧、文字块被压成内容宽度并右贴边（390 宽度下左侧留白 42px、右侧 24px，与导航 24px 左对齐不一致）。立方体背后挖空区域必须用 JS 按 `.hero-cube` 的 `getBoundingClientRect()` 计算中心和基准半径（视觉包围盒中心比根节点中心偏上约 `0.32 × 方块宽度`，实测 Cube 视觉范围约 285×304px，基准半径取 `5×` / `5.4×` 方块宽度），不能用固定百分比定位，宽屏 / 窄屏下立方体位置会随版心变化。透明区形状不能用 CSS `mask-image` 的椭圆（边缘太规则、像挖了个圆洞），应在片元着色器里按方向取三层 `noise` 调制边界半径（`cEdge = clamp(0.98 + 0.32*n1 + 0.13*n2 + 0.05*n3, 0.82, 1.34)`，下限 0.82 保证大于立方体包围盒归一化半径约 0.73），边缘过渡带用 `blockId` 随机取舍形成稀疏自然过渡，`uClearSeed` 每次加载随机生成使轮廓每次刷新不同。`HeroBackground` 先于 `VPHero` 挂载，首次定位需在 `onMounted` 的 `requestAnimationFrame` 里补算并重绘一次，并在 `resize()`（ResizeObserver）里同步更新。文案容器加宽时不能只写固定 `max-width: 736px`：960~1024px 窄桌面下会把 `.image` 栏挤到 177~224px，导致 `.image-bg` 与立方体视觉网格溢出产生横向滚动条；必须用 `min(736px, calc(100% - 304px))` 给立方体栏保留至少 304px（立方体视觉网格宽约 285px），并把 `.main` 的 `align-self: center` 与 `max-width` 都写在 `@media (min-width: 960px)` 内，移动端不受影响。立方体右对齐不能只给 `.hero-cube` 设 `margin-left: auto` / `flex-end`：根节点盒仅 44px，视觉网格向四周溢出单侧最多约 106px（悬停推入再 +44px），直接贴边会让网格冲出视口产生横向滚动条；必须在 `.image-container` 上加 `padding-right: min(132px, calc(50% - 22px))` 预留溢出量，其中 `50% - 22px`（22px 为根节点 --w 44px 的一半）保证 960~1100px 窄桌面栏宽仅 304px 时退化为原居中位置、不左移，更宽的栏才真正向右贴边。
+**踩坑记录**：像素化 shader 的亮度判定必须用流体颜色 `(r+g+b)/3` 的均值（`#32F08C` → 0.562），曾误用感知亮度 0.674 并叠加 `-0.2` 的亮度后处理，前者会让方块铺满半屏、后者会让亮度永远达不到 0.87 阈值导致背景空白；参考站的 brightness 后处理并不作用于 pixelation 采样的流体纹理。另外 `.VPHero` 的 100svh 高度依赖其自带的 `margin-top: -nav-height`，不要去掉该负外边距，否则首屏会整体下移一个导航高度。移动端 `<960px` 时 `VPHero .container` 是纵向 flex，`align-items: flex-end` 必须只写在 `@media (min-width: 960px)` 里（桌面横向 flex 时它才控制纵向贴底）；若全局声明会把 `.main` 挤到右侧、文字块被压成内容宽度并右贴边（390 宽度下左侧留白 42px、右侧 24px，与导航 24px 左对齐不一致）。立方体背后挖空区域必须用 JS 按 `.hero-cube` 的 `getBoundingClientRect()` 计算中心和基准半径（视觉包围盒中心比根节点中心偏上约 `0.32 × 方块宽度`，实测 Cube 视觉范围约 256×238px（1440 视口默认停靠角度），基准半径取 `5×` / `5.4×` 方块宽度），不能用固定百分比定位，宽屏 / 窄屏下立方体位置会随版心变化。透明区形状不能用 CSS `mask-image` 的椭圆（边缘太规则、像挖了个圆洞），应在片元着色器里按方向取三层 `noise` 调制边界半径（`cEdge = clamp(0.98 + 0.32*n1 + 0.13*n2 + 0.05*n3, 0.82, 1.34)`，下限 0.82 保证大于立方体包围盒归一化半径约 0.73），边缘过渡带用 `blockId` 随机取舍形成稀疏自然过渡，`uClearSeed` 每次加载随机生成使轮廓每次刷新不同。`HeroBackground` 先于 `VPHero` 挂载，首次定位需在 `onMounted` 的 `requestAnimationFrame` 里补算并重绘一次，并在 `resize()`（ResizeObserver）里同步更新。文案容器加宽时不能只写固定 `max-width: 736px`：960~1024px 窄桌面下会把 `.image` 栏挤到 177~224px，导致 `.image-bg` 与立方体视觉网格溢出产生横向滚动条；必须用 `min(736px, calc(100% - 304px))` 给立方体栏保留至少 304px（立方体视觉网格宽约 256px），并把 `.main` 的 `align-self: center` 与 `max-width` 都写在 `@media (min-width: 960px)` 内，移动端不受影响。立方体右对齐不能只给 `.hero-cube` 设 `margin-left: auto` / `flex-end`：根节点盒仅 56px，视觉网格向四周溢出单侧最多约 110px（悬停推入再 +56px），直接贴边会让网格冲出视口产生横向滚动条；必须在 `.image-container` 上加 `padding-right: min(150px, calc(50% - 28px))` 预留溢出量，其中 `50% - 28px`（28px 为根节点 --w 56px 的一半）保证 960~1100px 窄桌面栏宽仅 304px 时退化为原居中位置、不左移，更宽的栏才真正向右贴边。
+
+## 16. 已读专题记录与方块保持点亮
+
+| 文件 | 职责 |
+| --- | --- |
+| [useReadTopics.ts](../apps/site/.vitepress/theme/composables/useReadTopics.ts) | 模块级单例 `readTopics`（已读专题 key 集合）+ `loadReadTopics()` / `markTopicRead()`；读写 `localStorage` 的 `f2f:read-topics:v1`（`Record<topicKey, expiresAt>`），读取时过滤已到期项，写入时到期时间 = `Date.now() + READ_TOPIC_TTL_MS`（7 天）；`READ_TOPIC_DWELL_MS = 2 分钟` |
+| [ReadTracker.vue](../apps/site/.vitepress/theme/components/ReadTracker.vue) | 挂在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 的 `layout-bottom`，无 UI；watch `useData().page.value.relativePath`，解析 `/manual/<专栏>/<专题>/...` 为 `${column}/${topic}`（跳过不存在或外链专题）；单次连续停留超过 2 分钟调用 `markTopicRead`，同一专题内切换文章不清零计时，离开专题 / 卸载时 `clearTimeout` |
+| [heroCubeMap.ts](../apps/site/.vitepress/data/heroCubeMap.ts) | 新增 `resolveHeroCellTopic(cellId)`：取 `${cellId}#0`（正面）的专题作为方块唯一代表专题；27 个方块的前面序号为 `6n`，与专题数 23 互素，保证每个专题至少对应一个方块 |
+| [HeroCube.vue](../apps/site/.vitepress/theme/components/HeroCube.vue) | `onMounted` 调用 `loadReadTopics()`；`readCellIds` computed 遍历 27 格，代表专题已读则给 cell 加 `is-read`；扫描时已读格走 `hero-cube-scan-read` 淡入，扫描结束后由 `is-read` 常驻样式保持与 hover 相同的青柠玻璃效果 |
+
+**行为规则**：
+1. 初始扫描波前经过某方块时，若该方块的代表专题在 7 天有效期内已读，则该方块亮起后保持点亮（与其他格同样按 `--scan-delay` 亮起，但终态不回落到 0）。
+2. 已读状态有效期 7 天；有效期内再次在同一专题连续停留超过 2 分钟，覆盖到期时间为新的 `now + 7 天`。
+3. 判定条件：专题路径下单次连续停留超过 2 分钟；离开专题（含切到其他专题或非专题页）即清零，整页刷新也会重新计时。
+4. 已读数据仅保存在当前浏览器 `localStorage`，不跨设备同步；隐私模式或存储配额失败时静默降级为本次会话内存状态。
+
+**验收记录**（CDP 脚本 `/tmp/f2f-read-topics-test.mjs`，本机 Chrome headless + 端口 9262）：把 2 分钟定时器加速为 300ms 并断言原始 delay 为 `120000`；停留专题后 `localStorage` 写入 `tools/git-manual` 且剩余 7.00 天；返回首页扫描结束（`is-scanning` 已移除）后 `.hero-cube__cell.is-read` 仅 1 个（代表格 `0,-1,0`），其 6 个视觉面的 computed `background-image` / `border-color` / `box-shadow` 与 hover 的 `.is-hot` 完全一致（2x 屏同为 `inset 0 0 0 0.5px` + 柔光）；把记录改成已过期后重载首页，`is-read` 为 0 且无点亮面；把到期时间改为 1 小时后再次停留专题，到期时间刷新为 7.00 天后。

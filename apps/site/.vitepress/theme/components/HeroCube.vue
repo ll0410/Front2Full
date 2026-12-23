@@ -3,8 +3,10 @@
   MIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { resolveHeroCellTopic } from '../../data/heroCubeMap'
 import { useHeroPreview } from '../composables/useHeroPreview'
+import { useReadTopics } from '../composables/useReadTopics'
 
 /**
  * 首页 hero 右侧的 3D 立方体（Uiverse polite-dingo-53）。
@@ -12,20 +14,21 @@ import { useHeroPreview } from '../composables/useHeroPreview'
  * 这里把每个网格位置的 6 个面包进一个 cell：cell 承载整体自转，
  * 面只做局部朝向与推入位移，这样面的 transform 不被动画占用，才能用 transition 做推入/回位。
  *
- * 挂载后先入场自转一圈（2s，末段减速停下）停在随机倾斜角度；点击魔方开始自转并播放音乐（Enter / Space 也可触发），
- * 同时离线分析整首音频的起音（onset）时间，按播放进度调度方块自动推入与回弹，推入点精确踩在鼓点上。
+ * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进 `.hero-cube__intro` 的整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 4 倍峰值速度 0.6s、再用 0.6s 线性减速回到常速（总时长 1.2s）；上下浮动 1.5s 一个周期、振幅 ±12px；
+ * 点击魔方播放/暂停音乐（Enter / Space 也可触发），同时离线分析整首音频的起音（onset）时间，按播放进度调度方块自动推入与回弹，推入点精确踩在鼓点上。
  */
 
 // 立方体的 6 个面：上下两片用 --fz 区分，四个侧面用 --rx/--ry 旋转后平移补齐
-type Face = Partial<Record<'fz' | 'rx' | 'fx' | 'ry' | 'fy', string>>
+// orient 用于玻璃线框的受光差异：顶面最亮、侧面次之、前后底面更暗
+type Face = Partial<Record<'fz' | 'rx' | 'fx' | 'ry' | 'fy', string>> & { orient: string }
 
 const FACES: Face[] = [
-  { fz: '0' },
-  { fz: '1' },
-  { rx: '1', fx: '-1' },
-  { rx: '1', fx: '1' },
-  { ry: '1', fy: '-1' },
-  { ry: '1', fy: '1' }
+  { orient: 'front', fz: '0' },
+  { orient: 'back', fz: '1' },
+  { orient: 'bottom', rx: '1', fx: '-1' },
+  { orient: 'top', rx: '1', fx: '1' },
+  { orient: 'right', ry: '1', fy: '-1' },
+  { orient: 'left', ry: '1', fy: '1' }
 ]
 
 // 与 FACES 一一对应的推入单位向量：悬停某个面时，小立方体朝相对面方向推入，即指向立方体内部
@@ -70,7 +73,8 @@ const cells = computed(() => {
     x: string
     y: string
     z: string
-    faces: Array<{ key: string; style: Record<string, string> }>
+    scanDelay: string
+    faces: Array<{ key: string; orient: string; style: Record<string, string> }>
   }> = []
 
   for (let x = -1; x <= 1; x += 1) {
@@ -82,8 +86,12 @@ const cells = computed(() => {
           x: String(x),
           y: String(y),
           z: String(z),
+          // 初始扫描点亮：斜切波前沿 (1,1,1) 扫过网格，按 s=x+y+z（-3..3）错峰，
+          // 经过网格中心（s=0）约 595ms，两端各约 280 / 910ms
+          scanDelay: `${280 + (x + y + z + 3) * 105}ms`,
           faces: FACES.map((face, index) => ({
             key: `${id}#${index}`,
+            orient: face.orient,
             style: {
               '--fz': face.fz ?? '0',
               '--rx': face.rx ?? '0',
@@ -133,6 +141,7 @@ const activeKey = computed(() => (active.value ? `${active.value.cell}#${active.
 // 所有清空路径（移出圆区、window pointermove 兜底、stopBeat、跨断点、卸载）都只改 active，
 // 这一个 watch 是唯一对外出口，避免在各个事件处理函数里分别埋点导致漏同步。
 const { setActiveFace, clearHeroPreview } = useHeroPreview()
+
 watch(active, (value) => {
   setActiveFace(value ? `${value.cell}#${value.face}` : null)
 })
@@ -172,22 +181,98 @@ function pushStyleOf(cellId: string) {
 }
 
 const rootEl = ref<HTMLElement | null>(null)
+const spinEl = ref<HTMLElement | null>(null)
 // 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
 const ready = ref(false)
 const isPlaying = ref(false)
+// 初始入场扫描点亮只播一次：类名存在期间 162 个面按 --scan-delay 依次亮起，
+// 1.5s 后移除类名释放动画层（所有点亮脉冲最晚约 1.21s 结束）
+const scanning = ref(true)
+let scanTimer = 0
 
-// 入场自转：挂载后整体转一圈（2s，末段减速）再停住，回到随机停靠角度。
-// 用户提前点击时冻结在当前角度（动画暂停），交给播放态继续转，避免角度跳变。
-const introPhase = ref<'idle' | 'running' | 'frozen'>('idle')
+// 已读专题对应的方块：扫描经过后保持点亮，直到记录过期或被清理
+const { readTopics, loadReadTopics } = useReadTopics()
+const readCellIds = computed(() => {
+  const ids = new Set<string>()
+  for (const cell of cells.value) {
+    const topic = resolveHeroCellTopic(cell.id)
+    if (topic && readTopics.value.has(topic.key)) ids.add(cell.id)
+  }
+  return ids
+})
 
-// 静止时的停靠角度（秒，映射为自转动画的负 delay）。自转 20s 一圈：X/Z 18°/s、Y 36°/s，
-// 1.1~1.9s 对应 X/Z 20~34°、Y 40~68°，18.1~18.9s 是它的镜像；两个区间随机取，
-// 保证默认就能看出是立体的多面体，而不是正对相机的平面。SSR 与客户端先统一用 1.5，挂载后再随机，避免水合不一致。
-const spinOffset = ref('1.5')
+// 自转与上下浮动整体由 JS 每帧推进角度（参考 Dribbble 悬浮立方体：绕体对角线匀速自转 + 正弦上下浮动）：
+// 1. 旋转轴取立方体的一条体对角线（局部 (1,1,1) 方向），并让这条对角线竖直对齐画布 Y 轴：
+//    先用 rotateX(-35.264°) rotateZ(45°) 把体对角线转到画布 +Y 方向，再在最外层 rotateY(角度)
+//    绕画布 Y 轴旋转（等价于绕体对角线自转），立方体的两个对角顶点始终落在竖直中线上；
+// 2. 参考视频节奏：原视频约 6s 转一圈，观感偏快后放慢到 6.8s 转一圈（约 52.9°/s）；上下浮动周期 1.5s、振幅约立方体边长的 6%，首帧从最低点起浮；
+// 3. 用单层 transform 驱动，所有小方块共用同一角度与浮动量，避免 CSS 动画 / WAAPI 调速的交接顿挫。
+const SPIN_PERIOD_SEC = 6.8 // 常速：6.8s 一圈
+const BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC
+// 入场节奏：第 0 帧即以峰值速度旋转并保持 0.6s，再用 0.6s 线性减速回到常速（总时长 1.2s）
+const INTRO_SPIN_HOLD_MS = 600
+const INTRO_SPIN_DECEL_MS = 600
+const INTRO_SPIN_PEAK_RATE = 4
+// 体对角线对齐画布 Y 轴的预处理角：rotateX(-atan(1/√2) ≈ -35.264°) rotateZ(45°) 把 (1,1,1) 映射到 (0,√3,0)
+const SPIN_DIAG_X_DEG = -35.26438968
+const SPIN_DIAG_Z_DEG = 45
+// 上下浮动：周期 1.5s、振幅 ±12px（相对整块立方体约 184px 边长约 6%）
+const FLOAT_PERIOD_MS = 1500
+const FLOAT_AMP_PX = 12
+let spinFrame = 0
+let spinRunning = false
+let spinElapsed = 0
+let spinAngle = 0
+let spinLastNow = 0
+
+function introSpinRate(elapsed: number) {
+  // 第 0 帧起就保持峰值速度，没有加速段
+  if (elapsed < INTRO_SPIN_HOLD_MS) return INTRO_SPIN_PEAK_RATE
+  // 线性减速：速率从峰值匀速降到常速 1 倍
+  const u = Math.min(1, (elapsed - INTRO_SPIN_HOLD_MS) / INTRO_SPIN_DECEL_MS)
+  return INTRO_SPIN_PEAK_RATE - (INTRO_SPIN_PEAK_RATE - 1) * u
+}
+
+function renderSpin() {
+  const el = spinEl.value
+  if (!el) return
+  // 余弦从最低点起步，与参考视频首帧一致
+  const floatY = FLOAT_AMP_PX * Math.cos((spinElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
+  // 最外层 rotateY 绕画布 Y 轴转；内层固定角把立方体的体对角线对齐到画布 Y 轴
+  el.style.transform = `translate3d(0, ${floatY.toFixed(2)}px, 0) rotateY(${spinAngle}deg) rotateX(${SPIN_DIAG_X_DEG}deg) rotateZ(${SPIN_DIAG_Z_DEG}deg)`
+}
+
+function startSpin() {
+  if (spinRunning || !spinEl.value) return
+  spinRunning = true
+  if (!spinElapsed) spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
+  renderSpin()
+  spinLastNow = performance.now()
+  const step = (now: number) => {
+    if (!spinRunning) return
+    const dt = Math.max(0, Math.min(50, now - spinLastNow))
+    spinLastNow = now
+    // 用区间中点的瞬时速率积分，帧率波动时角度推进仍保持平滑
+    spinAngle += (dt / 1000) * BASE_SPIN_DEG_PER_SEC * introSpinRate(spinElapsed + dt / 2)
+    spinElapsed += dt
+    renderSpin()
+    spinFrame = requestAnimationFrame(step)
+  }
+  spinFrame = requestAnimationFrame(step)
+}
+
+function stopSpin() {
+  spinRunning = false
+  if (spinFrame) cancelAnimationFrame(spinFrame)
+  spinFrame = 0
+}
+
+// 初始自转角（秒，按 360° / SPIN_PERIOD_SEC 换算）。在一整圈内随机取一个角度，保证默认就能看到立体棱角，
+// 而不是正对相机的平面。SSR 与客户端先统一用 1.7（≈90°），挂载后再随机，避免水合不一致。
+const spinOffset = ref(1.7)
 
 function randomSpinOffset() {
-  const [from, to] = Math.random() < 0.5 ? [1.1, 1.9] : [18.1, 18.9]
-  return (from + Math.random() * (to - from)).toFixed(3)
+  return Math.random() * SPIN_PERIOD_SEC
 }
 
 let audioCtx: AudioContext | null = null
@@ -345,7 +430,12 @@ function onWindowPointerMove(event: PointerEvent) {
 // 视口缩到 <960px 时立方体被 CSS 隐藏、不再产生 pointer 事件，主动复位悬停面，
 // 否则联动总线会残留最后一个面，左侧文案一直停留在专题预览态
 function onDesktopQueryChange(event: MediaQueryListEvent) {
-  if (!event.matches) active.value = null
+  if (event.matches) {
+    startSpin()
+    return
+  }
+  active.value = null
+  stopSpin()
 }
 
 // 桌面断点的 MediaQueryList 引用，挂载时创建、卸载时移除监听
@@ -537,11 +627,8 @@ function stopSource() {
   bufferSource = null
 }
 
-// 点击魔方切换播放：播放 → 开始自转 + 节拍推入；暂停 → 停转并把方块收回
+// 点击魔方切换播放：播放 → 播放音乐 + 节拍推入；暂停 → 停止音乐并收回方块
 async function toggleMusic() {
-  // 入场自转还没走完时点击，冻结在当前角度交给播放态，避免旋转被抹掉产生跳变
-  if (introPhase.value === 'running') introPhase.value = 'frozen'
-
   if (isPlaying.value) {
     stopSource()
     isPlaying.value = false
@@ -572,9 +659,12 @@ async function toggleMusic() {
 }
 
 onMounted(() => {
+  loadReadTopics()
   ready.value = true
   spinOffset.value = randomSpinOffset()
-  introPhase.value = 'running'
+  scanTimer = window.setTimeout(() => {
+    scanning.value = false
+  }, 1500)
   window.addEventListener('pointermove', onWindowPointerMove)
   document.addEventListener('mouseleave', resetTilt)
   window.addEventListener('pointerdown', unlockAudio)
@@ -583,11 +673,14 @@ onMounted(() => {
   desktopMql = window.matchMedia('(min-width: 960px)')
   desktopMql.addEventListener('change', onDesktopQueryChange)
   if (desktopMql.matches) {
+    void nextTick(startSpin)
     window.setTimeout(() => void prepareAudio(), 1500)
   }
 })
 
 onBeforeUnmount(() => {
+  window.clearTimeout(scanTimer)
+  stopSpin()
   window.removeEventListener('pointermove', onWindowPointerMove)
   document.removeEventListener('mouseleave', resetTilt)
   window.removeEventListener('pointerdown', unlockAudio)
@@ -612,12 +705,7 @@ onBeforeUnmount(() => {
     v-if="ready"
     ref="rootEl"
     class="hero-cube"
-    :class="{
-      'is-spinning': isPlaying,
-      'is-intro': introPhase !== 'idle',
-      'is-intro-frozen': introPhase === 'frozen'
-    }"
-    :style="{ '--spin-offset': spinOffset }"
+    :class="{ 'is-scanning': scanning }"
     role="button"
     tabindex="0"
     :aria-label="`${isPlaying ? '暂停' : '播放'}：${TRACK_TITLE}`"
@@ -628,13 +716,14 @@ onBeforeUnmount(() => {
     @keydown.space.prevent="toggleMusic"
   >
     <div class="hero-cube__tilt">
-      <div class="hero-cube__intro">
+      <div ref="spinEl" class="hero-cube__intro">
         <div
           v-for="cell in cells"
           :key="cell.id"
           class="hero-cube__cell"
+          :class="{ 'is-read': readCellIds.has(cell.id) }"
           aria-hidden="true"
-          :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z }"
+          :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z, '--scan-delay': cell.scanDelay }"
         >
           <div
             class="hero-cube__push"
@@ -648,7 +737,7 @@ onBeforeUnmount(() => {
               v-for="face in cell.faces"
               :key="`visual-${face.key}`"
               class="hero-cube__cube hero-cube__cube--visual"
-              :class="{ 'is-hot': face.key === activeKey }"
+              :class="[`hero-cube__cube--${face.orient}`, { 'is-hot': active?.cell === cell.id }]"
               :style="face.style"
               :data-key="face.key"
               aria-hidden="true"
