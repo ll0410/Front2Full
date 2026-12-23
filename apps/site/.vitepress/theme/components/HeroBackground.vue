@@ -13,6 +13,7 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
+import { getHeroScanHandoffAt } from '../composables/useHeroScan'
 
 const { isDark } = useData()
 
@@ -52,6 +53,10 @@ uniform vec2 uClearCenter;
 uniform vec2 uClearScale;
 uniform float uClearSeed;
 uniform float uClearActive;
+
+// 初始扫描传导：波前原点（UV，y 轴向上）与已开始时间（秒；<0 未开始，取很大值表示已全部完成）
+uniform vec2 uRevealOrigin;
+uniform float uRevealTime;
 
 // 与参考站一致的 2D 噪声（Simplex 风格哈希 + FBM）
 vec2 hash(vec2 p) {
@@ -124,6 +129,21 @@ void main() {
   }
 
   vec2 blockCenter = (blockId * totalSize + vec2(pixelSize * 0.5)) / uResolution;
+  float rand = random(blockId);
+
+  // 初始扫描传导波前：以立方体底部为原点，优先铺开第一屏底部区域，再向两侧与上方扩散。
+  // 纵向各向异性（向下权重小=更快铺到底、向上权重大=最后才到顶部），水平再收窄让底部先横向铺满；
+  // rand 抖动让波前边缘保持像素方块的随机颗粒感，而不是一条规则的圆弧。
+  vec2 revealDelta = blockCenter - uRevealOrigin;
+  revealDelta.x *= uResolution.x / max(uResolution.y, 1.0);
+  float revealY = revealDelta.y < 0.0 ? revealDelta.y * 0.25 : revealDelta.y * 1.25;
+  float revealDist = length(vec2(revealDelta.x * 0.55, revealY)) + (rand - 0.5) * 0.05;
+  // 波前推进速度（每秒钟扫过的高度比例），约 1.1s 扫完全屏
+  float reveal = uRevealTime * 0.9 - revealDist;
+  if (reveal <= 0.0) {
+    gl_FragColor = vec4(uBg, 1.0);
+    return;
+  }
 
   // 每个方格统一采样同一个被流动推移后的流体位置：
   // 参考站像素化层时钟约为流体层一半，flow 位移 35px（按 DPR 放大）
@@ -143,30 +163,41 @@ void main() {
   // 这里保留同一亮度映射，只把最终显色换成主题色，保证明暗主题下密度一致。
   float brightness = mix(0.562, 1.0, n);
 
-  float rand = random(blockId);
   float dynamicThreshold = ${THRESHOLD.toFixed(2)} - 0.08 * rand;
+  bool lit = brightness > dynamicThreshold;
 
-  if (brightness > dynamicThreshold) {
-    // 3D 立方体周围挖空：按方向取多层噪声调制边界半径，形成每次刷新都不同的不规则轮廓；
-    // 轮廓内完全隐藏方块，边缘过渡带按 blockId 随机取舍，呈现自然的稀疏过渡而非硬边
-    if (uClearActive > 0.5) {
-      vec2 cp = (blockCenter - uClearCenter) / max(uClearScale, vec2(0.0001));
-      float cd = length(cp);
-      vec2 cd3 = cp / max(cd, 0.0001);
-      float cn1 = noise(vec2(cd3.x * 1.7 + uClearSeed, cd3.y * 1.7 - uClearSeed));
-      float cn2 = noise(vec2(cd3.y * 3.6 - uClearSeed * 1.3, cd3.x * 3.6 + uClearSeed * 0.7));
-      float cn3 = noise(vec2(cd3.x * 7.5 + uClearSeed * 2.1, cd3.y * 7.5 + uClearSeed * 1.6));
-      // 基础半径 0.98、下限 0.82：大于立方体包围盒归一化半径约 0.73，保证主体区域被完整包住
-      float cEdge = clamp(0.98 + 0.32 * cn1 + 0.13 * cn2 + 0.05 * cn3, 0.82, 1.34);
-      float cReveal = smoothstep(cEdge - 0.07, cEdge + 0.10, cd);
-      float cSpot = random(blockId + vec2(91.7, 37.3));
-      if (cSpot > cReveal) {
-        gl_FragColor = vec4(uBg, 1.0);
-        return;
-      }
+  // 波前亮带：即使流体场本身没有达到显色阈值，也强制在波前沿扫过的格子上作色，
+  // 保证扫描传导有一条连续扩散的方块波前（前沿离去后仅保留常规流体方块）
+  float appear = smoothstep(0.0, 0.05, reveal);
+  float flash = 1.0 - smoothstep(0.0, 0.18, reveal);
+  if (!lit && flash <= 0.001) {
+    gl_FragColor = vec4(uBg, 1.0);
+    return;
+  }
+
+  // 3D 立方体周围挖空：按方向取多层噪声调制边界半径，形成每次刷新都不同的不规则轮廓；
+  // 轮廓内完全隐藏方块，边缘过渡带按 blockId 随机取舍，呈现自然的稀疏过渡而非硬边
+  if (uClearActive > 0.5) {
+    vec2 cp = (blockCenter - uClearCenter) / max(uClearScale, vec2(0.0001));
+    float cd = length(cp);
+    vec2 cd3 = cp / max(cd, 0.0001);
+    float cn1 = noise(vec2(cd3.x * 1.7 + uClearSeed, cd3.y * 1.7 - uClearSeed));
+    float cn2 = noise(vec2(cd3.y * 3.6 - uClearSeed * 1.3, cd3.x * 3.6 + uClearSeed * 0.7));
+    float cn3 = noise(vec2(cd3.x * 7.5 + uClearSeed * 2.1, cd3.y * 7.5 + uClearSeed * 1.6));
+    // 基础半径 0.98、下限 0.82：大于立方体最大磁吸倾斜时的包围盒归一化半径约 0.80
+    //（基准半径 4.4 / 4.5 格宽），保证主体区域被完整包住，同时给立方体下方留出作色区域
+    float cEdge = clamp(0.98 + 0.32 * cn1 + 0.13 * cn2 + 0.05 * cn3, 0.82, 1.34);
+    float cReveal = smoothstep(cEdge - 0.07, cEdge + 0.10, cd);
+    float cSpot = random(blockId + vec2(91.7, 37.3));
+    if (cSpot > cReveal) {
+      gl_FragColor = vec4(uBg, 1.0);
+      return;
     }
+  }
 
-    vec3 color = rand < ${GREEN_RATIO.toFixed(2)} ? uAccent : uSecondary;
+  vec3 color;
+  if (lit) {
+    color = rand < ${GREEN_RATIO.toFixed(2)} ? uAccent : uSecondary;
 
     // 鼠标附近颜色反转：强调色 ↔ 次要色平滑过渡
     float dist = distance(blockCenter, uMouse);
@@ -176,10 +207,15 @@ void main() {
       color = mix(color, other, mouseFactor);
     }
 
-    gl_FragColor = vec4(color, 1.0);
+    // 波前刚扫过的格子先淡入并亮成强调色（高亮前沿），随后回落为正常流体配色
+    color = mix(color, uAccent, flash * 0.85);
+    color = mix(uBg, color, appear);
   } else {
-    gl_FragColor = vec4(uBg, 1.0);
+    // 波前强制作色的格子统一用强调色，随前沿离去淡出
+    color = mix(uBg, uAccent, appear * flash);
   }
+
+  gl_FragColor = vec4(color, 1.0);
 }
 `
 
@@ -228,6 +264,8 @@ let uniforms: {
   clearScale: WebGLUniformLocation | null
   clearSeed: WebGLUniformLocation | null
   clearActive: WebGLUniformLocation | null
+  revealOrigin: WebGLUniformLocation | null
+  revealTime: WebGLUniformLocation | null
 } | null = null
 
 // 立方体周围不规则透明区的状态：中心/半径用 UV 表示，seed 每次加载随机生成
@@ -235,6 +273,10 @@ const clearCenter = { x: 0.5, y: 0.5 }
 const clearScale = { x: 0, y: 0 }
 const clearSeed = Math.random() * 40 + 3
 let clearActive = 0
+
+// 背景作色波前原点：默认取第一屏底部中点，取到立方体后改为立方体底部视觉边缘下方
+const revealOrigin = { x: 0.5, y: 0.22 }
+let mountedAt = 0
 
 let raf = 0
 let themeRaf = 0
@@ -306,7 +348,9 @@ function setupGL() {
     clearCenter: gl.getUniformLocation(prog, 'uClearCenter'),
     clearScale: gl.getUniformLocation(prog, 'uClearScale'),
     clearSeed: gl.getUniformLocation(prog, 'uClearSeed'),
-    clearActive: gl.getUniformLocation(prog, 'uClearActive')
+    clearActive: gl.getUniformLocation(prog, 'uClearActive'),
+    revealOrigin: gl.getUniformLocation(prog, 'uRevealOrigin'),
+    revealTime: gl.getUniformLocation(prog, 'uRevealTime')
   }
   program = prog
 
@@ -383,9 +427,16 @@ function updateCubeMask() {
   clearCenter.x = cx / hostRect.width
   // 着色器里的 UV y 轴向上（gl_FragCoord 原点在左下），这里翻转
   clearCenter.y = 1 - cy / hostRect.height
-  clearScale.x = (unit * 5) / hostRect.width
-  clearScale.y = (unit * 5.4) / hostRect.height
+  // 基准半径 4.4 / 4.5 格宽：完整包住自转 + 最大磁吸倾斜（实测包围盒最远约 200px）后的立方体轮廓，
+  // 又比旧值（5 / 5.4）收紧，保证立方体下方有方块可被扫描波前点亮
+  clearScale.x = (unit * 4.4) / hostRect.width
+  clearScale.y = (unit * 4.5) / hostRect.height
   clearActive = 1
+
+  // 传导波前从立方体视觉底边（根节点中心向下约 2.5 格宽）起算，作色时贴着立方体下方出现
+  const originPxY = cubeRect.top + cubeRect.height / 2 - hostRect.top + unit * 2.5
+  revealOrigin.x = cx / hostRect.width
+  revealOrigin.y = 1 - originPxY / hostRect.height
 }
 
 function resize() {
@@ -423,6 +474,15 @@ function render() {
   gl.uniform2f(uniforms.clearCenter, clearCenter.x, clearCenter.y)
   gl.uniform2f(uniforms.clearScale, clearScale.x, clearScale.y)
   gl.uniform1f(uniforms.clearSeed, clearSeed)
+  gl.uniform2f(uniforms.revealOrigin, revealOrigin.x, revealOrigin.y)
+
+  // 传导计时：立方体扫描波前到达底部时（handoffAt）背景开始作色；
+  // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白
+  const handoffAt = getHeroScanHandoffAt()
+  const now = performance.now()
+  const revealTime = handoffAt > 0 ? (now - handoffAt) / 1000 : now - mountedAt > 150 ? 60 : -1
+  gl.uniform1f(uniforms.revealTime, revealTime)
+
   gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 
@@ -469,6 +529,7 @@ function onVisibilityChange() {
 onMounted(() => {
   if (!setupGL()) return
 
+  mountedAt = performance.now()
   resize()
   applyThemeColors()
   render()

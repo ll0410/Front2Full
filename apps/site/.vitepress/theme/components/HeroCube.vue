@@ -7,6 +7,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { resolveHeroCellTopic } from '../../data/heroCubeMap'
 import { useHeroPreview } from '../composables/useHeroPreview'
 import { useReadTopics } from '../composables/useReadTopics'
+import {
+  HERO_SCAN_CLEANUP_MS,
+  HERO_SCAN_FIRST_DELAY_MS,
+  HERO_SCAN_STEP_MS,
+  clearHeroScanHandoff,
+  markHeroScanHandoff
+} from '../composables/useHeroScan'
 
 /**
  * 首页 hero 右侧的 3D 立方体（Uiverse polite-dingo-53）。
@@ -87,8 +94,9 @@ const cells = computed(() => {
           y: String(y),
           z: String(z),
           // 初始扫描点亮：斜切波前沿 (1,1,1) 扫过网格，按 s=x+y+z（-3..3）错峰，
-          // 经过网格中心（s=0）约 595ms，两端各约 280 / 910ms
-          scanDelay: `${280 + (x + y + z + 3) * 105}ms`,
+          // 经过网格中心（s=0）约 595ms，两端各约 280 / 910ms；
+          // 时间参数与背景小方块传导共用 useHeroScan 常量，改节奏要两处一起生效
+          scanDelay: `${HERO_SCAN_FIRST_DELAY_MS + (x + y + z + 3) * HERO_SCAN_STEP_MS}ms`,
           faces: FACES.map((face, index) => ({
             key: `${id}#${index}`,
             orient: face.orient,
@@ -662,9 +670,11 @@ onMounted(() => {
   loadReadTopics()
   ready.value = true
   spinOffset.value = randomSpinOffset()
+  // 启动扫描并登记传导时刻：波前到达底部顶点时由背景小方块接力作色
+  markHeroScanHandoff()
   scanTimer = window.setTimeout(() => {
     scanning.value = false
-  }, 1500)
+  }, HERO_SCAN_CLEANUP_MS)
   window.addEventListener('pointermove', onWindowPointerMove)
   document.addEventListener('mouseleave', resetTilt)
   window.addEventListener('pointerdown', unlockAudio)
@@ -681,6 +691,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(scanTimer)
+  clearHeroScanHandoff()
   stopSpin()
   window.removeEventListener('pointermove', onWindowPointerMove)
   document.removeEventListener('mouseleave', resetTilt)
