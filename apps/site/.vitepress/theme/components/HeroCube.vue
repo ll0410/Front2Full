@@ -205,13 +205,15 @@ const readCellIds = computed(() => {
 // 1. 旋转轴取立方体的一条体对角线（局部 (1,1,1) 方向），并让这条对角线竖直对齐画布 Y 轴：
 //    先用 rotateX(-35.264°) rotateZ(45°) 把体对角线转到画布 +Y 方向，再在最外层 rotateY(角度)
 //    绕画布 Y 轴旋转（等价于绕体对角线自转），立方体的两个对角顶点始终落在竖直中线上；
-// 2. 参考视频节奏：原视频约 6s 转一圈，观感偏快后放慢到 6.8s 转一圈（约 52.9°/s）；上下浮动周期 1.5s、振幅约立方体边长的 6%，首帧从最低点起浮；
+// 2. 参考视频节奏：原视频约 6s 转一圈，观感偏快后放慢到 6.8s 转一圈（约 52.9°/s）；上下浮动周期 1.5s、振幅约立方体边长的 6%；
+//    入场 1.2s 变速自转期间不悬浮（停在最低点），旋转减速回到常速后才开始上下浮动；
 // 3. 用单层 transform 驱动，所有小方块共用同一角度与浮动量，避免 CSS 动画 / WAAPI 调速的交接顿挫。
 const SPIN_PERIOD_SEC = 6.8 // 常速：6.8s 一圈
 const BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC
 // 入场节奏：第 0 帧即以峰值速度旋转并保持 0.6s，再用 0.6s 线性减速回到常速（总时长 1.2s）
 const INTRO_SPIN_HOLD_MS = 600
 const INTRO_SPIN_DECEL_MS = 600
+const INTRO_SPIN_MS = INTRO_SPIN_HOLD_MS + INTRO_SPIN_DECEL_MS
 const INTRO_SPIN_PEAK_RATE = 4
 // 体对角线对齐画布 Y 轴的预处理角：rotateX(-atan(1/√2) ≈ -35.264°) rotateZ(45°) 把 (1,1,1) 映射到 (0,√3,0)
 const SPIN_DIAG_X_DEG = -35.26438968
@@ -236,8 +238,9 @@ function introSpinRate(elapsed: number) {
 function renderSpin() {
   const el = spinEl.value
   if (!el) return
-  // 余弦从最低点起步，与参考视频首帧一致
-  const floatY = FLOAT_AMP_PX * Math.cos((spinElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
+  // 入场自转（1.2s 变速段）结束后才开始上下悬浮；期间停在最低点，之后余弦从最低点起步
+  const floatElapsed = Math.max(0, spinElapsed - INTRO_SPIN_MS)
+  const floatY = FLOAT_AMP_PX * Math.cos((floatElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
   // 最外层 rotateY 绕画布 Y 轴转；内层固定角把立方体的体对角线对齐到画布 Y 轴
   el.style.transform = `translate3d(0, ${floatY.toFixed(2)}px, 0) rotateY(${spinAngle}deg) rotateX(${SPIN_DIAG_X_DEG}deg) rotateZ(${SPIN_DIAG_Z_DEG}deg)`
 }
@@ -404,6 +407,8 @@ function playDing() {
 
 // 用 pointermove 而非 mouseover：自转与推入会让面片从静止指针下滑过，mouseover 会连环触发推入
 function onPointerMove(event: PointerEvent) {
+  // 立方体在窄屏也会显示并自转，但触屏没有真实 hover：悬停推入与文案联动仍只在桌面视口生效
+  if (!desktopMql?.matches) return
   const face = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
   const key = face?.dataset.key
   if (!key || key === activeKey.value) return
@@ -427,15 +432,10 @@ function onWindowPointerMove(event: PointerEvent) {
   active.value = null
 }
 
-// 视口缩到 <960px 时立方体被 CSS 隐藏、不再产生 pointer 事件，主动复位悬停面，
-// 否则联动总线会残留最后一个面，左侧文案一直停留在专题预览态
+// 立方体在所有视口显示并自转；跨到 <960px 时复位悬停面，
+// 否则联动总线会残留最后一个面，文案一直停留在专题预览态
 function onDesktopQueryChange(event: MediaQueryListEvent) {
-  if (event.matches) {
-    startSpin()
-    return
-  }
-  active.value = null
-  stopSpin()
+  if (!event.matches) active.value = null
 }
 
 // 桌面断点的 MediaQueryList 引用，挂载时创建、卸载时移除监听
@@ -669,11 +669,12 @@ onMounted(() => {
   document.addEventListener('mouseleave', resetTilt)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
-  // 立方体只在 ≥960px 显示：监听跨断点清空联动状态，预取也只在桌面视口做，避免移动端白下载 5MB
+  // 立方体全视口显示：自转一律启动；悬停文案联动与音频预取仍只在桌面视口做，
+  // 避免移动端白下载 5MB（用户点击时再按需 prepareAudio）
   desktopMql = window.matchMedia('(min-width: 960px)')
   desktopMql.addEventListener('change', onDesktopQueryChange)
+  void nextTick(startSpin)
   if (desktopMql.matches) {
-    void nextTick(startSpin)
     window.setTimeout(() => void prepareAudio(), 1500)
   }
 })

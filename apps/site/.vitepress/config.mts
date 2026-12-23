@@ -104,6 +104,20 @@ export default defineConfig({
         `<span class="f2f-hero-back"><span class="f2f-hero-ver">${renderVersionNumber(appVersion)}</span></span>` +
         `</span>`
     }
+    // 主标题 DEV MANUAL 逐字母入场：每个非空格字符包一层 .f2f-letter（内层
+    // .f2f-letter__inner 负责从下往上移入），按出现顺序写 --i 供 CSS 算累加延迟。
+    // 同样做幂等守卫，避免 HMR 重复执行时把已生成的 span 再逐字母拆开。
+    if (hero?.text && typeof hero.text === 'string' && !hero.text.includes('f2f-hero-letters')) {
+      let letterIndex = 0
+      const letters = [...hero.text]
+        .map((ch) => {
+          if (/\s/.test(ch)) return ch
+          const i = letterIndex++
+          return `<span class="f2f-letter" style="--i:${i}"><span class="f2f-letter__inner">${ch}</span></span>`
+        })
+        .join('')
+      hero.text = `<span class="f2f-hero-letters">${letters}</span>`
+    }
   },
   // 新仓库暂无提交历史，git 时间戳不可用；原文更新日期在专题首页标注。
   lastUpdated: false,

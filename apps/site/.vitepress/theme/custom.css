@@ -283,11 +283,11 @@
   background: var(--f2f-hero-back-bg);
   color: var(--f2f-hero-back-fg);
   -webkit-text-fill-color: var(--f2f-hero-back-fg);
-  /* 背面只有版本号，字号按正面 .name 字号（32/48/56 三档）的 0.54 倍派生：
-     版本号行宽约为自身字号的 4em，而 FEAT 正面盒宽约 2.31 个 name em，
-     0.54 × 4 ≈ 2.16em < 2.31em，三档断点下都留有余量且随断点自动放大，
+  /* 背面只有版本号，字号按正面 .name 的流体字号 clamp(24px, 4.5vw, 60px) 的 0.48 倍派生：
+     版本号行宽约为自身字号的 4em，而 FEAT 正面盒宽约 2.3 个 name em，
+     0.48 × 4 ≈ 1.92em < 2.3em，各视口都留有余量且随字号自动缩放，
      不要再写死 px 媒体查询（旧值 15/17/22 是按更长的旧站名 + GitHub 行校准的） */
-  font-size: 0.54em;
+  font-size: 0.48em;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
@@ -394,10 +394,11 @@
 }
 
 /* 背面字号不再按断点写死 px：.f2f-hero-back 用 font-size:0.54em 随 .name 的
-   32/48/56px 三档自动派生（约 17/26/30px），滚动带位移全部用 em，随字号自适应。
+   流体字号 clamp(24px, 4.5vw, 60px) 的 0.48em 自动派生（375/768/1280 实测 11.5/16.6/28.8px），
+   滚动带位移全部用 em，随字号自适应。
    踩坑：旧背面是「GitHub 图标 + GitHub 文字 + 版本号」，15/17/22px 三档是按当时更长的
    站名（Front2Full/F2FULL，正面盒宽约 148px）逐档校准的；站名缩短为 FEAT 后正面盒宽
-   随字数缩到约 2.31em（375/768/1280 下仅约 74/111/130px），旧行在所有断点都溢出，
+   随字数缩到约 2.31em，旧行在所有断点都溢出，
    且 flex 子项自身会被 flex-shrink 压进盒子（getBoundingClientRect 不溢出），但内部
    flex:none 的图标/数字窗口照样溢出，最终被背面 overflow:hidden 裁掉首尾。
    规矩：翻卡正反面共用同一盒宽，站名或背面内容增减后必须重新按实测盒宽校核字号，
@@ -431,15 +432,81 @@
   pointer-events: none;
 }
 
-/* ---------- 导航栏：专题菜单与搜索框互换位置 ---------- */
+/* ---------- 导航栏：专栏入口折叠为按钮，hover / 第二屏向右展开 ---------- */
 
 /* 默认搜索容器 flex-grow: 1 占满左侧，菜单靠右；
-   互换后菜单占据左侧弹性空间，搜索框回到菜单原来的右侧位置 */
+   互换后菜单占据左侧弹性空间，搜索框回到菜单原来的右侧位置。
+   新增的菜单按钮（NavMenuToggle，slot 位于菜单 DOM 之前）同样 order:-1 排在菜单左侧，
+   菜单默认隐藏但保留 flex-grow 占位，展开/收起时搜索框不会左右跳动。 */
+.nav-menu-toggle {
+  display: none;
+}
+
 @media (min-width: 768px) {
+  .VPNavBar .content-body > .nav-menu-toggle {
+    order: -1;
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: var(--vp-nav-height);
+    padding-left: 12px;
+  }
+
   .VPNavBar .content-body > .VPNavBarMenu {
     order: -1;
     flex-grow: 1;
-    padding-left: 12px;
+    padding-left: 4px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    /* 收起时等子项淡出/右移完再隐藏，展开时立即可见 */
+    transition: visibility 0s linear 0.24s;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu {
+    opacity: 1;
+    visibility: visible;
+    transition: visibility 0s linear 0s;
+  }
+
+  /* 菜单项从按钮右侧逐项向右展开：位移 + 淡入，不裁剪下拉面板（clip-path/overflow 会切掉二级菜单） */
+  .VPNavBar .content-body > .VPNavBarMenu .nav-submenu {
+    opacity: 0;
+    transform: translateX(-12px);
+    pointer-events: none;
+    transition:
+      opacity 0.22s ease,
+      transform 0.22s ease;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu:nth-of-type(1) {
+    transition-delay: 0ms;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu:nth-of-type(2) {
+    transition-delay: 35ms;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu:nth-of-type(3) {
+    transition-delay: 70ms;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu:nth-of-type(4) {
+    transition-delay: 105ms;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu:nth-of-type(5) {
+    transition-delay: 140ms;
+  }
+
+  .VPNavBar.columns-menu-open .content-body > .VPNavBarMenu .nav-submenu:nth-of-type(6) {
+    transition-delay: 175ms;
   }
 
   .VPNavBar .content-body > .VPNavBarSearch {
@@ -448,9 +515,41 @@
 }
 
 @media (min-width: 960px) {
-  .VPNavBar .content-body > .VPNavBarMenu {
+  .VPNavBar .content-body > .nav-menu-toggle {
     padding-left: 16px;
   }
+}
+
+/* 菜单按钮：图标式按钮，悬停/展开时高亮 */
+.nav-menu-toggle__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+  transition:
+    color 0.25s,
+    background-color 0.25s,
+    border-color 0.25s;
+}
+
+.nav-menu-toggle:hover .nav-menu-toggle__button,
+.nav-menu-toggle__button:focus-visible,
+.VPNavBar.columns-menu-open .nav-menu-toggle__button {
+  color: var(--vp-c-text-1);
+  background-color: var(--vp-c-default-soft);
+}
+
+.nav-menu-toggle__icon {
+  width: 20px;
+  height: 20px;
+  display: block;
 }
 
 /* 导航栏主题切换按钮已移除：首页点击站点标题切换明暗（见 NavTitleLink.vue）。
@@ -1096,14 +1195,29 @@
   cursor: pointer;
 }
 
-/* 磁吸倾斜层：只承担整体角度偏移，自转仍在 cell 上。
-   立方体中心位于根节点右下角，所以倾斜原点取 100% 100%；
-   角度由组件写入根节点的 --tilt-x / --tilt-y，平滑过渡由 JS 帧插值负责，这里不加 transition */
 .hero-cube-placeholder {
   width: 56px;
   height: 56px;
 }
 
+/* 窄屏 / 矮屏整体等比缩小立方体：只能同步改 --w / --g / perspective，
+   不能对根节点用 transform: scale()（桌面 Chrome 3D 合成下会出现多余方块闪缩） */
+@media (max-width: 640px), (max-height: 620px) {
+  .hero-cube {
+    --w: 44px;
+    --g: 6px;
+    perspective: 440px;
+  }
+
+  .hero-cube-placeholder {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* 磁吸倾斜层：只承担整体角度偏移，自转仍在 cell 上。
+   倾斜原点沿用的 100% 100% 是根节点右下角（不是网格中心，网格中心在根节点盒中心）；
+   角度由组件写入根节点的 --tilt-x / --tilt-y，平滑过渡由 JS 帧插值负责，这里不加 transition */
 .hero-cube__tilt {
   position: absolute;
   inset: 0;
@@ -1331,30 +1445,10 @@
 
 
 
-/* VitePress 给 hero 配图加了 translate(-32px, -32px) 的视觉补偿，会把立方体网格整体抬高
-   约 30px、越过标题顶部；这里去掉补偿，让网格顶部与 hero 文案顶部对齐 */
-@media (min-width: 960px) {
-  #VPContent .VPHero.has-image .image-container {
-    transform: none;
-  }
-}
-
-/* 立方体只占桌面端的 hero 右侧栏；小屏隐藏它，并撤销 has-image 带来的文案居中，
-   保持首页原有的左对齐排版 */
-@media (max-width: 959px) {
-  #VPContent .VPHero.has-image .image {
-    display: none;
-  }
-
-  #VPContent .VPHero.has-image .container {
-    text-align: left;
-  }
-
-  #VPContent .VPHero.has-image .name,
-  #VPContent .VPHero.has-image .text,
-  #VPContent .VPHero.has-image .tagline {
-    margin: 0;
-  }
+/* VitePress 给 hero 配图加了 translate(-32px, -32px) 的视觉补偿，上下布局下不需要，
+   全部视口去掉补偿，由 flex 居中直接对齐网格中心 */
+#VPContent .VPHero.has-image .image-container {
+  transform: none;
 }
 
 /* ---------- 首页两屏布局与背景动画层 ----------
@@ -1400,53 +1494,65 @@
   );
 }
 
+/* 第一屏改为上下布局：文案居中在上、3D 立方体居中在下，整体在首屏内垂直居中。
+   所有视口一致，立方体不再在 <960px 隐藏（窄屏通过缩小 --w/--g/perspective 适配）。 */
 #VPContent .VPHome .VPHero {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   box-sizing: border-box;
   height: 100vh;
   height: 100svh;
-  padding-bottom: clamp(40px, 8vh, 88px);
+  padding-top: calc(var(--vp-nav-height) + 16px);
+  padding-bottom: clamp(16px, 4vh, 40px);
 }
 
 #VPContent .VPHome .VPHero .container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 3vh, 32px);
   width: 100%;
 }
 
-@media (min-width: 960px) {
-  /* 仅桌面端是横向 flex：align-items 控制纵向，把文案与立方体一起压到底部；
-     移动端 container 是纵向 flex，若继承 flex-end 会把 .main 挤到右侧（文字块右贴边） */
-  #VPContent .VPHome .VPHero .container {
-    align-items: flex-end;
-  }
+#VPContent .VPHome .VPHero .main {
+  flex: 0 1 auto;
+  align-self: center;
+  width: 100%;
+  max-width: 100%;
+  text-align: center;
+}
 
-  /* 加宽文案容器，把右侧立方体栏整体推得更靠右；在父 .container 内垂直居中。
-     上限 736px；同时用 100% - 304px 给立方体栏保留 304px（立方体视觉网格宽约 285px），
-     避免 960~1100px 窄桌面下立方体与 .image-bg 溢出右侧产生横向滚动条 */
-  #VPContent .VPHome .VPHero .main {
-    max-width: min(736px, calc(100% - 304px));
-    align-self: center;
-  }
+#VPContent .VPHome .VPHero .image {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  order: 2;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+}
 
-  #VPContent .VPHome .VPHero .image {
-    display: flex;
-    align-items: flex-end;
-    min-height: 0;
-  }
+/* 单元格自带 --p 半格位移，网格中心即根节点盒中心，flex 居中就能让立方体视觉中心落在
+   容器中心；容器尺寸只负责给视觉溢出预留空间（overflow 可见） */
+#VPContent .VPHome .VPHero .image-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300px;
+  height: 300px;
+  padding: 0;
+  transform: none;
+}
 
-  /* 立方体视觉网格以根节点为中心向四周溢出（实测单侧最多约 106px，悬停推入再 +44px），
-     给盒子固定 280px 高度，保证网格整体沉底后仍在首屏内；
-     右对齐父容器：根节点靠右贴 flex-end，padding-right 预留视觉溢出量，
-     保证网格不越出视口；窄桌面（栏宽 < ~313px）时 padding 退化为 50%-22 保持居中不左移
-     （22px 为根节点 --w 44px 的一半） */
+@media (max-width: 640px), (max-height: 620px) {
   #VPContent .VPHome .VPHero .image-container {
-    align-items: center;
-    justify-content: flex-end;
-    height: 280px;
-    padding-right: min(132px, calc(50% - 22px));
+    width: 244px;
+    height: 244px;
   }
 }
 
@@ -1471,12 +1577,13 @@
    注意：插槽内容由 HeroTopicInfo.vue 渲染，VPHero.vue 的 <style scoped>（heading flex、
    name/text/tagline 的字号行高 margin、clip 渐变裁剪等）不会作用到插槽内 DOM，
    因此这里在 .hero-info 命名空间内等价补齐一份默认排版，数值与 VitePress 1.6.4 VPHero 一致；
-   专题预览态（.hero-info--preview）只在 ≥960px 覆盖，因为立方体在 <960px 隐藏且状态会被清空。 */
+   预览态规则不再按媒体查询包裹：全视口都是上下居中布局，但悬停进入预览由 HeroCube 的
+   桌面视口门控（min-width: 960px）决定，窄屏只保留默认文案。 */
 
 /* 双层叠放：默认层与预览层同占一个 grid 单元；stack 高度只由常驻在流内的默认层定义，
    预览层绝对定位填满 stack、不参与 grid 行高计算——即使预览三行内容高于默认层
    （宽视口下 56px 双行标题 + 22px 三行描述 + 12px 双间距，实测 1920 达 279px），
-   也只在 hero 下方留白区内溢出，hover 切换永不顶动 .home-columns 与右侧立方体。
+   也只在 hero 下方留白区内溢出，hover 切换永不顶动 .home-columns 与下方立方体。
    历史上曾靠「行高取两层最大值 + 预览内容恰好 ≤276」隐式保证零跳动，间距调到 12px
    后在 ≥1600 视口被突破（stack 278/279、专栏区下移 2~3px），故改为结构性隔离。 */
 .hero-info-stack {
@@ -1566,160 +1673,227 @@
   }
 }
 
-/* ---- 默认态基础排版：镜像 VPHero scoped（<640px 档） ---- */
+/* ---- 默认态基础排版：居中上下布局，字号用 clamp 流体适配各视口 ----
+   文案区域与导航 LOGO 文字 FEAT（.VPNavBarTitle .title > span + NavBrandCanvas）
+   保持同一套品牌字形：font-family 用 --vp-font-family-base、font-weight 600、
+   letter-spacing normal、加 0.05em currentColor 描边（导航 span 是 20px + 1px 描边 ≈ 0.05em，
+   Canvas 同款笔画，等比放大后大字号也能得到与 LOGO 一致的加粗效果），
+   标题不再用 700 + 负字距，否则大字号下会比 LOGO 更粗更挤。
+   name（FEAT 翻卡）与 text（DEV MANUAL 主标题）字号分开：
+   - name：clamp(24px, 4.5vw, 60px)，作为翻卡站点名比主标题小一档；
+   - text：clamp(36px, 9vw, 112px)，首屏主视觉加粗加大，全大写 9 字母 + 1 空格在 375px 也能单行；
+   - tagline：clamp(14px, 1.6vw, 22px)，随 vw 缓慢放大，小屏允许自然换行 */
+#VPContent .VPHero .hero-info {
+  font-family: var(--vp-font-family-base);
+  text-align: center;
+}
+
 #VPContent .VPHero .hero-info .heading {
   display: flex;
   flex-direction: column;
+  align-items: center;
   margin: 0;
 }
 
 #VPContent .VPHero .hero-info .name,
 #VPContent .VPHero .hero-info .text {
   width: fit-content;
-  max-width: 392px;
+  max-width: 100%;
   margin: 0 auto;
-  letter-spacing: -0.4px;
-  line-height: 40px;
-  font-size: 32px;
-  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.08;
+  font-weight: 600;
   white-space: pre-wrap;
 }
 
+/* 只给默认态正面平台名与主标题描边：不能挂 .name（会继承进背面版本号），
+   也不能用未限定的 .text（会命中预览态描述，小字号描边过粗）。
+   LOGO 文字是 20px 字号 + 1px 描边（≈0.05em），这里用 0.05em 随字号等比放大，
+   大字号下才和 LOGO 一样明显加粗（固定 1px 在 60/112px 下几乎看不出来）。 */
+#VPContent .VPHero .hero-info--default .text,
+#VPContent .VPHero .name .f2f-hero-front {
+  -webkit-text-stroke: 0.05em currentColor;
+}
+
+#VPContent .VPHero .hero-info .name {
+  font-size: clamp(24px, 4.5vw, 60px);
+}
+
+#VPContent .VPHero .hero-info .text {
+  font-size: clamp(36px, 9vw, 112px);
+}
+
+/* ---- DEV MANUAL 逐字母自下而上入场 ----
+   config.mts 把每个字母包成 .f2f-letter > .f2f-letter__inner，并写入 --i（空格不编号）。
+   外层 inline-block + overflow:hidden 作为遮罩（line-height 1.08 的行盒留白足够容纳
+   0.05em 描边，不会切字）；内层从 translateY(110%) 升到 0。
+   节奏按字母位置变化（总时长 --f2f-letter-total 暂定 0.9s）：
+   - 时机：延迟随索引递增，步进 = 总时长 / 36（0.9s 下为 0.025s，D 0s 起、L 0.2s 起），
+     时长 = 总时长 − 延迟（0.9s→0.7s），9 个字母结束时刻完全一致（均 900ms 同时缓动停住）；
+     步进不用更大值：延迟越靠后、时长越短、末位字母速度越快，容易显得跳；
+   - 节奏：用 linear() 逐位铺曲线（先按中等斜率 cubic-bezier 采样，前段从 D 到 L 逐渐由陡变平），
+     并在 80% 处切到直线段直至 100%：最后 20% 时长只走剩余约 1.4%~6% 的距离，
+     且全程速率恒定（很慢的匀速滑行，避免 ease-out 末段速度趋零被看成提前停住、或收尾时的顿挫）。
+     初版用 (0.12,0.9,0.24,1) 起（起点斜率 7.5）会瞬间弹起后长尾蠕动，观感发跳；
+   - 空格不是元素，不参与 nth-child 计数，9 个 .f2f-letter 依次就是 1..9。 */
+#VPContent .VPHero .hero-info .text .f2f-hero-letters {
+  display: inline-block;
+  white-space: pre;
+}
+
+#VPContent .VPHero .hero-info .text .f2f-letter {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+#VPContent .VPHero .hero-info .text .f2f-letter__inner {
+  --f2f-letter-total: 0.9s;
+  --f2f-letter-delay: calc(var(--f2f-letter-total) * var(--i, 0) / 36);
+  --f2f-letter-ease: linear(0, 0.0533 5%, 0.1089 10%, 0.1669 15%, 0.2273 20%, 0.3547 30%, 0.4885 40%, 0.6237 50%, 0.7512 60%, 0.8597 70%, 0.9393 80%, 1);
+  display: inline-block;
+  transform: translate3d(0, 110%, 0);
+  /* 提前提升为合成层：逐帧只改合成变换、不重新栅格化文字，
+     否则 inline-block 文字的亚像素行位会在每帧被重新取整，看起来像整字抖动 */
+  will-change: transform;
+  animation: f2f-letter-rise calc(var(--f2f-letter-total) - var(--f2f-letter-delay))
+    var(--f2f-letter-ease) both;
+  animation-delay: var(--f2f-letter-delay);
+}
+
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(1) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.1449 5%, 0.2783 10%, 0.3984 15%, 0.5042 20%, 0.6737 30%, 0.7940 40%, 0.8762 50%, 0.9308 60%, 0.9657 70%, 0.9864 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(2) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.1261 5%, 0.2459 10%, 0.3578 15%, 0.4603 20%, 0.6333 30%, 0.7632 40%, 0.8556 50%, 0.9185 60%, 0.9593 70%, 0.9838 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(3) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.1101 5%, 0.2171 10%, 0.3197 15%, 0.4165 20%, 0.5881 30%, 0.7257 40%, 0.8289 50%, 0.9018 60%, 0.9503 70%, 0.9801 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(4) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.0967 5%, 0.1923 10%, 0.2858 15%, 0.3762 20%, 0.5434 30%, 0.6858 40%, 0.7988 50%, 0.8823 60%, 0.9397 70%, 0.9756 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(5) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.0853 5%, 0.1708 10%, 0.2558 15%, 0.3396 20%, 0.5000 30%, 0.6443 40%, 0.7655 50%, 0.8597 60%, 0.9269 70%, 0.9701 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(6) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.0756 5%, 0.1521 10%, 0.2291 15%, 0.3063 20%, 0.4585 30%, 0.6020 40%, 0.7294 50%, 0.8338 60%, 0.9117 70%, 0.9633 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(7) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.0698 5%, 0.1409 10%, 0.2130 15%, 0.2860 20%, 0.4321 30%, 0.5738 40%, 0.7039 50%, 0.8146 60%, 0.8999 70%, 0.9579 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(8) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.0621 5%, 0.1259 10%, 0.1916 15%, 0.2588 20%, 0.3965 30%, 0.5354 40%, 0.6687 50%, 0.7875 60%, 0.8832 70%, 0.9503 80%, 1);
+}
+#VPContent .VPHero .hero-info .text .f2f-letter:nth-child(9) .f2f-letter__inner {
+  --f2f-letter-ease: linear(0, 0.0533 5%, 0.1089 10%, 0.1669 15%, 0.2273 20%, 0.3547 30%, 0.4885 40%, 0.6237 50%, 0.7512 60%, 0.8597 70%, 0.9393 80%, 1);
+}
+
+@keyframes f2f-letter-rise {
+  from {
+    transform: translate3d(0, 110%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #VPContent .VPHero .hero-info .text .f2f-letter__inner {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+}
+
 #VPContent .VPHero .hero-info .tagline {
-  max-width: 392px;
-  margin: 0 auto;
-  padding-top: 8px;
-  line-height: 28px;
-  font-size: 18px;
+  max-width: min(100%, 52em);
+  margin: clamp(8px, 1.4vh, 16px) auto 0;
+  padding-top: 0;
+  line-height: 1.5;
+  font-size: clamp(14px, 1.6vw, 22px);
   font-weight: 500;
   white-space: pre-wrap;
   color: var(--vp-c-text-2);
 }
 
-@media (min-width: 640px) {
-  #VPContent .VPHero .hero-info .name,
-  #VPContent .VPHero .hero-info .text {
-    max-width: 576px;
-    line-height: 56px;
-    font-size: 48px;
-  }
-
-  #VPContent .VPHero .hero-info .tagline {
-    max-width: 576px;
-    padding-top: 12px;
-    line-height: 32px;
-    font-size: 20px;
-  }
+/* ---- 专题预览态（仅 ≥960px 桌面端可达；立方体在窄屏仍显示并自转，但不联动预览）----
+   设计原则：延续默认 Hero 的三行视觉层级并同样居中排列。
+   - 标题：青柠纸片按行克隆，字号 clamp(28px, 4vw, 56px) 随视口适配，
+     外层 .hero-info__title-clip 负责 2 行硬裁切；
+   - 描述：对应默认 .text 的长句收敛版，clamp(15px, 1.5vw, 20px)，最多 3 行截断；
+   - meta：对应默认 .tagline 角色，clamp(14px, 1.1vw, 17px)。
+   关键 1：三行都不设固定 min-height，短内容自然收高；页面级零跳动由双层 grid 兜底
+   （默认层定义 stack 高度，预览层绝对定位不撑行）。
+   关键 2：标题不能用块级盒子做 2 行 clamp 底色，必须 inline + box-decoration-break:clone。 */
+#VPContent .VPHero .hero-info.hero-info--preview .heading {
+  align-items: center;
 }
 
-@media (min-width: 960px) {
-  #VPContent .VPHero .hero-info .name,
-  #VPContent .VPHero .hero-info .text {
-    margin: 0;
-    line-height: 64px;
-    font-size: 56px;
-  }
-
-  #VPContent .VPHero .hero-info .tagline {
-    margin: 0;
-    line-height: 36px;
-    font-size: 24px;
-  }
+/* 标题裁切包裹：font-size / line-height 必须与内层标题完全一致，
+   否则 block 包裹层的匿名 strut 会继承 16px 行盒度量把行高撑大（单行下方出现空洞） */
+#VPContent .VPHero .hero-info.hero-info--preview .hero-info__title-clip {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  font-size: clamp(28px, 4vw, 56px);
+  line-height: 1.14;
+  max-height: 2.28em;
+  overflow: hidden;
 }
 
-/* ≤959px 撤销 has-image 的居中（与上方立方体隐藏块同一左对齐口径）。
-   选择器多加 .has-image 提升特异性，压过基础档的 margin: 0 auto */
-@media (max-width: 959px) {
-  #VPContent .VPHero.has-image .hero-info .name,
-  #VPContent .VPHero.has-image .hero-info .text,
-  #VPContent .VPHero.has-image .hero-info .tagline {
-    margin: 0;
-  }
+/* 标题本体：选择器保留 #VPContent + .hero-info.hero-info--preview + .name.clip 的特异性
+   （1 个 id + 5 个 class），压过 custom.css 前文 #VPContent .VPHero .name 的翻卡基座样式；
+   display 必须是 inline，box-decoration-break:clone 才会让每个行片段各自带底色与内边距 */
+#VPContent .VPHero .hero-info.hero-info--preview .name.clip {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: -0.02em;
+  padding: 0 6px;
+  white-space: normal;
+  background: #c8f560;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: #17210d;
+  color: #17210d;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
-/* ---- 专题预览态（仅 ≥960px 桌面端可达；立方体在 <960px 隐藏且状态会被清空）----
-   设计原则：尽可能 1:1 还原默认 Hero 的三行视觉，而不是另起一套「小卡片」字号。
-   - 标题：字号 / 行高 / 字重 / 字距直接沿用上方默认镜像（≥960 为 56/64/700/-0.4px），
-     配色复刻 Hero name 翻卡正面 .f2f-hero-front 的青柠纸片（#c8f560 底 + #17210d 字，
-     明暗主题一致的硬编码品牌色）。标题是 inline 元素 + box-decoration-break:clone，
-     折成几行就出现几片各自 hug 文字的芯片；外层 .hero-info__title-clip 负责 2 行硬裁切；
-   - 描述：对应默认 .text 的「第二行大标题」角色，改用 text-1 亮色 + 600 字重，
-     仅因专题描述是长句而把字号收敛到 clamp(18–22px)，最多 3 行截断；
-   - meta：对应默认 .tagline 角色，用 text-2 与 clamp(17–18px) 的 tagline 邻近字号。
-   关键 1：三行都不设固定 min-height，短内容自然收高，避免标题 / 描述下方留出整行空洞
-   （最早一版标题固定 2 行高、描述固定 3 行高，是 hover 时标题与描述间距过大的根因）。
-   关键 2：标题不能用「块级盒子 + 整块青柠底」做 2 行 clamp——长标题第二行只有几个字时
-   会留下一条横跨 576px 的空白绿条；必须让底色随每一行的行盒克隆（inline + clone）。
-   页面级零跳动仍由双层 grid 兜底：默认层恒高 276px，预览态最坏高度（2 行标题 128 +
-   4 + 3 行描述 99 + 12 + 1 行 meta 28 ≈ 271）小于 276，stack 高度不增长（CDP 实测）。 */
-@media (min-width: 960px) {
-  /* 标题裁切包裹：block 化并把高度锁在 2 个行高（2 × 64px），未来出现超长标题时硬裁切，
-     不允许预览态撑高 stack 顶动下方卡片；当前 23 个专题标题最长 13.7em，均不触发裁切。
-     必写 font-size:56px：block 包裹层会生成一个继承外层 16px 的匿名 strut，若 strut 是
-     16px 而内层 .name 是 56px，两者按各自字体度量对齐基线，行盒会从 64px 被撑到 79px
-     （单行标题下方白多 15px 空洞；双行标题步进 79px、第二行被 128px 裁切且与描述重叠）。
-     包裹层字号 / 行高与 .name 完全一致后，strut 与标题同度量，行盒步进严格回到 64px。 */
-  #VPContent .VPHero .hero-info.hero-info--preview .hero-info__title-clip {
-    display: block;
-    max-width: 576px;
-    font-size: 56px;
-    line-height: 64px;
-    max-height: 128px;
-    overflow: hidden;
-  }
-
-  /* 标题本体：与默认 Hero name 同款青柠纸片，按行克隆。
-     选择器保留 #VPContent + .hero-info.hero-info--preview + .name.clip 的特异性
-     （1 个 id + 5 个 class），压过 custom.css 前文 #VPContent .VPHero .name
-     的透明底 / 墨绿 -webkit-text-fill-color 翻卡基座样式。
-     注意 display 必须是 inline（不能是 -webkit-box / inline-block），
-     box-decoration-break:clone 才会让每个行片段各自带底色与内边距。 */
-  #VPContent .VPHero .hero-info.hero-info--preview .name.clip {
-    display: inline;
-    margin: 0;
-    padding: 0 6px;
-    white-space: normal;
-    background: #c8f560;
-    -webkit-background-clip: border-box;
-    background-clip: border-box;
-    -webkit-text-fill-color: #17210d;
-    color: #17210d;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-  }
-
-  /* 描述：hero 第二行（.text）的长文收敛版；与标题同处 h1.heading，
-     margin-top 与下方 .tagline 的 12px 保持同一垂直节奏（标题→描述 = 描述→meta = 12px） */
-  #VPContent .VPHero .hero-info.hero-info--preview .text {
-    display: -webkit-box;
-    width: 100%;
-    max-width: 576px;
-    margin: 12px 0 0;
-    overflow: hidden;
-    font-size: clamp(18px, 1.5vw, 22px);
-    font-weight: 600;
-    line-height: 1.5;
-    letter-spacing: 0;
-    white-space: normal;
-    color: var(--vp-c-text-1);
-    -webkit-text-fill-color: var(--vp-c-text-1);
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-
-  /* meta：hero 第三行 tagline 角色；比默认 24px 略收敛，承载「x 个部分 · xx 篇文章」 */
-  #VPContent .VPHero .hero-info.hero-info--preview .tagline {
-    max-width: 576px;
-    margin: 12px 0 0;
-    padding-top: 0;
-    font-size: clamp(17px, 1.1vw, 18px);
-    font-weight: 500;
-    line-height: 1.55;
-    letter-spacing: 0;
-    color: var(--vp-c-text-2);
-  }
+/* 描述：长文收敛版；标题→描述 = 描述→meta = 12px 的垂直节奏，居中并限制最大宽度 */
+#VPContent .VPHero .hero-info.hero-info--preview .text {
+  display: -webkit-box;
+  width: 100%;
+  max-width: min(100%, 760px);
+  margin: 12px auto 0;
+  overflow: hidden;
+  font-size: clamp(15px, 1.5vw, 20px);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+  white-space: normal;
+  color: var(--vp-c-text-1);
+  -webkit-text-fill-color: var(--vp-c-text-1);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
+
+/* meta：承载「x 个部分 · xx 篇文章」，居中 */
+#VPContent .VPHero .hero-info.hero-info--preview .tagline {
+  max-width: min(100%, 760px);
+  margin: 12px auto 0;
+  padding-top: 0;
+  font-size: clamp(14px, 1.1vw, 17px);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0;
+  color: var(--vp-c-text-2);
+}
+
+/* 宽屏默认态翻卡背面版式仍以 name 字号为基准（见 hero-cube.md 14.4） */
 
 /* ---------- 首页版心与顶部导航栏内容宽度对齐 ----------
    导航栏内容盒口径（VitePress 1.6.4）：≥768px 时 .VPNavBar .wrapper 左右各留 32px，

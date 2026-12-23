@@ -4,7 +4,8 @@
  *
  * 两种状态：
  * 1. 默认态：逐字复刻 VPHero 的 h1.heading > span.name.clip(v-html) + span.text 与 p.tagline，
- *    其中 hero.name 已在 config.mts transformPageData 中被加工成翻卡 HTML，必须用 v-html；
+ *    其中 hero.name 与 hero.text 均已在 config.mts transformPageData 中被加工成
+ *    翻卡 / 逐字母 HTML，两处都必须用 v-html；
  * 2. 专题预览态：Hover 立方体某个面时，显示该面映射专题的标题 / 描述 / 卡片 meta。
  *
  * 结构上用「双层叠放」而不是单块 + out-in 重建：
@@ -42,7 +43,7 @@ const topicKey = computed(() => activeTopic.value?.key ?? '')
     <div class="hero-info hero-info--default">
       <h1 class="heading">
         <span class="name clip" v-html="heroName" />
-        <span class="text hero-info__default-text">{{ heroText }}</span>
+        <span class="text hero-info__default-text" v-html="heroText" />
       </h1>
       <p class="tagline hero-info__default-tagline">{{ heroTagline }}</p>
     </div>

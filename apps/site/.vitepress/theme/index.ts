@@ -4,6 +4,7 @@ import { Button, Input, Select, Dialog } from '@vcl/components'
 import DocBreadcrumb from './components/DocBreadcrumb.vue'
 import NavGameEntry from './components/NavGameEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
+import NavMenuToggle from './components/NavMenuToggle.vue'
 import NavTitleLink from './components/NavTitleLink.vue'
 import NavBrandCanvas from './components/NavBrandCanvas.vue'
 import HomeColumns from './components/HomeColumns.vue'
@@ -24,6 +25,8 @@ export default {
     h(DefaultTheme.Layout, null, {
       'doc-before': () => h(DocBreadcrumb),
       'nav-bar-title-after': () => h(NavBrandCanvas),
+      // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单
+      'nav-bar-content-before': () => h(NavMenuToggle),
       // 挂在布局末尾的纯行为组件：游戏入口、首页标题点击切换主题、专题阅读停留计时
       'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink), h(ReadTracker)],
       // 首页第一屏的背景动画层（仅首页渲染 VPHome）

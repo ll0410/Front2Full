@@ -3,7 +3,7 @@ layout: home
 
 hero:
   name: FEAT
-  text: Development Manual
+  text: DEV MANUAL
   tagline:  Frontend Evolution & Agentic Transition
 ---
 
