@@ -1824,13 +1824,6 @@ html.nav-revealed #app .VPNavBar.home {
     transform: none;
     will-change: auto;
   }
-
-  #VPContent .VPHero .hero-info .hero-info__default-tagline {
-    animation: none;
-    transform: none;
-    opacity: 1;
-    will-change: auto;
-  }
 }
 
 #VPContent .VPHero .hero-info .tagline {
@@ -1844,9 +1837,169 @@ html.nav-revealed #app .VPNavBar.home {
   color: var(--vp-c-text-2);
 }
 
-/* 默认态 tagline 四个单词的首字母用主题色（品牌青柠，浅色自动压深保证可读） */
+/* 默认态 tagline 四个单词的首字母：初始与其余文字同色，按从左到右顺序以故障风
+   左右抖动 / 闪缩 + 颜色闪烁过渡到主题色（品牌青柠，浅色自动压深保证可读）。
+   基态即主题色（关闭动画 / 减弱动态时直接显示终态）；动画用 both 让延迟前（backwards）
+   停在 0% 的默认色，结束后（forwards）停在 100% 的主题色。 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word {
+  /* 首字母为 inline-block 才能变换；整词不折行，避免窄屏断成「F / rontend」 */
+  white-space: nowrap;
+}
+
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial {
+  --f2f-tagline-initial-delay: calc(0.34s + var(--i, 0) * 0.2s);
+  /* 配色只保留两种：主题青柠 + 文字默认色（偏位主色层 / 默认色重影层）；
+     故障期把默认色向白色提亮一档，让重影更清晰（不做发光，只保留硬边错位） */
+  --f2f-tagline-default-bright: color-mix(in srgb, var(--vp-c-text-2) 60%, #ffffff);
+  --f2f-tagline-split:
+    -0.1em 0 0 var(--vp-c-brand-1),
+    0.1em 0 0 var(--f2f-tagline-default-bright);
+  position: relative;
+  display: inline-block;
   color: var(--vp-c-brand-1);
+  transform-origin: center;
+  will-change: transform;
+  animation: f2f-tagline-initial-glitch 0.3s linear var(--f2f-tagline-initial-delay) both;
+}
+
+/* 错位重影层：复制首字母为主题青柠 / 文字默认色两层，随故障节奏左右错位并裁切出横向撕裂片段；
+   静止终态与延迟前均为 opacity:0，不参与布局也不拦截指针 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::before,
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::after {
+  content: attr(data-char);
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: none;
+  will-change: transform, clip-path, opacity;
+  animation: f2f-tagline-initial-rgb 0.3s linear var(--f2f-tagline-initial-delay) both;
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::before {
+  --rgb-dir: -1;
+  color: var(--vp-c-brand-1);
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::after {
+  --rgb-dir: 1;
+  color: var(--f2f-tagline-default-bright);
+}
+
+/* 关键帧在相邻百分比之间做硬切（无插值），模拟故障闪烁的左右跳位、斜切、横向压缩与
+   双色错位分离（无发光）；末段收回位移与错位，停回纯主题色 */
+@keyframes f2f-tagline-initial-glitch {
+  0%,
+  8% {
+    color: var(--vp-c-text-2);
+    text-shadow: none;
+    transform: translate3d(0, 0, 0) skewX(0deg) scaleX(1);
+  }
+  8.01%,
+  16% {
+    color: var(--vp-c-brand-1);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(-0.34em, 0, 0) skewX(-14deg) scaleX(1.1);
+  }
+  16.01%,
+  24% {
+    color: var(--f2f-tagline-default-bright);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(0.32em, 0, 0) skewX(12deg) scaleX(0.86);
+  }
+  24.01%,
+  32% {
+    color: var(--vp-c-brand-1);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(-0.26em, 0, 0) skewX(0deg) scaleX(1.12);
+  }
+  32.01%,
+  41% {
+    color: var(--vp-c-brand-1);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(0.24em, 0, 0) skewX(-9deg) scaleX(1);
+  }
+  41.01%,
+  51% {
+    color: var(--f2f-tagline-default-bright);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(-0.18em, 0, 0) skewX(8deg) scaleX(0.9);
+  }
+  51.01%,
+  61% {
+    color: var(--vp-c-brand-1);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(0.15em, 0, 0) skewX(-5deg) scaleX(1);
+  }
+  61.01%,
+  74% {
+    color: var(--vp-c-brand-1);
+    text-shadow: var(--f2f-tagline-split);
+    transform: translate3d(-0.08em, 0, 0) skewX(2.5deg) scaleX(1);
+  }
+  74.01%,
+  100% {
+    color: var(--vp-c-brand-1);
+    text-shadow: none;
+    transform: translate3d(0, 0, 0) skewX(0deg) scaleX(1);
+  }
+}
+
+@keyframes f2f-tagline-initial-rgb {
+  0%,
+  7% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(0 0 0 0);
+  }
+  7.01%,
+  16% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--rgb-dir) * 0.18em), -0.06em, 0);
+    clip-path: inset(0 0 68% 0);
+  }
+  16.01%,
+  24% {
+    opacity: 0.9;
+    transform: translate3d(calc(var(--rgb-dir) * 0.26em), 0.05em, 0);
+    clip-path: inset(22% 0 46% 0);
+  }
+  24.01%,
+  33% {
+    opacity: 1;
+    transform: translate3d(calc(var(--rgb-dir) * -0.2em), 0, 0);
+    clip-path: inset(48% 0 16% 0);
+  }
+  33.01%,
+  42% {
+    opacity: 0.9;
+    transform: translate3d(calc(var(--rgb-dir) * 0.22em), 0.08em, 0);
+    clip-path: inset(10% 0 76% 0);
+  }
+  42.01%,
+  52% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--rgb-dir) * 0.16em), -0.05em, 0);
+    clip-path: inset(64% 0 8% 0);
+  }
+  52.01%,
+  62% {
+    opacity: 0.9;
+    transform: translate3d(calc(var(--rgb-dir) * -0.13em), 0.04em, 0);
+    clip-path: inset(28% 0 54% 0);
+  }
+  62.01%,
+  74% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--rgb-dir) * 0.14em), 0, 0);
+    clip-path: inset(0 0 78% 0);
+  }
+  74.01%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(0 0 0 0);
+  }
 }
 
 /* 默认态 tagline 缓动上移淡入：与主标题逐字母入场（0.9s 内）同步收尾。
@@ -1865,6 +2018,28 @@ html.nav-revealed #app .VPNavBar.home {
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 减弱动态必须写在 tagline 基础规则之后（同特异性后者胜出），否则会被上面的 animation 覆盖 */
+@media (prefers-reduced-motion: reduce) {
+  #VPContent .VPHero .hero-info .hero-info__default-tagline {
+    animation: none;
+    transform: none;
+    opacity: 1;
+    will-change: auto;
+  }
+
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::before,
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::after {
+    animation: none;
+    opacity: 0;
   }
 }
 

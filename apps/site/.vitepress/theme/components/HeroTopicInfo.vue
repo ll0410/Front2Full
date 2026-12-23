@@ -34,14 +34,18 @@ const heroTagline = computed(() => hero.value.tagline ?? '')
 
 // 默认态 tagline 拆成「首字母 + 其余」片段：四个单词的首字母单独着色为主题色，
 // 空白原样保留；`&` 等非字母片段不拆首字母。
-const taglineParts = computed(() =>
-  heroTagline.value.split(/(\s+)/).map((part) => {
-    if (!part || /^\s+$/.test(part)) return { initial: '', rest: part }
+// initialIndex 为首字母从左到右的序号，供 CSS 错峰（--i）依次作色。
+const taglineParts = computed(() => {
+  let initialIndex = 0
+  return heroTagline.value.split(/(\s+)/).map((part) => {
+    if (!part || /^\s+$/.test(part)) return { initial: '', rest: part, initialIndex: -1 }
     const first = part[0]
     const isWord = /[A-Za-z]/.test(first)
-    return isWord ? { initial: first, rest: part.slice(1) } : { initial: '', rest: part }
+    return isWord
+      ? { initial: first, rest: part.slice(1), initialIndex: initialIndex++ }
+      : { initial: '', rest: part, initialIndex: -1 }
   })
-)
+})
 
 // 同一个专题的不同面之间移动时 key 不变，不会重播内部淡入淡出
 const topicKey = computed(() => activeTopic.value?.key ?? '')
@@ -52,7 +56,7 @@ const topicKey = computed(() => activeTopic.value?.key ?? '')
     <div class="hero-info-layers">
       <!-- 默认态层：常驻挂载；tagline 在 DEV MANUAL 上方 -->
       <div class="hero-info hero-info--default">
-        <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.initial" class="f2f-tagline-initial">{{ part.initial }}</span>{{ part.rest }}</template></p>
+        <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.initial" class="f2f-tagline-word"><span class="f2f-tagline-initial" :data-char="part.initial" :style="{ '--i': part.initialIndex }">{{ part.initial }}</span>{{ part.rest }}</span><template v-else>{{ part.rest }}</template></template></p>
         <h1 class="heading">
           <span class="text hero-info__default-text" v-html="heroText" />
         </h1>
