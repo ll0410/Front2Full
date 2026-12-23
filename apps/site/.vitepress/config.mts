@@ -20,14 +20,15 @@ const componentsEntry = fileURLToPath(
 )
 
 /**
- * 把版本号（如 `0.1.101`）渲染成翻卡背面的「逐位滚动数字」结构。
+ * 把版本号（如 `0.1.101`）渲染成主标题右侧的「逐位滚动数字」结构。
  *
  * 每个数字位是一个 `1ch × 1em` 的溢出裁剪窗口 `.f2f-ver-digit`，内部竖排
  * `0..9` 数字带，末尾再补一个 `0`：目标位本身是 0 时，动画可以滚到末尾补位 0
  * 完整转一圈，收尾后再落回静态首位 0（字形相同，无跳变）。
  * 窗口静止位置由内联变量 `--d`（目标数字）+ CSS `translateY(calc(var(--d) * -1em))`
  * 锁定，因此禁用 JS / 动画未播放时，构建期 HTML 本身就显示正确版本号。
- * 点号等非数字字符渲染为静态 `.f2f-ver-sep`。滚动由 heroFlip.ts 在翻到背面时触发。
+ * 点号等非数字字符不渲染（页面只展示纯数字版本号），aria-label 仍保留完整版本号。
+ * 滚动由 heroVersion.ts 在 hover 主标题时触发。
  */
 function renderVersionNumber(version: string): string {
   const strip = '0123456789'
@@ -36,8 +37,8 @@ function renderVersionNumber(version: string): string {
     .join('')
   const chars = version
     .split('')
+    .filter((ch) => /\d/.test(ch))
     .map((ch) => {
-      if (!/\d/.test(ch)) return `<span class="f2f-ver-sep">${ch}</span>`
       return (
         `<span class="f2f-ver-digit" data-digit="${ch}" style="--d:${ch}">` +
         `<span class="f2f-ver-digit__strip">${strip}<span>0</span></span>` +
@@ -89,34 +90,30 @@ export default defineConfig({
   cleanUrls: true,
   // Vite 专题教程里的示例地址指向本地 demo 服务（http://localhost:xxxx），构建时无需校验
   ignoreDeadLinks: [/^http:\/\/localhost/],
-  // 首页 hero 大标题做成纸片翻卡：正面是站点名，背面只有自动版本号。
-  // hero.name 由 VPHero 以 v-html 渲染，因此这里拼接正反面两层 span；
-  // 外层 f2f-hero-name 承载 3D 翻转，nowrap 保证窄屏不折行。
+  // 首页 hero 主标题 DEV MANUAL：
+  // 1. 逐字母入场：每个非空格字符包一层 .f2f-letter（内层 .f2f-letter__inner 从下往上移入），
+  //    按出现顺序写 --i 供 CSS 算累加延迟；
+  // 2. 右侧版本号：hover 主标题时从末位 L 的右侧滑出，同时播放数字滚动。
+  // 同做幂等守卫，避免 dev HMR 重复执行时把已生成的 span 再拆一遍。
   transformPageData(pageData) {
     const hero = pageData.frontmatter?.hero
-    // 幂等守卫：dev 下 config.mts HMR / 模块重转换可能对同一份已被本函数改写过的
-    // frontmatter 再执行一次；若把已生成的翻卡 HTML 误当站名再次拼接，会出现嵌套
-    // .f2f-hero-name（正反面/数字位翻倍）。已包装过就保持原样，不再嵌套。
-    if (hero?.name && typeof hero.name === 'string' && !hero.name.includes('f2f-hero-name')) {
-      hero.name =
-        `<span class="f2f-hero-name">` +
-        `<span class="f2f-hero-front">${hero.name}</span>` +
-        `<span class="f2f-hero-back"><span class="f2f-hero-ver">${renderVersionNumber(appVersion)}</span></span>` +
-        `</span>`
-    }
-    // 主标题 DEV MANUAL 逐字母入场：每个非空格字符包一层 .f2f-letter（内层
-    // .f2f-letter__inner 负责从下往上移入），按出现顺序写 --i 供 CSS 算累加延迟。
-    // 同样做幂等守卫，避免 HMR 重复执行时把已生成的 span 再逐字母拆开。
-    if (hero?.text && typeof hero.text === 'string' && !hero.text.includes('f2f-hero-letters')) {
-      let letterIndex = 0
-      const letters = [...hero.text]
-        .map((ch) => {
-          if (/\s/.test(ch)) return ch
-          const i = letterIndex++
-          return `<span class="f2f-letter" style="--i:${i}"><span class="f2f-letter__inner">${ch}</span></span>`
-        })
-        .join('')
-      hero.text = `<span class="f2f-hero-letters">${letters}</span>`
+    if (hero?.text && typeof hero.text === 'string') {
+      if (!hero.text.includes('f2f-hero-letters')) {
+        let letterIndex = 0
+        const letters = [...hero.text]
+          .map((ch) => {
+            if (/\s/.test(ch)) return ch
+            const i = letterIndex++
+            return `<span class="f2f-letter" style="--i:${i}"><span class="f2f-letter__inner">${ch}</span></span>`
+          })
+          .join('')
+        hero.text = `<span class="f2f-hero-letters">${letters}</span>`
+      }
+      // 版本号每次按当前结构重算并替换旧块：dev 缓存可能保留旧版「只有逐字母」
+      // 或旧版版本号 DOM（例如仍带 .f2f-ver-sep 点号），只判存在会跳过新结构。
+      hero.text =
+        hero.text.replace(/<span class="f2f-hero-version">[\s\S]*$/, '') +
+        `<span class="f2f-hero-version">${renderVersionNumber(appVersion)}</span>`
     }
   },
   // 新仓库暂无提交历史，git 时间戳不可用；原文更新日期在专题首页标注。

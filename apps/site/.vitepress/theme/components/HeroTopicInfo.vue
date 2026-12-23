@@ -29,39 +29,50 @@ const hero = computed<Record<string, string>>(() => {
   const data = frontmatter.value as { hero?: unknown }
   return (data.hero as Record<string, string> | undefined) ?? {}
 })
-const heroName = computed(() => hero.value.name ?? '')
 const heroText = computed(() => hero.value.text ?? '')
 const heroTagline = computed(() => hero.value.tagline ?? '')
+
+// 默认态 tagline 拆成「首字母 + 其余」片段：四个单词的首字母单独着色为主题色，
+// 空白原样保留；`&` 等非字母片段不拆首字母。
+const taglineParts = computed(() =>
+  heroTagline.value.split(/(\s+)/).map((part) => {
+    if (!part || /^\s+$/.test(part)) return { initial: '', rest: part }
+    const first = part[0]
+    const isWord = /[A-Za-z]/.test(first)
+    return isWord ? { initial: first, rest: part.slice(1) } : { initial: '', rest: part }
+  })
+)
 
 // 同一个专题的不同面之间移动时 key 不变，不会重播内部淡入淡出
 const topicKey = computed(() => activeTopic.value?.key ?? '')
 </script>
 
 <template>
-  <div class="hero-info-stack" :class="{ 'is-preview': Boolean(activeTopic) }">
-    <!-- 默认态层：常驻挂载，保留翻卡 DOM（f2f-hero-name 的 WAAPI/事件委托依赖它） -->
-    <div class="hero-info hero-info--default">
-      <h1 class="heading">
-        <span class="name clip" v-html="heroName" />
-        <span class="text hero-info__default-text" v-html="heroText" />
-      </h1>
-      <p class="tagline hero-info__default-tagline">{{ heroTagline }}</p>
-    </div>
+  <div class="hero-info-stack hero-info" :class="{ 'is-preview': Boolean(activeTopic) }">
+    <div class="hero-info-layers">
+      <!-- 默认态层：常驻挂载；tagline 在 DEV MANUAL 上方 -->
+      <div class="hero-info hero-info--default">
+        <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.initial" class="f2f-tagline-initial">{{ part.initial }}</span>{{ part.rest }}</template></p>
+        <h1 class="heading">
+          <span class="text hero-info__default-text" v-html="heroText" />
+        </h1>
+      </div>
 
-    <!-- 专题预览层：隐藏时不进入无障碍树（visibility:hidden）；内容切换由内部 Transition 负责 -->
-    <div class="hero-info hero-info--preview" :aria-hidden="activeTopic ? 'false' : 'true'">
-      <Transition name="hero-info-swap" mode="out-in">
-        <div v-if="activeTopic" :key="topicKey" class="hero-info__topic">
-          <h1 class="heading">
-            <!-- title-clip 只负责 2 行硬裁切兜底；青柠芯片背景在内层 .name 上按行克隆 -->
-            <span class="hero-info__title-clip">
-              <span class="name clip hero-info__name">{{ activeTopic.title }}</span>
-            </span>
-            <span class="text hero-info__text">{{ activeTopic.description }}</span>
-          </h1>
-          <p class="tagline hero-info__tagline">{{ activeTopic.meta }}</p>
-        </div>
-      </Transition>
+      <!-- 专题预览层：隐藏时不进入无障碍树（visibility:hidden）；内容切换由内部 Transition 负责 -->
+      <div class="hero-info hero-info--preview" :aria-hidden="activeTopic ? 'false' : 'true'">
+        <Transition name="hero-info-swap" mode="out-in">
+          <div v-if="activeTopic" :key="topicKey" class="hero-info__topic">
+            <h1 class="heading">
+              <!-- title-clip 只负责 2 行硬裁切兜底；青柠芯片背景在内层 .name 上按行克隆 -->
+              <span class="hero-info__title-clip">
+                <span class="name clip hero-info__name">{{ activeTopic.title }}</span>
+              </span>
+              <span class="text hero-info__text">{{ activeTopic.description }}</span>
+            </h1>
+            <p class="tagline hero-info__tagline">{{ activeTopic.meta }}</p>
+          </div>
+        </Transition>
+      </div>
     </div>
   </div>
 </template>

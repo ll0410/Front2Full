@@ -16,7 +16,7 @@ import ReadTracker from './components/ReadTracker.vue'
 import { setupThemeColor } from './theme-color'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
-import { setupHeroFlip } from '../utils/heroFlip'
+import { setupHeroVersion } from '../utils/heroVersion'
 import './custom.css'
 
 export default {
@@ -40,8 +40,8 @@ export default {
     setupThemeColor()
     // GitHub Pages 子路径部署启用 hashed assets 的 Service Worker 缓存
     setupServiceWorker()
-    // hero 翻卡移出时多转一圈的回旋（只在客户端生效）
-    setupHeroFlip()
+    // 主标题 hover 时右侧版本号逐位滚动（只在客户端生效）
+    setupHeroVersion()
     // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待
     if (router) setupRoutePrefetch(router)
     app.component('HomeColumns', HomeColumns)

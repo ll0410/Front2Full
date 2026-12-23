@@ -79,14 +79,6 @@
   --vp-home-hero-name-color: transparent;
   --vp-home-hero-name-background: linear-gradient(30deg, #54720c, #5b4fb0);
 
-  /* hero 站点名翻卡的背面（白纸 + 品牌青柠）：黑白两套主题都用同一组值。
-     白纸上直接用亮青柠 #c8f560 作字对比度不足，沿用项目约定改用压深青柠 #54720c；
-     填充铺满后底色变亮青柠，字再转墨绿 #17210d（与主按钮一致） */
-  --f2f-hero-back-bg: #ffffff;
-  --f2f-hero-back-fg: #54720c;
-  --f2f-hero-back-fill: #c8f560;
-  --f2f-hero-back-fill-fg: #17210d;
-
   --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
     'Microsoft YaHei', sans-serif;
   --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -117,6 +109,7 @@
   --f2f-hero-block-secondary: #3d4b33;
 
   /* 首屏 3D 立方体玻璃线框：浅色下用墨绿半透明描边与不同受光面的浅填充 */
+  --f2f-cube-occlude: transparent;
   --f2f-cube-line: rgba(23, 33, 13, 0.2);
   --f2f-cube-face-hi: rgba(23, 33, 13, 0.05);
   --f2f-cube-face-lo: rgba(23, 33, 13, 0.015);
@@ -206,7 +199,10 @@
   --f2f-hero-block-accent: #e8ff9e;
   --f2f-hero-block-secondary: #ffffff;
 
-  /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃 */
+  /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃
+     深色背景是纯黑，白色半透明面压在白字上等于没压（白+白）；叠一层黑色遮光，
+     对黑底不可见，但压在 DEV MANUAL 白字上会按真实立方体轮廓把字压暗 */
+  --f2f-cube-occlude: rgba(2, 4, 2, 0.34);
   --f2f-cube-line: rgba(230, 236, 230, 0.15);
   --f2f-cube-face-hi: rgba(255, 255, 255, 0.07);
   --f2f-cube-face-lo: rgba(255, 255, 255, 0.015);
@@ -231,178 +227,141 @@
   color: #17210d;
 }
 
-/* hero 站点名做成「纸片翻卡」：正面亮青柠底站点名（青柠底色由 .f2f-hero-front 承载），
-   hover 时整块绕 Y 轴翻 180°，背面是白纸底 + 品牌青柠版本号。
-   .name 自身为透明翻卡基座；保留 border-box + 实心墨绿填充以覆盖 VitePress 默认的
-   background-clip: text 渐变（渐变字填充透明，划词选中时看不见字），perspective 提供 3D 透视。
-   底色从 .name 移到正面层，翻转过程中才不会露出静止的色块 */
+/* Hero 内 .name 的基础青柠底 + 墨绿字（专题预览标题会用更具体规则覆盖）。
+   保留 border-box + 实心墨绿填充以覆盖 VitePress 默认的 background-clip: text
+   渐变（渐变字填充透明，划词选中时看不见字） */
 #VPContent .VPHero .name {
-  background: transparent;
+  background: #c8f560;
   -webkit-background-clip: border-box;
   background-clip: border-box;
   -webkit-text-fill-color: #17210d;
   color: #17210d;
-  perspective: 800px;
 }
 
-#VPContent .VPHero .name .f2f-hero-name {
+/* ---- 主标题 DEV MANUAL 右侧版本号 ----
+   结构由 config.mts renderVersionNumber 构建期生成，挂在 .hero-info__default-text 内：
+   - 外层 .f2f-hero-version 继承 .text 的 1em 字号与 1.08 行高，绝对定位到 .text 右侧、
+     bottom:0，与末位 L 处在同一行盒里，因此天然基线 / 底部对齐；
+   - 内层 .f2f-ver 缩到 0.22em（≤480px 0.19em）：字号再收小一档，配合负字距更紧凑；
+   - 版本号沿用导航 LOGO 文字的字形处理：--vp-font-family-base、600 字重 + 0.05em 描边；
+     描边必须写在 .f2f-ver 上（其 em 为版本号字号），挂在外部会按主标题字号放大；
+   - 版本号只展示纯数字（点号在构建期省略）；数字窗口 1ch 保持不变（竖排 0..9 需等宽窗口），用负 margin 收紧数字间距；
+   - bottom 值按截图墨迹底边与末位 L 对齐微调；
+   - 触发区只认末位字母 L（:has(.f2f-letter:last-of-type:hover)），悬停 L 时切手型指针，
+     鼠标经过整块 DEV MANUAL
+     不再误触；指针从 L 移到滑出的版本号上时由 .f2f-hero-version:hover + 左侧 ::before
+     透明桥接保持显示，移出后恢复隐藏；仅 (hover:hover) 设备启用，避免触屏点按粘住；
+   - 默认 opacity:0 + visibility:hidden + translateX(0)，触发时向右滑到 0.16em 并淡入；
+     visibility 延迟到淡出结束，隐藏时不拦截指针；
+   - 颜色用 --vp-c-text-2（次要文字色）：作为主标题的辅助信息，浅色/深色都不抢主标题视觉。 */
+#VPContent .VPHero .hero-info--default .hero-info__default-text {
   position: relative;
-  display: inline-block;
-  transform-style: preserve-3d;
-  -webkit-transform-style: preserve-3d;
-  /* 提前提升为合成层：翻转过程中不再逐帧重栅格化文字，避免边缘抖动/闪烁 */
-  will-change: transform;
-}
-/* 翻转角度由 heroFlip.ts 用 WAAPI 驱动（要从当前角度续转、不能瞬停），
-   CSS 只负责两个面的外观与背面填充；hover 命中区始终是不参与变换的 .name */
-
-#VPContent .VPHero .name .f2f-hero-front,
-#VPContent .VPHero .name .f2f-hero-back {
-  display: block;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  white-space: nowrap;
 }
 
-/* 正面：沿用原来的亮青柠底 + 墨绿字 */
-#VPContent .VPHero .name .f2f-hero-front {
-  background: #c8f560;
-}
-
-/* 背面：白纸底，版本号用品牌青柠（压深版，保证白底可读）。
-   不加 box-shadow：阴影挂在 3D 旋转元素上会跟着透视缩放，翻转时看起来像在抖。
-   翻转完成后由 ::before 用主题色自下而上铺满（overflow: hidden 裁掉初始位移到框外的填充层） */
-#VPContent .VPHero .name .f2f-hero-back {
+#VPContent .VPHero .hero-info .f2f-hero-version {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  transform: rotateY(180deg);
-  background: var(--f2f-hero-back-bg);
-  color: var(--f2f-hero-back-fg);
-  -webkit-text-fill-color: var(--f2f-hero-back-fg);
-  /* 背面只有版本号，字号按正面 .name 的流体字号 clamp(24px, 4.5vw, 60px) 的 0.48 倍派生：
-     版本号行宽约为自身字号的 4em，而 FEAT 正面盒宽约 2.3 个 name em，
-     0.48 × 4 ≈ 1.92em < 2.3em，各视口都留有余量且随字号自动缩放，
-     不要再写死 px 媒体查询（旧值 15/17/22 是按更长的旧站名 + GitHub 行校准的） */
-  font-size: 0.48em;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  left: 100%;
+  bottom: -0.02em;
+  z-index: 1;
+  display: block;
+  font-size: 1em;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: normal;
+  white-space: nowrap;
+  color: var(--vp-c-text-2);
+  -webkit-text-fill-color: currentColor;
+  -webkit-text-stroke: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(0);
+  transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1),
+    visibility 0s linear 0.22s;
 }
 
-/* 主题色填充层：默认整个压在框下方（translateY(100%)），hover 且翻转结束后升到 100% 高度。
-   离开时不加延迟、快速落回，保证翻回正面时背面已恢复白底。
-   这里用 animation 而不是 transition：背面带 backface-visibility: hidden，
-   在翻转前半程不可见，不可见元素上的延迟过渡会被浏览器直接跳到终态，
-   表现为「一开始就是填充好的」；animation + fill-mode: both 在延迟期间
-   强制锁定起始帧，与元素是否可见无关 */
-#VPContent .VPHero .name .f2f-hero-back::before {
+/* 末位 L 是版本号的触发区，悬停切手型指针提示可交互；滑出的版本号保持同一指针样式 */
+#VPContent .VPHero .hero-info--default .hero-info__default-text .f2f-letter:last-of-type,
+#VPContent .VPHero .hero-info .f2f-hero-version {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  #VPContent .VPHero .hero-info--default .hero-info__default-text:has(.f2f-letter:last-of-type:hover)
+    .f2f-hero-version,
+  #VPContent .VPHero .hero-info--default .f2f-hero-version:hover {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(0.16em);
+    transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1),
+      visibility 0s;
+  }
+}
+
+/* 左侧透明桥接：补上 L 与滑出版本号之间约 0.16em 的空隙，指针从 L 移向版本号时不中断 hover */
+#VPContent .VPHero .hero-info .f2f-hero-version::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: var(--f2f-hero-back-fill);
-  transform: translateY(100%);
-  transition: transform 0.2s ease;
+  top: 0;
+  bottom: 0;
+  left: -0.18em;
+  width: 0.18em;
 }
 
-#VPContent .VPHero .name:hover .f2f-hero-back::before,
-#VPContent .VPHero .name:focus-within .f2f-hero-back::before {
-  /* 翻转是 0.55s，但 ease 前段快、末段几乎静止，视觉上约 0.4s 就落定；
-     延迟取 0.4s 让填充紧接翻转收势，避免中间出现一段静止空档 */
-  animation: f2f-hero-fill 0.4s cubic-bezier(0.2, 0.7, 0.25, 1) 0.4s both;
-}
-
-@keyframes f2f-hero-fill {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-/* 版本号压在填充层之上；填充盖过文字时字色同步转白（延迟到填充经过文字中心附近）。
-   关键：-webkit-text-fill-color 不能直接写变量值——它没有过渡、hover 时会立刻变白，
-   填充还没上来就成了白底白字；改成 currentColor 让它跟随 color 一起过渡 */
-#VPContent .VPHero .name .f2f-hero-ver {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  /* .name 的行高会继承进背面；版本行内部统一 1em 度量，让逐位数字在 flex 居中下严格对齐 */
-  line-height: 1;
-  color: var(--f2f-hero-back-fg);
-  -webkit-text-fill-color: currentColor;
-  transition: color 0.16s ease;
-}
-
-/* 字色同样用 animation + both，保证填充到位前文字一定还是压深青柠 */
-#VPContent .VPHero .name:hover .f2f-hero-ver,
-#VPContent .VPHero .name:focus-within .f2f-hero-ver {
-  /* 填充 0.4s 起跑、0.4s 铺完，经过文字中心约在 0.6s，字色在此刻切换 */
-  animation: f2f-hero-ver-color 0.16s ease 0.58s both;
-}
-
-@keyframes f2f-hero-ver-color {
-  from {
-    color: var(--f2f-hero-back-fg);
-  }
-  to {
-    color: var(--f2f-hero-back-fill-fg);
-  }
-}
-
-/* ---- 版本号逐位滚动（结构由 config.mts renderVersionNumber 构建期生成）----
+/* 逐位滚动数字结构见 config.mts renderVersionNumber：
    每位数字 = 1ch × 1em 的 overflow:hidden 窗口 + 竖排 0..9（末尾再补一个 0）数字带；
    静止位置由内联 --d 经 calc 锁定，无 JS 也显示正确版本号。
-   滚动动画只由 heroFlip.ts 在每次翻到背面时用 WAAPI 重放（复位 0 → 目标位），
+   滚动只由 heroVersion.ts 在每次 hover 主标题时用 WAAPI 重放（复位 0 → 目标位），
    CSS 不要给 .f2f-ver-digit__strip 加 transition / animation，避免与 WAAPI 互相覆盖。 */
-#VPContent .VPHero .name .f2f-ver {
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver {
   display: inline-flex;
   align-items: center;
+  font-family: var(--vp-font-family-base);
+  font-size: 0.22em;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.04em;
+  -webkit-text-stroke: 0.05em currentColor;
   font-variant-numeric: tabular-nums;
 }
 
-#VPContent .VPHero .name .f2f-ver-digit {
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit {
   flex: none;
   display: inline-block;
   width: 1ch;
   height: 1em;
+  margin-right: -0.05em;
   overflow: hidden;
 }
 
-#VPContent .VPHero .name .f2f-ver-digit__strip {
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip {
   display: block;
   /* 静态终态：translateY 到目标数字行；JS 重放结束后也落回这里 */
   transform: translateY(calc(var(--d, 0) * -1em));
   will-change: transform;
 }
 
-#VPContent .VPHero .name .f2f-ver-digit__strip > span {
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span {
   display: block;
   height: 1em;
   line-height: 1;
   text-align: center;
 }
 
-#VPContent .VPHero .name .f2f-ver-sep {
-  flex: none;
-  line-height: 1;
-}
+@media (max-width: 480px) {
+  #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver {
+    font-size: 0.19em;
+  }
 
-/* 背面字号不再按断点写死 px：.f2f-hero-back 用 font-size:0.54em 随 .name 的
-   流体字号 clamp(24px, 4.5vw, 60px) 的 0.48em 自动派生（375/768/1280 实测 11.5/16.6/28.8px），
-   滚动带位移全部用 em，随字号自适应。
-   踩坑：旧背面是「GitHub 图标 + GitHub 文字 + 版本号」，15/17/22px 三档是按当时更长的
-   站名（Front2Full/F2FULL，正面盒宽约 148px）逐档校准的；站名缩短为 FEAT 后正面盒宽
-   随字数缩到约 2.31em，旧行在所有断点都溢出，
-   且 flex 子项自身会被 flex-shrink 压进盒子（getBoundingClientRect 不溢出），但内部
-   flex:none 的图标/数字窗口照样溢出，最终被背面 overflow:hidden 裁掉首尾。
-   规矩：翻卡正反面共用同一盒宽，站名或背面内容增减后必须重新按实测盒宽校核字号，
-   优先用相对 .name 字号的 em 比率让其随断点自适应，不要沿用旧站名长度下的 px 经验值。 */
+  @media (hover: hover) {
+    #VPContent .VPHero .hero-info--default .hero-info__default-text:has(.f2f-letter:last-of-type:hover)
+      .f2f-hero-version,
+    #VPContent .VPHero .hero-info--default .f2f-hero-version:hover {
+      transform: translateX(0.12em);
+    }
+  }
+}
 
 /* 导航品牌由 Canvas 绘制。原 Logo 不占布局，原文字保留尺寸与无障碍语义，
    在 Canvas 完成首帧后只做视觉隐藏，因此滚动动画不会推动右侧菜单 */
@@ -1297,7 +1256,9 @@
   /* 玻璃线框：透明面用纵向渐变制造轻微受光感，描边走主题变量（浅色墨绿 / 深色浅灰）。
      162 个 3D 面使用 backdrop-filter 会让桌面 Chrome 在自转时反复采样背景，造成明显掉帧。
      边框默认 1px（1x 屏整数像素不闪缩）；2x 屏在下方媒体查询里改为 0.5px = 1 物理像素的细线 */
-  background: linear-gradient(180deg, var(--f2f-cube-face-hi), var(--f2f-cube-face-lo));
+  background:
+    linear-gradient(180deg, var(--f2f-cube-face-hi), var(--f2f-cube-face-lo)),
+    linear-gradient(var(--f2f-cube-occlude), var(--f2f-cube-occlude));
   border: 1px solid var(--f2f-cube-line);
   pointer-events: auto;
   transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
@@ -1336,11 +1297,15 @@
 /* 玻璃受光差异：顶面最亮，侧面次之，前后与底面更暗，让透明网格有体积感 */
 .hero-cube__cube--left,
 .hero-cube__cube--right {
-  background: linear-gradient(180deg, var(--f2f-cube-face-side-hi), var(--f2f-cube-face-side-lo));
+  background:
+    linear-gradient(180deg, var(--f2f-cube-face-side-hi), var(--f2f-cube-face-side-lo)),
+    linear-gradient(var(--f2f-cube-occlude), var(--f2f-cube-occlude));
 }
 
 .hero-cube__cube--top {
-  background: linear-gradient(180deg, var(--f2f-cube-face-top-hi), var(--f2f-cube-face-top-lo));
+  background:
+    linear-gradient(180deg, var(--f2f-cube-face-top-hi), var(--f2f-cube-face-top-lo)),
+    linear-gradient(var(--f2f-cube-occlude), var(--f2f-cube-occlude));
 }
 
 /* 悬停高亮：整个小立方体变成半透明青柠玻璃（亮青柠描边 + 柔光），不再是单面实心色块 */
@@ -1514,11 +1479,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(16px, 3vh, 32px);
+  gap: 0;
   width: 100%;
 }
 
 #VPContent .VPHome .VPHero .main {
+  position: static;
+  /* VitePress 给 .main 设了 z-index:10（flex item 即生效），不置 auto 会把整屏文字
+     压在 .image（z-index:3）之上，立方体就盖不住 DEV MANUAL 了 */
+  z-index: auto;
   flex: 0 1 auto;
   align-self: center;
   width: 100%;
@@ -1527,6 +1496,9 @@
 }
 
 #VPContent .VPHome .VPHero .image {
+  position: relative;
+  /* 必须高于 VitePress 给 .main 的 z-index:10，确保立方体整层盖在 DEV MANUAL 文字之上 */
+  z-index: 20;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -1534,7 +1506,12 @@
   order: 2;
   width: 100%;
   min-height: 0;
-  margin: 0;
+  /* 负上边距把立方体上提，与 DEV MANUAL 底部重叠；数值按「目标重叠 50px + 容器内上下留白」校准 */
+  margin: -59px 0 0;
+  /* 透明容器盒比立方体大得多，且与 DEV MANUAL 底部重叠：不关掉命中会挡住文字 hover
+     （窄屏整块文字都落在容器盒内，DEV MANUAL 的 hover 版本号无法触发）。
+     命中只交给立方体自身的 .hero-cube__cube--hit（它显式 pointer-events:auto） */
+  pointer-events: none;
 }
 
 /* 单元格自带 --p 半格位移，网格中心即根节点盒中心，flex 居中就能让立方体视觉中心落在
@@ -1586,19 +1563,33 @@
    也只在 hero 下方留白区内溢出，hover 切换永不顶动 .home-columns 与下方立方体。
    历史上曾靠「行高取两层最大值 + 预览内容恰好 ≤276」隐式保证零跳动，间距调到 12px
    后在 ≥1600 视口被突破（stack 278/279、专栏区下移 2~3px），故改为结构性隔离。 */
+/* 外层只做状态命名空间（is-preview）；
+   真正的双层 grid 在 .hero-info-layers 内，height 只由默认层定义 */
 .hero-info-stack {
+  display: block;
+  position: static;
+}
+
+.hero-info-layers {
   display: grid;
   position: relative;
 }
 
-.hero-info-stack > .hero-info {
+.hero-info-layers > .hero-info {
   grid-area: 1 / 1;
   min-width: 0;
 }
 
-.hero-info-stack > .hero-info--preview {
+.hero-info-layers > .hero-info--preview {
   position: absolute;
   inset: 0;
+}
+
+/* 默认态：tagline 在 DEV MANUAL 上方居中排列；底层仍由默认层撑高 */
+#VPContent .VPHero .hero-info--default {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 /* 默认层 → 预览态：默认层淡出并轻微上移；visibility 延迟到淡出结束后再隐藏，
@@ -1679,9 +1670,9 @@
    letter-spacing normal、加 0.05em currentColor 描边（导航 span 是 20px + 1px 描边 ≈ 0.05em，
    Canvas 同款笔画，等比放大后大字号也能得到与 LOGO 一致的加粗效果），
    标题不再用 700 + 负字距，否则大字号下会比 LOGO 更粗更挤。
-   name（FEAT 翻卡）与 text（DEV MANUAL 主标题）字号分开：
-   - name：clamp(24px, 4.5vw, 60px)，作为翻卡站点名比主标题小一档；
-   - text：clamp(36px, 9vw, 112px)，首屏主视觉加粗加大，全大写 9 字母 + 1 空格在 375px 也能单行；
+   name（专题预览态标题）与 text（DEV MANUAL 主标题）字号分开：
+   - name：clamp(24px, 4.5vw, 60px)，专题预览卡片标题；
+   - text：clamp(36px, 11vw, 160px)，首屏主视觉加粗加大，全大写 9 字母 + 1 空格在 375px 也能单行；
    - tagline：clamp(14px, 1.6vw, 22px)，随 vw 缓慢放大，小屏允许自然换行 */
 #VPContent .VPHero .hero-info {
   font-family: var(--vp-font-family-base);
@@ -1706,12 +1697,11 @@
   white-space: pre-wrap;
 }
 
-/* 只给默认态正面平台名与主标题描边：不能挂 .name（会继承进背面版本号），
+/* 只给默认态主标题 .text 描边：不能挂 .name（会继承进版本号），
    也不能用未限定的 .text（会命中预览态描述，小字号描边过粗）。
    LOGO 文字是 20px 字号 + 1px 描边（≈0.05em），这里用 0.05em 随字号等比放大，
    大字号下才和 LOGO 一样明显加粗（固定 1px 在 60/112px 下几乎看不出来）。 */
-#VPContent .VPHero .hero-info--default .text,
-#VPContent .VPHero .name .f2f-hero-front {
+#VPContent .VPHero .hero-info--default .text {
   -webkit-text-stroke: 0.05em currentColor;
 }
 
@@ -1720,7 +1710,7 @@
 }
 
 #VPContent .VPHero .hero-info .text {
-  font-size: clamp(36px, 9vw, 112px);
+  font-size: clamp(36px, 11vw, 160px);
 }
 
 /* ---- DEV MANUAL 逐字母自下而上入场 ----
@@ -1808,13 +1798,18 @@
 
 #VPContent .VPHero .hero-info .tagline {
   max-width: min(100%, 52em);
-  margin: clamp(8px, 1.4vh, 16px) auto 0;
+  margin: 0 auto clamp(8px, 1.4vh, 16px);
   padding-top: 0;
   line-height: 1.5;
   font-size: clamp(14px, 1.6vw, 22px);
   font-weight: 500;
   white-space: pre-wrap;
   color: var(--vp-c-text-2);
+}
+
+/* 默认态 tagline 四个单词的首字母用主题色（品牌青柠，浅色自动压深保证可读） */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial {
+  color: var(--vp-c-brand-1);
 }
 
 /* ---- 专题预览态（仅 ≥960px 桌面端可达；立方体在窄屏仍显示并自转，但不联动预览）----
@@ -1843,7 +1838,7 @@
 }
 
 /* 标题本体：选择器保留 #VPContent + .hero-info.hero-info--preview + .name.clip 的特异性
-   （1 个 id + 5 个 class），压过 custom.css 前文 #VPContent .VPHero .name 的翻卡基座样式；
+   （1 个 id + 5 个 class），压过 custom.css 前文 #VPContent .VPHero .name 的站点名青柠底样式；
    display 必须是 inline，box-decoration-break:clone 才会让每个行片段各自带底色与内边距 */
 #VPContent .VPHero .hero-info.hero-info--preview .name.clip {
   display: inline;
@@ -1892,8 +1887,6 @@
   letter-spacing: 0;
   color: var(--vp-c-text-2);
 }
-
-/* 宽屏默认态翻卡背面版式仍以 name 字号为基准（见 hero-cube.md 14.4） */
 
 /* ---------- 首页版心与顶部导航栏内容宽度对齐 ----------
    导航栏内容盒口径（VitePress 1.6.4）：≥768px 时 .VPNavBar .wrapper 左右各留 32px，
