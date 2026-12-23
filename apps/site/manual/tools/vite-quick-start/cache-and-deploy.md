@@ -12,7 +12,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 - **适用**：所有静态部署的 Vite 项目，尤其是使用 CDN 或多环境发布的产品。
 - **推荐**：`/assets/*` 使用 `public, max-age=31536000, immutable`；HTML 使用 `no-cache` 或 `max-age=0, must-revalidate`；vendor 分组保持稳定。
 - **代价**：HTML 不缓存会增加一次协商请求，但能保证发版后立刻拿到新入口。
-- **不要**：给 `index.html` 配长缓存；也不要在构建期和服务端同时做压缩。
+- **不要**：给 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 配长缓存；也不要在构建期和服务端同时做压缩。
 :::
 
 ## 问题与判断
@@ -22,7 +22,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 | 文件 | 是否带内容哈希 | 推荐缓存 |
 | --- | --- | --- |
 | `dist/assets/*.js`、`*.css`、图片、字体 | 是 | `public, max-age=31536000, immutable` |
-| `dist/index.html`、`admin.html` | 否 | `no-cache` 或 `max-age=0, must-revalidate` |
+| `dist/index.html`、[`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) | 否 | `no-cache` 或 `max-age=0, must-revalidate` |
 | `dist/version.json`、`cdn-manifest.json` | 否 | 短缓存或不缓存 |
 
 带哈希的文件内容变化时文件名也变，可以放心长缓存；HTML 文件名固定，必须每次验证，否则会继续引用旧 chunk。
@@ -31,7 +31,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 
 ### 1. 本仓库已经生成的真实缓存配置
 
-`plugins/build-output/static-deployment.ts` 会在构建时生成 `dist/_headers`，内容等价于：
+[`plugins/build-output/static-deployment.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/static-deployment.ts) 会在构建时生成 `dist/_headers`，内容等价于：
 
 ```text
 /*
@@ -62,7 +62,7 @@ location = /index.html {
 
 ### 2. 版本文件与 CDN 清单
 
-`plugins/build-output/deployment-artifacts.ts` 会生成：
+[`plugins/build-output/deployment-artifacts.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/deployment-artifacts.ts) 会生成：
 
 - `dist/version.json`：本批产物的版本号与逐文件 SHA-256。
 - `dist/cdn-manifest.json`：上传路径、完整 CDN URL 和内容摘要。
@@ -135,7 +135,7 @@ curl -I http://localhost:4173/assets/$(ls dist/assets | grep '^index-.*\.js$' | 
 
 ## 常见坑
 
-- **给 `index.html` 配长缓存**：发版后用户仍拿到旧入口，继续请求已删除的 chunk。
+- **给 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 配长缓存**：发版后用户仍拿到旧入口，继续请求已删除的 chunk。
 - **CDN 只刷新源站**：边缘节点未刷新，缓存策略和文件都可能是旧的。
 - **对无哈希文件用 immutable**：`version.json`、`cdn-manifest.json` 会被长期缓存，部署工具读到旧数据。
 - **vendor 分组不稳定**：每次构建 chunk 边界变化，缓存命中率下降。

@@ -34,7 +34,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/html-inj
 
 ### 1. 输入：脚本配置数组
 
-默认清单位于 `plugins/html/inject-scripts.ts`。`ScriptStub` 描述一个教学脚本，`InjectScriptsOptions` 允许调用方替换整份清单（以下省略类型导入与注释）：
+默认清单位于 [`plugins/html/inject-scripts.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/inject-scripts.ts)。`ScriptStub` 描述一个教学脚本，`InjectScriptsOptions` 允许调用方替换整份清单（以下省略类型导入与注释）：
 
 ```ts
 export interface ScriptStub {
@@ -53,7 +53,7 @@ const localScripts: ScriptStub[] = [
 ]
 ```
 
-数组顺序就是本例的注入顺序：`cdn`、`monitor`、`analytics`。三个 `src` 都指向 `public/plugin-lab/` 中的真实文件：开发时，Vite 把 `public/` 中的文件提供在站点根路径下；构建时，再把它们复制到产物根目录。
+数组顺序就是本例的注入顺序：`cdn`、`monitor`、`analytics`。三个 `src` 都指向 [`public/plugin-lab/`](https://github.com/ll0410/vite-learning/tree/main/public/plugin-lab) 中的真实文件：开发时，Vite 把 [`public/`](https://github.com/ll0410/vite-learning/tree/main/public) 中的文件提供在站点根路径下；构建时，再把它们复制到产物根目录。
 
 `purpose` 有两个彼此独立的对应物，不要把它们误认为自动传参：
 
@@ -139,7 +139,7 @@ Vite 将三个描述符序列化，并放到 `head` 的结束标签之前。开�
 
 ### 4. 执行：三个本地 stub 留下证据
 
-`public/plugin-lab/cdn-stub.js` 的完整内容是：
+[`public/plugin-lab/cdn-stub.js`](https://github.com/ll0410/vite-learning/blob/main/public/plugin-lab/cdn-stub.js) 的完整内容是：
 
 ```js
 window.__pluginLabHtml = window.__pluginLabHtml || { order: [], loaded: {} }
@@ -147,7 +147,7 @@ window.__pluginLabHtml.order.push('cdn')
 window.__pluginLabHtml.loaded.cdn = true
 ```
 
-`public/plugin-lab/monitor-stub.js` 的完整内容是：
+[`public/plugin-lab/monitor-stub.js`](https://github.com/ll0410/vite-learning/blob/main/public/plugin-lab/monitor-stub.js) 的完整内容是：
 
 ```js
 window.__pluginLabHtml = window.__pluginLabHtml || { order: [], loaded: {} }
@@ -155,7 +155,7 @@ window.__pluginLabHtml.order.push('monitor')
 window.__pluginLabHtml.loaded.monitor = true
 ```
 
-`public/plugin-lab/analytics-stub.js` 的完整内容是：
+[`public/plugin-lab/analytics-stub.js`](https://github.com/ll0410/vite-learning/blob/main/public/plugin-lab/analytics-stub.js) 的完整内容是：
 
 ```js
 window.__pluginLabHtml = window.__pluginLabHtml || { order: [], loaded: {} }
@@ -178,7 +178,7 @@ window.__pluginLabHtml.loaded.analytics = true
 
 ### 5. 消费：页面读取状态，而不是让插件伪造结果
 
-路由 `src/plugin-lab/routes/html-injection.ts` 将 `/plugins/html-injection` 指向 `HtmlInjectionDemos.vue`。组件在 `<script setup>` 中读取全局状态（以下省略 `HtmlScriptState` 接口）：
+路由 [`src/plugin-lab/routes/html-injection.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/html-injection.ts) 将 `/plugins/html-injection` 指向 `HtmlInjectionDemos.vue`。组件在 `<script setup>` 中读取全局状态（以下省略 `HtmlScriptState` 接口）：
 
 ```ts
 const scriptState = (
@@ -225,7 +225,7 @@ const scriptTags = Array.from(
 
 本例的钩子在 Node.js 侧完成两件事：
 
-1. 原样返回收到的 `html`，不修改项目里的 `index.html` 源文件。
+1. 原样返回收到的 `html`，不修改项目里的 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 源文件。
 2. 返回 `HtmlTagDescriptor[]`，让 Vite 统一生成并插入标签。
 
 它不会下载 `src`，也不会执行 stub。只有浏览器解析最终 HTML 时，脚本加载和执行才开始。
@@ -240,7 +240,7 @@ const scriptTags = Array.from(
 
 这里的标签没有 `async`、`defer`，也没有 `type="module"`，属于**传统同步脚本**：HTML 解析器遇到外部脚本时，会等待脚本下载并执行，再继续解析后面的文档。浏览器可以预先下载资源，但不会因此打乱这类脚本的文档执行顺序。
 
-根 `index.html` 中的应用入口则是：
+根 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 中的应用入口则是：
 
 ```html
 <script type="module" src="/src/main.ts"></script>
@@ -271,7 +271,7 @@ const scriptTags = Array.from(
 
 ## 配置接入：默认清单从哪一层生效
 
-`plugins/html/index.ts` 汇总本分类的四个插件（以下省略注释）：
+[`plugins/html/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/index.ts) 汇总本分类的四个插件（以下省略注释）：
 
 ```ts
 import type { Plugin } from 'vite'
@@ -285,7 +285,7 @@ export function htmlInjectionPlugins(): Plugin[] {
 }
 ```
 
-根 `vite.config.ts` 已导入 `htmlInjectionPlugins`，并在 `plugins` 数组中展开。相关配置节选如下，前后其他插件省略：
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已导入 `htmlInjectionPlugins`，并在 `plugins` 数组中展开。相关配置节选如下，前后其他插件省略：
 
 ```ts
 plugins: [
@@ -327,7 +327,7 @@ plugins: [
    curl http://localhost:5214/
    ```
 
-   预期结果：`head` 中三个 `script[data-html-injection]` 各出现一次，相对顺序为 `cdn → monitor → analytics`，并位于 `</head>` 之前。项目中的 `index.html` 源文件不会被这次转换改写。
+   预期结果：`head` 中三个 `script[data-html-injection]` 各出现一次，相对顺序为 `cdn → monitor → analytics`，并位于 `</head>` 之前。项目中的 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 源文件不会被这次转换改写。
 
 5. 在浏览器 Network 面板筛选 `plugin-lab`。
 
@@ -364,7 +364,7 @@ plugins: [
 - **重复标签和重复初始化要分别防范**：多个插件、多个插件实例或 HTML 中的手写标签都可能重复注入同一 SDK；Vite 不会根据 `src` 自动去重。即使复用了全局对象，重复执行仍可能重复追加 `order`、注册监听器或上报统计，因此需要同时保证标签唯一和初始化只执行一次。
 - **统计脚本还有产品与合规条件**：处理用户同意管理、单页应用（SPA）路由切换埋点、广告拦截、超时与失败降级，避免开发流量写入正式统计。可以依据解析后的 mode 或公开环境配置决定是否启用。
 - **真实 CDN 需要完整性、版本与回退策略**：子资源完整性（SRI）通过 `integrity` 中的摘要让浏览器校验脚本内容，跨域场景还要正确配置 `crossorigin`。同时锁定版本，设计超时、本地回退和 CSP 白名单；脚本升级时必须同步更新完整性摘要。
-- **`public/` 文件没有打包内容 hash**：这些文件按原路径提供并复制，不进入模块依赖图，也不会像构建资产那样自动获得内容哈希。生产使用时要自行设计版本化文件名、缓存更新与回滚策略，部署在非根路径时还要核对最终脚本 URL。
+- **[`public/`](https://github.com/ll0410/vite-learning/tree/main/public) 文件没有打包内容 hash**：这些文件按原路径提供并复制，不进入模块依赖图，也不会像构建资产那样自动获得内容哈希。生产使用时要自行设计版本化文件名、缓存更新与回滚策略，部署在非根路径时还要核对最终脚本 URL。
 - **公开脚本中不能放秘密**：插件配置、HTML 属性和浏览器 JavaScript 都可被用户查看。Sentry DSN、统计公开写 key 等应按公开标识对待并限制权限，不能把私有密钥放进去；错误和统计数据还要最小化采集个人信息，配置脱敏、采样、同意管理与数据保留策略。
 
 :::

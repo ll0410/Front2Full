@@ -8,7 +8,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/appendix
 
 [ch10](/manual/tools/vite-quick-start/plugin-mechanism) 中的四个插件是教学用的最小样本。真实项目里，自研插件基本集中在下面六类，按出现频率排序。
 
-本附录的每个场景都配有一个可直接运行的最小实现，源码在根目录 `plugins/`，说明见各条目的指南链接。16 个场景可以在 `pnpm dev` 页面验证：启动开发服务后打开头部「插件」入口，按分类逐项操作。另外 7 个场景只对构建产物生效，没有等价的 dev 页面示例，指南中提供了可执行的 `pnpm build` 与产物断言命令。
+本附录的每个场景都配有一个可直接运行的最小实现，源码在根目录 [`plugins/`](https://github.com/ll0410/vite-learning/tree/main/plugins)，说明见各条目的指南链接。16 个场景可以在 `pnpm dev` 页面验证：启动开发服务后打开头部「插件」入口，按分类逐项操作。另外 7 个场景只对构建产物生效，没有等价的 dev 页面示例，指南中提供了可执行的 `pnpm build` 与产物断言命令。
 
 > 每篇指南文首都有「现成方案速览」。本页只做选型索引；有现成方案时，教学实现不代表需要自研。
 
@@ -21,7 +21,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/appendix
 | 代码裁剪 / 条件编译 | `define`、`import.meta.env`、Oxc `dropConsole` / `dropDebugger`、`dropLabels` |
 | HTML 注入 / MPA | `transformIndexHtml`、Vite MPA、`html.cspNonce`、`vite-plugin-csp-guard` |
 | dev server | `server.proxy` / `configureServer`、`vite-plugin-mock-dev-server`、MSW、`vite-plugin-inspect` |
-| 构建产物 | `build.manifest` / `build.ssrManifest`、`vite-plugin-sri3`、`vite-plugin-static-copy`、`public/` |
+| 构建产物 | `build.manifest` / `build.ssrManifest`、`vite-plugin-sri3`、`vite-plugin-static-copy`、[`public/`](https://github.com/ll0410/vite-learning/tree/main/public) |
 | 自定义文件类型 | `unplugin-vue-markdown`、`@rollup/plugin-graphql`、`@rollup/plugin-dsv` |
 | 迁移旧工具链 | Rollup 兼容钩子、`unplugin` |
 

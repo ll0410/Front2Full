@@ -72,7 +72,7 @@ checker({
 | `vite-plugin-image-optimizer` | 构建期压缩图片 |
 | `vite-plugin-html` | 多页应用、复杂 HTML 注入。优先用官方 `transformIndexHtml` 与 MPA；该插件维护 / 发布较旧，接入 Vite 8 前需验证 |
 
-注意 `mock-api`：本章手写的 `plugins/mock-api.ts` 只适合学习和小项目；真实项目按用途选择 `vite-plugin-mock-dev-server` 或 MSW。
+注意 `mock-api`：本章手写的 [`plugins/mock-api.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/mock-api.ts) 只适合学习和小项目；真实项目按用途选择 `vite-plugin-mock-dev-server` 或 MSW。
 
 ## 四、反模式
 

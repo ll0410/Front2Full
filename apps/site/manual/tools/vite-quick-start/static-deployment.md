@@ -9,7 +9,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/build-ou
 静态站点构建完成后，浏览器、搜索引擎和托管平台需要的东西并不相同：浏览器需要确认 JS/CSS 没有被替换，搜索引擎需要抓取规则，托管平台需要响应头配置。本例在**产物写盘前**一次性准备好这三类结果。
 
 ::: tip 现成方案速览
-- **官方 / 成熟方案**：SRI 用 [`vite-plugin-sri3`](https://github.com/yoyo930021/vite-plugin-sri3)（声明并测试 Vite 8）；`robots.txt`、`_headers` 直接放 `public/`，需要复制时转换则用 [`vite-plugin-static-copy`](https://github.com/sapphi-red/vite-plugin-static-copy)（声明支持 Vite 6–8）。
+- **官方 / 成熟方案**：SRI 用 [`vite-plugin-sri3`](https://github.com/yoyo930021/vite-plugin-sri3)（声明并测试 Vite 8）；`robots.txt`、`_headers` 直接放 [`public/`](https://github.com/ll0410/vite-learning/tree/main/public)，需要复制时转换则用 [`vite-plugin-static-copy`](https://github.com/sapphi-red/vite-plugin-static-copy)（声明支持 Vite 6–8）。
 - **覆盖程度**：**部分覆盖**（拆成几个现成方案组合）。
 - **本例定位**：教学用最小实现，重点是理解为什么要在 post 阶段处理，以及文件生成顺序为何影响结果。
 - **值得自研的时机**：需要与压缩、CDN 上传顺序强绑定，或 SRI 覆盖范围超出插件能力时。
@@ -36,20 +36,20 @@ index.html + admin.html
 
 `bundle` 可以先理解成“构建器在写盘前交给插件的一张产物表”：键是相对于 `dist` 的文件名，值是产物内容。JS 产物称为 `chunk`，HTML、CSS、图片等产物称为 `asset`。
 
-本插件声明了 `apply: 'build'`，只处理生产构建。开发服务器没有同一组最终 chunk 和 HTML 产物，所以本例没有新增页面或路由；`src/plugin-lab/routes/build-output.ts` 中的 `buildOutputRoutes` 也是空数组。验收对象是 `dist`，不是某个 dev 示例面板。
+本插件声明了 `apply: 'build'`，只处理生产构建。开发服务器没有同一组最终 chunk 和 HTML 产物，所以本例没有新增页面或路由；[`src/plugin-lab/routes/build-output.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/build-output.ts) 中的 `buildOutputRoutes` 也是空数组。验收对象是 `dist`，不是某个 dev 示例面板。
 
 ## 第一个完整示例：给 Admin 入口资源加上 SRI
 
 ### 1. 输入：两个 HTML 入口和它们引用的产物
 
-主入口是根目录的 `index.html`，第二个入口是 `admin.html`。后者包含一条真实的业务入口引用：
+主入口是根目录的 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，第二个入口是 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html)。后者包含一条真实的业务入口引用：
 
 ```html
 <!-- admin.html -->
 <script type="module" src="/src/mpa/admin.ts"></script>
 ```
 
-`plugins/html/mpa-entry.ts` 中的 `mpaEntry()` 已在构建时把 `index.html` 和 `admin.html` 都注册为输入，因此 Vite 会生成两份 HTML。`src/mpa/admin.ts` 则读取注入的 meta，更新页面中的入口标识和标题；本插件不改变这些业务逻辑。
+[`plugins/html/mpa-entry.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/mpa-entry.ts) 中的 `mpaEntry()` 已在构建时把 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 和 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) 都注册为输入，因此 Vite 会生成两份 HTML。[`src/mpa/admin.ts`](https://github.com/ll0410/vite-learning/blob/main/src/mpa/admin.ts) 则读取注入的 meta，更新页面中的入口标识和标题；本插件不改变这些业务逻辑。
 
 构建后，`/src/mpa/admin.ts` 已经变成带内容哈希的 JS 文件，HTML 还会出现共享的 `modulepreload` 引用。**“modulepreload”是让浏览器提前加载后续会用到的 ES 模块。**这些新生成的 URL 才是本插件的输入，源码里的 `/src/mpa/admin.ts` 不会被直接拿来计算部署文件的摘要。
 
@@ -68,8 +68,8 @@ index.html + admin.html
 
 | HTML 产物 | 被补 SRI 的引用 | 数量 |
 | --- | --- | ---: |
-| `index.html` | 入口 JS、两个 modulepreload JS、入口 CSS | 4 |
-| `admin.html` | Admin 入口 JS、共享 modulepreload JS | 2 |
+| [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) | 入口 JS、两个 modulepreload JS、入口 CSS | 4 |
+| [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) | Admin 入口 JS、共享 modulepreload JS | 2 |
 
 两个页面共享同一个 `modulepreload-polyfill` 文件，也就是为不支持模块预加载的环境补足能力的兼容脚本。插件用 `integrityCache` 按产物文件名缓存结果，因此同一个文件被多个标签或多个 HTML 引用时，不必重复计算摘要。
 
@@ -154,7 +154,7 @@ generateBundle: {
 }
 ```
 
-`generateBundle` 在产物已经生成、尚未写盘时执行，适合根据真实产物内容生成或修改文件。`order: 'post'` 表示进入这个钩子的后置批次：Vite 的 HTML 插件在这个阶段才把 `index.html`、`admin.html` 放进 `bundle`，普通阶段通常只能看到 JS/CSS 等产物，直接寻找 HTML 会一无所获。
+`generateBundle` 在产物已经生成、尚未写盘时执行，适合根据真实产物内容生成或修改文件。`order: 'post'` 表示进入这个钩子的后置批次：Vite 的 HTML 插件在这个阶段才把 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)、[`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) 放进 `bundle`，普通阶段通常只能看到 JS/CSS 等产物，直接寻找 HTML 会一无所获。
 
 在同一个 `post` 批次内，插件仍按注册顺序执行。因此“使用 post”与“排在哪个插件后面”是两件事，两者都要正确。
 
@@ -195,11 +195,11 @@ return integrity
 | `htmlFiles` | 收集实际处理到的 HTML 文件名，用于逐项生成 `_headers` 缓存规则 |
 | `ROBOTS_TXT` | 提供 `robots.txt` 的固定文本 |
 
-改写发生在内存中的 `output.source` 上。最后两次 `this.emitFile` 分别生成 `robots.txt` 和 `_headers`，与其他产物一起写入 `dist`。完整实现位于 `plugins/build-output/static-deployment.ts`，插件不读取线上资源，也不扫描上一轮 `dist`。
+改写发生在内存中的 `output.source` 上。最后两次 `this.emitFile` 分别生成 `robots.txt` 和 `_headers`，与其他产物一起写入 `dist`。完整实现位于 [`plugins/build-output/static-deployment.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/static-deployment.ts)，插件不读取线上资源，也不扫描上一轮 `dist`。
 
 ## 配置接入与执行顺序
 
-插件由 `plugins/build-output/index.ts` 中的 `buildOutputPlugins()` 注册，真实顺序是：
+插件由 [`plugins/build-output/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/index.ts) 中的 `buildOutputPlugins()` 注册，真实顺序是：
 
 ```ts
 return [
@@ -210,7 +210,7 @@ return [
 ]
 ```
 
-`vite.config.ts` 通过 `...buildOutputPlugins()` 展开这组插件，并在更后面注册压缩插件：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 通过 `...buildOutputPlugins()` 展开这组插件，并在更后面注册压缩插件：
 
 ```ts
 compression({
@@ -226,13 +226,13 @@ compression({
 3. `staticDeploymentPlugin()` 改写 HTML、计算 JS/CSS 的 SRI，并生成两个静态部署文件。
 4. 更晚注册的 `vite-plugin-compression2` 在 post 阶段为达到 1024 字节阈值的产物生成 `.gz` / `.br`，因此压缩的是**已经带 SRI 的最终 HTML**。
 
-`admin.html` 和 `src/mpa/admin.ts` 由 [MPA（多页应用）入口示例](/manual/tools/vite-quick-start/mpa-entry) 提供；本插件只处理构建后的两个 HTML，没有新增业务组件、路由或 dev 中间件。
+[`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) 和 [`src/mpa/admin.ts`](https://github.com/ll0410/vite-learning/blob/main/src/mpa/admin.ts) 由 [MPA（多页应用）入口示例](/manual/tools/vite-quick-start/mpa-entry) 提供；本插件只处理构建后的两个 HTML，没有新增业务组件、路由或 dev 中间件。
 
 ## 验证步骤
 
 ### 1. 构建并用 Node 独立复算
 
-> 以下断言面向当前完整仓库，依赖 `index.html`、`admin.html` 以及现有引用数量。若只裁剪出本分类，请先保留 MPA 示例提供的 `admin.html`；如果有意增删入口资源，也要同步调整 `expectedCounts`。
+> 以下断言面向当前完整仓库，依赖 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)、[`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) 以及现有引用数量。若只裁剪出本分类，请先保留 MPA 示例提供的 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html)；如果有意增删入口资源，也要同步调整 `expectedCounts`。
 
 运行：
 
@@ -240,7 +240,7 @@ compression({
 pnpm build
 ```
 
-预期首先能在 `dist` 中看到 `index.html`、`admin.html`、`robots.txt` 和 `_headers`。当前两个 HTML 都超过压缩阈值，还应存在对应的 `.html.gz` 和 `.html.br`。
+预期首先能在 `dist` 中看到 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)、[`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html)、`robots.txt` 和 `_headers`。当前两个 HTML 都超过压缩阈值，还应存在对应的 `.html.gz` 和 `.html.br`。
 
 随后执行下面的断言。它只检查 `build.assetsDir = 'assets'` 下、且属于本插件处理范围的构建引用，避免把三个 public stub 脚本误判为漏加 SRI：
 
@@ -377,7 +377,7 @@ pnpm exec vite preview --port 5320 --strictPort
 - **压缩后才改写 HTML**：这不会改变 JS/CSS 自身的 SRI，却会让 `.html.gz` / `.html.br` 与磁盘上的 HTML 不一致。本仓库把静态部署插件放在压缩插件之前，并用 gzip 解压断言检查顺序。
 - **给所有 script 无差别套同一断言**：public 文件、外链和 data URL 不在本插件处理范围内。当前三个 `/plugin-lab/*-stub.js` 没有 `integrity` 是预期行为，不是漏处理。
 - **把跨域失败归因于属性拼写**：裸写 `crossorigin` 等价于 `crossorigin="anonymous"`，并不是错误。真正需要检查的是 CDN 的 CORS 响应、请求凭据模式以及资源字节是否与摘要一致。
-- **把 public 源文件当成生成结果**：`public/robots.txt` 只有基础抓取规则；构建期发射的同名 asset 会成为 `dist/robots.txt` 的最终内容，但不会回写 `public/robots.txt` 源文件。
+- **把 public 源文件当成生成结果**：[`public/robots.txt`](https://github.com/ll0410/vite-learning/blob/main/public/robots.txt) 只有基础抓取规则；构建期发射的同名 asset 会成为 `dist/robots.txt` 的最终内容，但不会回写 [`public/robots.txt`](https://github.com/ll0410/vite-learning/blob/main/public/robots.txt) 源文件。
 - **给 HTML 也设置一年 immutable**：HTML 文件名固定，长缓存会让用户继续拿到旧引用。新增或删除 HTML 入口时，还要确认 `_headers` 的实际规则覆盖所有访问路径；本例通过 `htmlFiles` 按实际 HTML 产物生成文件名规则。
 
 :::

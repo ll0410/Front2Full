@@ -52,7 +52,7 @@ if (import.meta.hot) {
 
 ## 三、本章的两个演示
 
-### 1. 自接受模块：`src/hmr-demo/counter.ts`
+### 1. 自接受模块：[`src/hmr-demo/counter.ts`](https://github.com/ll0410/vite-learning/blob/main/src/hmr-demo/counter.ts)
 
 ```ts
 const previous = import.meta.hot?.data as { state?: CounterState } | undefined
@@ -77,7 +77,7 @@ if (import.meta.hot) {
 | `dispose(cb)` | 模块被替换前执行，用来清理副作用、交出状态 |
 | `data` | 跨版本传递数据的容器（`dispose` 写入，新模块读取） |
 
-### 2. 无接受者模块：`src/hmr-demo/no-accept.ts`
+### 2. 无接受者模块：[`src/hmr-demo/no-accept.ts`](https://github.com/ll0410/vite-learning/blob/main/src/hmr-demo/no-accept.ts)
 
 它被入口 `main.ts` 直接 import，自己也没有 `accept`。修改它 → 更新冒泡到入口 → **整页刷新**。
 
@@ -95,15 +95,15 @@ if (import.meta.hot) {
 
 3. 点几下「手写 HMR 计数器」，再点几下「Vue 组件内计数」。此时两个数值都不为 0。
 
-4. 修改 `src/components/Counter.vue` 的模板（比如把「Vue 组件内计数」改成「Vue 局部状态」），保存。
+4. 修改 [`src/components/Counter.vue`](https://github.com/ll0410/vite-learning/blob/main/src/components/Counter.vue) 的模板（比如把「Vue 组件内计数」改成「Vue 局部状态」），保存。
 
    预期：页面**不刷新**，两个数值**都保留**。
 
-5. 修改 `src/hmr-demo/counter.ts` 里的文案（例如把提示语改一句），保存。
+5. 修改 [`src/hmr-demo/counter.ts`](https://github.com/ll0410/vite-learning/blob/main/src/hmr-demo/counter.ts) 里的文案（例如把提示语改一句），保存。
 
    预期：页面不刷新，手写计数器的数值保留，Console 打印 `[hmr] counter.ts 已自我更新`。
 
-6. 修改 `src/hmr-demo/no-accept.ts` 的文案，保存。
+6. 修改 [`src/hmr-demo/no-accept.ts`](https://github.com/ll0410/vite-learning/blob/main/src/hmr-demo/no-accept.ts) 的文案，保存。
 
    预期：**整页刷新**，所有计数归零。Network 里能看到文档请求。
 
@@ -129,7 +129,7 @@ if (import.meta.hot) {
 - **`addEventListener` 没有在 `dispose` 里移除** → 热更新多次后一次点击触发多次。
 - **`accept` 回调里重新 new 了一个实例** → 旧实例的定时器/监听器泄漏。
 - **用 `import.meta.hot.data` 存复杂对象** → 它只在同一模块的更新之间传递，不能持久化到刷新之后。
-- **以为所有文件都能热更新** → 入口、`index.html`、`vite.config` 的改动都会导致重启/刷新。
+- **以为所有文件都能热更新** → 入口、[`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)、`vite.config` 的改动都会导致重启/刷新。
 - **改了 `vite.config` 的 `server.hmr` 但没生效** → 配置改动必须重启。
 - **生产环境访问 `import.meta.hot`** → 构建时它会被替换为 `undefined`，所以必须用 `if (import.meta.hot)` 包裹。
 

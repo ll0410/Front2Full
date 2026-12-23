@@ -10,7 +10,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch02-quick
 
 1. 不用脚手架，手写一个能跑的最小 Vite 项目。
 2. 分清 `vite` / `vite build` / `vite preview` 三条命令。
-3. 知道 `index.html` 在 Vite 里的特殊地位。
+3. 知道 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 在 Vite 里的特殊地位。
 4. 能从终端输出读懂 dev server 与构建产物。
 
 ## 前置
@@ -26,7 +26,7 @@ vite-learning/
 └── vite.config.js    # 可选，本项目用来逐章演进
 ```
 
-`index.html`：
+[`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)：
 
 ```html
 <div id="app"></div>
@@ -135,8 +135,8 @@ ls -R dist
 
 自测问题：
 
-1. 删除 `index.html` 后 `pnpm dev` 会怎样？
-2. 为什么 `index.html` 里的 script 路径写 `/src/main.js` 而不是 `./src/main.js`？
+1. 删除 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 后 `pnpm dev` 会怎样？
+2. 为什么 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 里的 script 路径写 `/src/main.js` 而不是 `./src/main.js`？
 3. `vite.config.js` 删掉后项目还能跑吗？
 4. `dist/` 需要提交到 git 吗？
 
@@ -145,13 +145,13 @@ ls -R dist
 - **端口不是 5173**：说明端口被占用，Vite 自动换了一个。看终端输出的实际地址。
 - **改了 `vite.config.js` 页面没反应**：配置文件不会热更新，必须重启 dev server（ch03 详述）。
 - **`pnpm dev` 报 Node 版本错误**：Vite 8 要求 Node `^20.19.0 || >=22.12.0`。
-- **直接双击打开 `index.html`**：不行。`file://` 协议下 ESM 会被浏览器拦截，必须通过 http 访问。
+- **直接双击打开 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)**：不行。`file://` 协议下 ESM 会被浏览器拦截，必须通过 http 访问。
 - **`pnpm build` 后打开 `dist/index.html` 白屏**：同理，产物也要用静态服务器（`pnpm preview`）访问。
 
 ## 进阶（可跳过）
 
-- 阅读 Vite 的 `index.html` 处理规则：<https://vite.dev/guide/#index-html-and-project-root>
-- 试着把 `index.html` 移到 `nested/` 目录，观察 dev server 入口变成 `http://localhost:5173/nested/`。
+- 阅读 Vite 的 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 处理规则：<https://vite.dev/guide/#index-html-and-project-root>
+- 试着把 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 移到 `nested/` 目录，观察 dev server 入口变成 `http://localhost:5173/nested/`。
 
 ## 对照答案
 
@@ -161,7 +161,7 @@ git diff ch01 ch02
 
 本章新增：
 
-- `index.html`
+- [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)
 - `src/main.js`
 - `vite.config.js`
 - `docs/ch02-quick-start.md`

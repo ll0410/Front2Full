@@ -144,7 +144,7 @@ du -sh dist/assets
 ls -lh dist/assets | grep -E '\.(png|jpe?g|webp|avif|woff2?)$'
 ```
 
-当前仓库有 `src/assets/big.png` 和 `src/assets/small.png`。对照 `docs/guide/ch08-assets.md` 的实验，确认：
+当前仓库有 [`src/assets/big.png`](https://github.com/ll0410/vite-learning/blob/main/src/assets/big.png) 和 [`src/assets/small.png`](https://github.com/ll0410/vite-learning/blob/main/src/assets/small.png)。对照 [`docs/guide/ch08-assets.md`](https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch08-assets.md) 的实验，确认：
 
 - `small.png` 小于内联阈值时不出现在 `dist` 中，而是被内联。
 - `big.png` 作为独立文件输出到 `dist/assets`。

@@ -23,7 +23,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/custom-f
 
 这里会反复出现“模块 ID”。它是 Vite 在模块管线中标识一个模块的字符串，通常看起来像文件路径，也可能带查询参数。例如本例把真实的 `lesson.md` 映射成 `lesson.md.vue`；后者是让 Vue 插件接管的合成 ID，并不表示磁盘上真的新建了这个文件。
 
-本例完整实现位于 `plugins/custom-files/custom-file-types.ts`，只处理 `src/plugin-lab/fixtures/custom-files/` 下固定的示例输入文件（fixture），不引入额外解析依赖，也不访问外部服务。
+本例完整实现位于 [`plugins/custom-files/custom-file-types.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/custom-files/custom-file-types.ts)，只处理 [`src/plugin-lab/fixtures/custom-files/`](https://github.com/ll0410/vite-learning/tree/main/src/plugin-lab/fixtures/custom-files) 下固定的示例输入文件（fixture），不引入额外解析依赖，也不访问外部服务。
 
 ```text
 受控目录中的 Markdown / GraphQL / CSV
@@ -39,7 +39,7 @@ CustomFileDemo.vue
 
 这里的 chunk 指构建时拆分出的 JavaScript 产物文件；演示页通过动态 import 在访问时加载自己的 chunk。
 
-下面分别走完三条“输入文件 → 转换后的模块 → 消费者 → 页面结果”链路。消费者代码都摘自 `src/views/plugins/categories/CustomFileDemo.vue`，每个片段只保留当前示例相关的 import 和模板，省略其他面板与样式。
+下面分别走完三条“输入文件 → 转换后的模块 → 消费者 → 页面结果”链路。消费者代码都摘自 [`src/views/plugins/categories/CustomFileDemo.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CustomFileDemo.vue)，每个片段只保留当前示例相关的 import 和模板，省略其他面板与样式。
 
 ## 核心示例
 
@@ -47,7 +47,7 @@ CustomFileDemo.vue
 
 #### 1. 输入：一个 Markdown 文件
 
-`src/plugin-lab/fixtures/custom-files/lesson.md` 的完整内容如下。外层使用四个反引号，只是为了在本文中完整展示文件自身的三反引号代码围栏。
+[`src/plugin-lab/fixtures/custom-files/lesson.md`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/custom-files/lesson.md) 的完整内容如下。外层使用四个反引号，只是为了在本文中完整展示文件自身的三反引号代码围栏。
 
 ````md
 # Markdown 已成为 Vue 组件
@@ -117,7 +117,7 @@ import MarkdownArticle from '@/plugin-lab/fixtures/custom-files/lesson.md'
 
 #### 1. 输入：一段保存为文件的 GraphQL 文档
 
-`src/plugin-lab/fixtures/custom-files/viewer.graphql` 的完整内容如下。`query CustomFileViewer` 表示一个名为 `CustomFileViewer` 的查询操作。
+[`src/plugin-lab/fixtures/custom-files/viewer.graphql`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/custom-files/viewer.graphql) 的完整内容如下。`query CustomFileViewer` 表示一个名为 `CustomFileViewer` 的查询操作。
 
 ```graphql
 # 这个受控文档不会被插件校验或执行。
@@ -167,7 +167,7 @@ import {
 
 #### 1. 输入：带引号逗号与双引号转义的 CSV
 
-`src/plugin-lab/fixtures/custom-files/team.csv` 的完整内容如下：
+[`src/plugin-lab/fixtures/custom-files/team.csv`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/custom-files/team.csv) 的完整内容如下：
 
 ```csv
 name,role,note
@@ -224,7 +224,7 @@ import {
 
 ## 实现原理：钩子怎样串起三条链路
 
-看完输入和输出，再读 `plugins/custom-files/custom-file-types.ts` 会容易得多：
+看完输入和输出，再读 [`plugins/custom-files/custom-file-types.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/custom-files/custom-file-types.ts) 会容易得多：
 
 | 任务 | 源码入口 | 作用 |
 | --- | --- | --- |
@@ -256,7 +256,7 @@ this.resolve(..., { skipSelf: true }) 复用 alias 和普通路径解析
 把 SFC 主模块与 ?vue&type=... 子模块编译成 Vue 组件 JavaScript
 ```
 
-`@` 是 `vite.config.ts` 配置的路径别名（alias），指向 `src`。`resolveId` 不手工替换 `@/`，而是调用 `this.resolve(request, importer, { skipSelf: true })`；`skipSelf` 防止再次进入当前插件造成递归。开发期允许的 `?import` 查询也会保留到合成 ID 中。
+`@` 是 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 配置的路径别名（alias），指向 `src`。`resolveId` 不手工替换 `@/`，而是调用 `this.resolve(request, importer, { skipSelf: true })`；`skipSelf` 防止再次进入当前插件造成递归。开发期允许的 `?import` 查询也会保留到合成 ID 中。
 
 这里的合成 ID 故意以 `.vue` 结尾且不加 `\0` 前缀，因为下一步正是要让 Vue 插件的 `.vue` 过滤器识别它。反过来，本插件的 `load` 遇到 `?vue` 请求必须返回，让 Vue 插件处理自己的模板等子模块，不能再次用 Markdown 原文覆盖它们。
 
@@ -290,7 +290,7 @@ server.ws.send({ type: 'full-reload', path: '*' })
 
 ### 1. 注册插件，并保持与 Vue 插件的接力关系
 
-`plugins/custom-files/index.ts` 将本例放进共享插件列表：
+[`plugins/custom-files/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/custom-files/index.ts) 将本例放进共享插件列表：
 
 ```ts
 import type { Plugin } from 'vite'
@@ -302,7 +302,7 @@ export function customFilePlugins(): Plugin[] {
 }
 ```
 
-`vite.config.ts` 已在配置中导入并展开 `customFilePlugins()`。下面只摘录插件数组的相关顺序，省略其他插件和配置：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已在配置中导入并展开 `customFilePlugins()`。下面只摘录插件数组的相关顺序，省略其他插件和配置：
 
 ```ts
 plugins: [
@@ -318,7 +318,7 @@ plugins: [
 
 ### 2. 页面路由按需加载消费者
 
-`src/plugin-lab/routes/custom-files.ts` 定义了真实演示路由，并由 `src/plugin-lab/routes/index.ts` 展开进插件实验室路由数组：
+[`src/plugin-lab/routes/custom-files.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/custom-files.ts) 定义了真实演示路由，并由 [`src/plugin-lab/routes/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/index.ts) 展开进插件实验室路由数组：
 
 ```ts
 {
@@ -332,7 +332,7 @@ plugins: [
 
 ### 3. 类型声明只帮助 TypeScript 理解导入
 
-“类型声明”是告诉 TypeScript 和编辑器“某个模块有哪些导出、值是什么类型”的代码，不会在浏览器里执行，也不会代替 Vite 插件完成转换。`src/types/custom-files.d.ts` 描述了三种导入：
+“类型声明”是告诉 TypeScript 和编辑器“某个模块有哪些导出、值是什么类型”的代码，不会在浏览器里执行，也不会代替 Vite 插件完成转换。[`src/types/custom-files.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/custom-files.d.ts) 描述了三种导入：
 
 | 导入形式 | 声明提供的类型 |
 | --- | --- |
@@ -340,7 +340,7 @@ plugins: [
 | `*.graphql` | `document: string`、`operationName: string \| null` 及同形默认导出 |
 | `*.csv` | `headers: string[]`、`rows: Array<Record<string, string>>`，默认导出 `rows` |
 
-`tsconfig.json` 的 `include` 已覆盖 `src/**/*.d.ts`，所以页面导入时能获得类型检查。注意这些是通配类型声明，而运行时插件只转换 fixture 白名单；声明存在并不意味着目录外的同名扩展名也突然可被 Vite 导入。
+[`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 的 `include` 已覆盖 `src/**/*.d.ts`，所以页面导入时能获得类型检查。注意这些是通配类型声明，而运行时插件只转换 fixture 白名单；声明存在并不意味着目录外的同名扩展名也突然可被 Vite 导入。
 
 ## 验证步骤
 
@@ -374,7 +374,7 @@ curl -fsS -H 'Accept: text/html' 'http://localhost:5217/plugins/custom-files-dem
 - 第一条返回 Vue 编译后的组件 JavaScript，可看到 `_sfc_render`、文章标题和转义后的脚本哨兵；它不是前面的 SFC 中间源码。
 - 第二条包含 `export const operationName = "CustomFileViewer";`，`document` 字符串保留 `\n`。
 - 第三条包含 `export const headers = ["name","role","note"];`、三条结构化记录和 `export default rows;`。
-- 第四条返回应用 `index.html`，可看到 `<div id="app">` 和 `/src/main.ts`。这是客户端渲染应用的 HTML 入口，不会直接在 curl 响应中包含渲染后的三行表格。
+- 第四条返回应用 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，可看到 `<div id="app">` 和 `/src/main.ts`。这是客户端渲染应用的 HTML 入口，不会直接在 curl 响应中包含渲染后的三行表格。
 
 也可以打开 <http://localhost:5217/__inspect/>，搜索 `lesson.md.vue`、`viewer.graphql` 和 `team.csv`：前者重点对照本插件 `load` 的 SFC 与 Vue 后续转换，后两者查看 `transform` 生成的导出。
 

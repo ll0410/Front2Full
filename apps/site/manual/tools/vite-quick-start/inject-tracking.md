@@ -6,7 +6,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/code-tra
 
 # 组件挂载点埋点自动注入
 
-> 对应源码：`plugins/code-transform/inject-tracking.ts`、`src/plugin-lab/tracking.ts` 与 `src/views/plugins/categories/CodeTransformDemos.vue`。
+> 对应源码：[`plugins/code-transform/inject-tracking.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/inject-tracking.ts)、[`src/plugin-lab/tracking.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/tracking.ts) 与 [`src/views/plugins/categories/CodeTransformDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeTransformDemos.vue)。
 
 多个页面都需要在挂载时上报 `page_view` 一类事件时，手写 `onMounted` 容易遗漏，也会让业务组件混入重复的横切逻辑。本例让 Vite 插件在 Vue 编译前，向一个**路径固定且带显式标记**的教学组件注入挂载回调；页面直接展示本地事件记录，不请求任何外部监控服务。
 
@@ -37,7 +37,7 @@ track('code-transform-demo-mounted') 写入本地响应式数组
 
 ### 1. 输入：带标记、但没有手写埋点的组件
 
-受控输入是 `src/views/plugins/categories/CodeTransformDemos.vue`。下面只摘录与本例有关的代码，省略同页其他示例的 fixture import、租户配置和模板内容：
+受控输入是 [`src/views/plugins/categories/CodeTransformDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeTransformDemos.vue)。下面只摘录与本例有关的代码，省略同页其他示例的 fixture import、租户配置和模板内容：
 
 ```vue
 <!-- lab:inject-tracking -->
@@ -67,7 +67,7 @@ __labOnMounted(() => {
 
 ### 3. 消费者：本地事件模块与组件模板
 
-注入代码调用的 `track` 来自 `src/plugin-lab/tracking.ts`。该文件完整实现如下：
+注入代码调用的 `track` 来自 [`src/plugin-lab/tracking.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/tracking.ts)。该文件完整实现如下：
 
 ```ts
 import { readonly, ref } from 'vue'
@@ -113,7 +113,7 @@ export function track(name: string) {
 
 ## 实现原理：插件怎样只改目标 SFC
 
-完整实现位于 `plugins/code-transform/inject-tracking.ts`，可以按“限定范围 → 找插入点 → 返回新源码”阅读。
+完整实现位于 [`plugins/code-transform/inject-tracking.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/inject-tracking.ts)，可以按“限定范围 → 找插入点 → 返回新源码”阅读。
 
 ### 1. 同时检查路径、标记和 script setup
 
@@ -168,11 +168,11 @@ return { code: code.replace(scriptSetup, injection), map: null }
 }
 ```
 
-`enforce: 'pre'` 把转换放入前置插件组。这样即使 `vite.config.ts` 的数组里 `vue()` 写在 `...codeTransformPlugins()` 前面，本插件仍能先取得原始 SFC，再由 Vue 官方插件编译。若等 Vue 编译完成后再找 `<script setup>`，面对的已经是 JavaScript 模块，原来的插入点自然不存在。
+`enforce: 'pre'` 把转换放入前置插件组。这样即使 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 的数组里 `vue()` 写在 `...codeTransformPlugins()` 前面，本插件仍能先取得原始 SFC，再由 Vue 官方插件编译。若等 Vue 编译完成后再找 `<script setup>`，面对的已经是 JavaScript 模块，原来的插入点自然不存在。
 
 ## 配置接入
 
-`plugins/code-transform/index.ts` 中的分类入口实际注册了四个插件。下面保留完整返回数组；各插件的 import 和注释未摘录：
+[`plugins/code-transform/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/index.ts) 中的分类入口实际注册了四个插件。下面保留完整返回数组；各插件的 import 和注释未摘录：
 
 ```ts
 export function codeTransformPlugins(): Plugin[] {
@@ -180,7 +180,7 @@ export function codeTransformPlugins(): Plugin[] {
 }
 ```
 
-根目录 `vite.config.ts` 展开这个数组，并注册 Inspect。以下是相关位置的摘录，注释只表示省略其他插件，不是需要新增的配置：
+根目录 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 展开这个数组，并注册 Inspect。以下是相关位置的摘录，注释只表示省略其他插件，不是需要新增的配置：
 
 ```ts
 plugins: [
@@ -204,7 +204,7 @@ resolve: {
 },
 ```
 
-无需为本例额外添加模块类型声明：`vue` 提供 `onMounted` 类型，`tracking.ts` 自身导出 `track`、`trackingEvents` 和 `TrackingEvent`。`src/types/code-transform.d.ts` 只声明同页租户示例的全局常量，与埋点注入无关。
+无需为本例额外添加模块类型声明：`vue` 提供 `onMounted` 类型，`tracking.ts` 自身导出 `track`、`trackingEvents` 和 `TrackingEvent`。[`src/types/code-transform.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-transform.d.ts) 只声明同页租户示例的全局常量，与埋点注入无关。
 
 要退出某个目标组件的注入，可以删除它的 `<!-- lab:inject-tracking -->` 标记，无需修改共享配置。在当前实现中，把标记加到其他文件也不会生效，因为路径仍被固定为 `CodeTransformDemos.vue`。
 

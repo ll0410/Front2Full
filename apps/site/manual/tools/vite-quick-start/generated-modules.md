@@ -8,7 +8,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/code-gen
 
 团队已经有一份受控的接口、页面或翻译描述时，重复手写客户端函数、路由数据和语言包聚合容易产生遗漏。本例让插件读取 JSON，在模块加载时生成应用可以直接导入的 JavaScript 源码。
 
-本例源码是 `plugins/code-generation/generated-modules.ts`，输入位于 `src/plugin-lab/fixtures/codegen/`。三个示例都由插件生成模块，但生成结果并不相同：API 是可调用函数，路由是纯记录数据，i18n（国际化）是按语言编码聚合的消息对象。
+本例源码是 [`plugins/code-generation/generated-modules.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/generated-modules.ts)，输入位于 [`src/plugin-lab/fixtures/codegen/`](https://github.com/ll0410/vite-learning/tree/main/src/plugin-lab/fixtures/codegen)。三个示例都由插件生成模块，但生成结果并不相同：API 是可调用函数，路由是纯记录数据，i18n（国际化）是按语言编码聚合的消息对象。
 
 ::: tip 现成方案速览
 - **官方 / 成熟方案**：API 客户端可用 [`@hey-api/openapi-ts`](https://heyapi.dev/docs/openapi/typescript/get-started) + `@hey-api/vite-plugin`（官方声明支持 Vite 5–8）；i18n 资源聚合可用 [`@intlify/unplugin-vue-i18n`](https://github.com/intlify/bundle-tools/tree/main/packages/unplugin-vue-i18n) 或 Vite 官方 `import.meta.glob`。
@@ -46,7 +46,7 @@ locales/zh-CN.json + locales/en-US.json
 
 ### 1. 输入：一项接口描述
 
-`src/plugin-lab/fixtures/codegen/api.json` 当前只有一项：
+[`src/plugin-lab/fixtures/codegen/api.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/api.json) 当前只有一项：
 
 ```json
 [
@@ -86,7 +86,7 @@ export const getUsers = () => request("/api/mock/users", { method: "GET" })
 
 ### 3. 消费：像普通函数一样调用
 
-`src/views/plugins/categories/CodeGenerationDemos.vue` 中的 `loadUsers` 完整逻辑如下：
+[`src/views/plugins/categories/CodeGenerationDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeGenerationDemos.vue) 中的 `loadUsers` 完整逻辑如下：
 
 ```ts
 const users = ref<GeneratedUser[]>([])
@@ -115,7 +115,7 @@ onMounted(loadUsers)
 <li v-for="user in users" :key="user.id">{{ user.name }} · {{ user.role }}</li>
 ```
 
-`/api/mock/users` 由 `plugins/mock-api.ts` 在开发服务器中提供，返回 `{ total, users }`。本例使用其中的 `users` 数组。
+`/api/mock/users` 由 [`plugins/mock-api.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/mock-api.ts) 在开发服务器中提供，返回 `{ total, users }`。本例使用其中的 `users` 数组。
 
 ### 4. 结果：页面出现真实请求返回的用户
 
@@ -133,7 +133,7 @@ Carol · designer
 
 ### 1. 输入与生成结果
 
-`src/plugin-lab/fixtures/codegen/routes.json` 描述两条记录：
+[`src/plugin-lab/fixtures/codegen/routes.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/routes.json) 描述两条记录：
 
 ```json
 [
@@ -184,13 +184,13 @@ import generatedRoutes from 'virtual:generated-routes'
 | `/users` | `user-list` | 用户列表 |
 | `/users/:id` | `user-detail` | 用户详情 |
 
-**这两条记录只是表格数据，不会自动注册进 Vue Router。** 当前输入没有组件，生成代码也没有 `component` 或 `() => import(...)`，所以访问 `/users` 并不会由此得到用户页面。本页真正可访问的 `/plugin-lab/code-generation` 路由是在 `src/plugin-lab/routes/code-generation.ts` 中手写的；生成真实可导航路由的目录扫描示例见[本类第 3 项](/manual/tools/vite-quick-start/auto-discovery)。
+**这两条记录只是表格数据，不会自动注册进 Vue Router。** 当前输入没有组件，生成代码也没有 `component` 或 `() => import(...)`，所以访问 `/users` 并不会由此得到用户页面。本页真正可访问的 `/plugin-lab/code-generation` 路由是在 [`src/plugin-lab/routes/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/code-generation.ts) 中手写的；生成真实可导航路由的目录扫描示例见[本类第 3 项](/manual/tools/vite-quick-start/auto-discovery)。
 
 ## 第三个示例：把两份语言文件聚合成一个模块
 
 ### 1. 输入：按语言编码分开的 JSON
 
-`src/plugin-lab/fixtures/codegen/locales/zh-CN.json`：
+[`src/plugin-lab/fixtures/codegen/locales/zh-CN.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/locales/zh-CN.json)：
 
 ```json
 {
@@ -200,7 +200,7 @@ import generatedRoutes from 'virtual:generated-routes'
 }
 ```
 
-`src/plugin-lab/fixtures/codegen/locales/en-US.json`：
+[`src/plugin-lab/fixtures/codegen/locales/en-US.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/locales/en-US.json)：
 
 ```json
 {
@@ -254,7 +254,7 @@ function toggleLocale() {
 
 | 钩子 | 本例中的作用 |
 | --- | --- |
-| `configResolved` | 保存项目根目录 `root`，用于定位 `src/plugin-lab/fixtures/codegen` |
+| `configResolved` | 保存项目根目录 `root`，用于定位 [`src/plugin-lab/fixtures/codegen`](https://github.com/ll0410/vite-learning/tree/main/src/plugin-lab/fixtures/codegen) |
 | `resolveId` | 认领三个公共模块 ID，并返回插件内部使用的 ID |
 | `load` | 读取对应 JSON，返回前面看到的 JavaScript 源码字符串 |
 | `configureServer` | 仅在开发服务器中监听输入变化，清除旧生成结果并触发整页刷新 |
@@ -295,7 +295,7 @@ API 的 `name` 会直接成为 `export const ...` 中的 JavaScript 标识符，
 
 路径、方法、路由记录和翻译文本则通过 `JSON.stringify` 写入模块。这样引号、换行和中文等内容会成为合法的 JavaScript 数据，而不是靠手工拼接字符串碰运气。`load` 返回的是**源码字符串**，不是把 JSON 对象直接交给 Vite。
 
-完整实现可按下表对照 `plugins/code-generation/generated-modules.ts` 阅读：
+完整实现可按下表对照 [`plugins/code-generation/generated-modules.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/generated-modules.ts) 阅读：
 
 | 要理解的步骤 | 源码位置 |
 | --- | --- |
@@ -310,7 +310,7 @@ API 的 `name` 会直接成为 `export const ...` 中的 JavaScript 标识符，
 
 ### 1. 注册插件
 
-`plugins/code-generation/index.ts` 已通过 `codeGenerationPlugins()` 注册本例：
+[`plugins/code-generation/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/index.ts) 已通过 `codeGenerationPlugins()` 注册本例：
 
 ```ts
 export function codeGenerationPlugins(): Plugin[] {
@@ -318,17 +318,17 @@ export function codeGenerationPlugins(): Plugin[] {
 }
 ```
 
-`vite.config.ts` 在 `plugins` 数组中展开 `...codeGenerationPlugins()`，并注册了 `inspect()`。因此当前项目无需再改入口配置；如果在其他项目复用，则需要注册 `generatedModulesPlugin()`，并准备相同结构的输入文件。
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 在 `plugins` 数组中展开 `...codeGenerationPlugins()`，并注册了 `inspect()`。因此当前项目无需再改入口配置；如果在其他项目复用，则需要注册 `generatedModulesPlugin()`，并准备相同结构的输入文件。
 
 ### 2. 接入示例页，而不是把数据误接入路由器
 
-`src/plugin-lab/routes/code-generation.ts` 把 `/plugin-lab/code-generation` 指向 `CodeGenerationDemos.vue`。该路由经 `src/plugin-lab/routes/index.ts` 汇总，再由 `src/router/index.ts` 展开到 404 路由之前。
+[`src/plugin-lab/routes/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/code-generation.ts) 把 `/plugin-lab/code-generation` 指向 `CodeGenerationDemos.vue`。该路由经 [`src/plugin-lab/routes/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/index.ts) 汇总，再由 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 展开到 404 路由之前。
 
 真正导入 `virtual:generated-api`、`virtual:generated-routes` 和 `virtual:generated-i18n` 的地方只有示例组件 `CodeGenerationDemos.vue`。尤其不要把示例页路由的接入过程误认为 `virtual:generated-routes` 已完成 Vue Router 注册。
 
 ### 3. 为虚拟模块补充 TypeScript 类型
 
-Vite 能执行生成的 JavaScript，并不意味着 TypeScript 自动知道模块导出的类型。`src/types/code-generation.d.ts` 为三个模块手写了声明：
+Vite 能执行生成的 JavaScript，并不意味着 TypeScript 自动知道模块导出的类型。[`src/types/code-generation.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-generation.d.ts) 为三个模块手写了声明：
 
 | 模块 | 声明的主要导出 |
 | --- | --- |
@@ -336,7 +336,7 @@ Vite 能执行生成的 JavaScript，并不意味着 TypeScript 自动知道模�
 | `virtual:generated-routes` | 默认导出 `GeneratedRouteRecord[]`，每项含字符串字段 `path`、`name`、`title` |
 | `virtual:generated-i18n` | 默认导出 `Record<'zh-CN' \| 'en-US', GeneratedMessages>`，消息含 `title`、`greeting`、`switchLabel` |
 
-`tsconfig.json` 的 `include` 已覆盖 `src/**/*.d.ts`，所以示例导入时能获得类型检查。声明只服务于编译期检查，不会校验接口运行时返回的数据，也不会在 JSON 变化后自动更新。
+[`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 的 `include` 已覆盖 `src/**/*.d.ts`，所以示例导入时能获得类型检查。声明只服务于编译期检查，不会校验接口运行时返回的数据，也不会在 JSON 变化后自动更新。
 
 ## 开发时：JSON 变化后怎样得到新模块
 
@@ -396,7 +396,7 @@ URL 中的 `__x00__` 对应内部 ID 的 `\0`。预期响应分别包含：
 
 ### 3. 检查输入变化后的重新生成
 
-临时把 `src/plugin-lab/fixtures/codegen/locales/zh-CN.json` 的 `greeting` 改为 `你好，已重新生成`。
+临时把 [`src/plugin-lab/fixtures/codegen/locales/zh-CN.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/locales/zh-CN.json) 的 `greeting` 改为 `你好，已重新生成`。
 
 预期结果：开发服务器触发整页刷新；由于组件重新挂载，语言回到 `zh-CN`，页面直接显示新问候语。再次请求 `virtual:generated-i18n` 时，结果也应包含新值。验证后恢复为 `你好，虚拟模块`，页面和模块响应应再次同步恢复。
 
@@ -431,7 +431,7 @@ URL 中的 `__x00__` 对应内部 ID 的 `\0`。预期响应分别包含：
 - **生成代码未序列化**：直接插入描述字符串容易遇到引号、换行或非法标识符，至少应使用 `JSON.stringify` 并校验名称。
 - **以为类型声明会自动同步**：本例 `.d.ts` 是手写的。修改 JSON 字段或 API 响应后只重新生成模块，仍可能出现类型与运行结果不一致。
 - **删除输入后期待自动回退**：插件虽然监听 `unlink`，但没有缺失文件回退逻辑；下一次 `load` 读取已删除文件时会失败。新增或删除文件也应保证受控输入结构完整。
-- **dev 路径与源码目录冲突**：分类示例使用 `/plugin-lab/code-generation`，避免 `/plugins/code-generation` 命中根目录下真实的 `plugins/code-generation/index.ts`，被 dev 静态中间件当作页面响应。
+- **dev 路径与源码目录冲突**：分类示例使用 `/plugin-lab/code-generation`，避免 `/plugins/code-generation` 命中根目录下真实的 [`plugins/code-generation/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/index.ts)，被 dev 静态中间件当作页面响应。
 
 :::
 

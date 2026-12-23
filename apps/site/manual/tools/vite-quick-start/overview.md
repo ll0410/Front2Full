@@ -124,7 +124,7 @@ pnpm dev
 
 1. 打开 `http://localhost:5173`。
 2. DevTools → Network，勾选 `Disable cache`，刷新。
-3. 观察请求列表：你会看到 `index.html`、`/src/main.ts`、`/src/App.vue`、`node_modules/.vite/deps/vue.js` 等一条条 ESM 请求。
+3. 观察请求列表：你会看到 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)、`/src/main.ts`、`/src/App.vue`、`node_modules/.vite/deps/vue.js` 等一条条 ESM 请求。
 4. 点开 `/src/App.vue` 的响应体：里面是被编译后的 JS，`<template>` 已经变成渲染函数。
 5. 再执行 `pnpm build`，观察 `dist/assets` 里的产物：这里才是「打包后的世界」。
 

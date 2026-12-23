@@ -33,7 +33,7 @@ ch11 已经用 `vendor-vue` 和 `vendor-utils` 演示了最基本的手动分组
 
 ### 1. 现有配置是起点
 
-`vite.config.ts` 当前的分组是：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 当前的分组是：
 
 ```ts
 build: {
@@ -95,7 +95,7 @@ codeSplitting: {
 
 ### 3. 多入口：让每个入口只加载自己用到的依赖
 
-项目里有 `index.html` 和 `admin.html` 两个入口。默认情况下，同一分组会把所有匹配模块合并成一个 chunk，admin 可能加载只有首页才用的依赖。可以这样调整：
+项目里有 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 和 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) 两个入口。默认情况下，同一分组会把所有匹配模块合并成一个 chunk，admin 可能加载只有首页才用的依赖。可以这样调整：
 
 ```ts
 {

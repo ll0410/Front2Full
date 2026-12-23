@@ -17,7 +17,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/code-gen
 
 ## 先看懂：插件在做什么
 
-一句话概括：**`package.json`、最终 Vite 配置、Git 和插件创建时间是输入，`virtual:app-info` 是生成结果，Vue 页面消费的仍然是一个普通 JavaScript 对象。**
+一句话概括：**[`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json)、最终 Vite 配置、Git 和插件创建时间是输入，`virtual:app-info` 是生成结果，Vue 页面消费的仍然是一个普通 JavaScript 对象。**
 
 这里的“编译期常量”是指：值由 Vite 在开发服务或构建过程中收集并写进模块代码，而不是等用户打开页面后再由浏览器计算。“虚拟模块”则指磁盘上没有对应的 `virtual:app-info` 文件，模块源码由插件生成。
 
@@ -36,30 +36,30 @@ git rev-parse --short HEAD → gitCommit
        元数据成为构建 JS 中的固定值
 ```
 
-浏览器只导入生成结果：它不读取项目的 `package.json`，不执行 Git，也不通过 `Date.now()` 冒充构建时间。
+浏览器只导入生成结果：它不读取项目的 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json)，不执行 Git，也不通过 `Date.now()` 冒充构建时间。
 
 ## 一个完整示例：从元数据到页面表格
 
 ### 1. 输入：六个字段分别从哪里来
 
-完整实现位于 `plugins/virtual-app-info.ts`，插件工厂函数是 `appInfoPlugin()`。六个导出字段与真实输入一一对应：
+完整实现位于 [`plugins/virtual-app-info.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/virtual-app-info.ts)，插件工厂函数是 `appInfoPlugin()`。六个导出字段与真实输入一一对应：
 
 | 字段 | 真实来源 | 当前项目中的值或含义 |
 | --- | --- | --- |
 | `name` | `pkg.name` | `vite-learning` |
 | `version` | `pkg.version` | `0.1.0` |
-| `vite` | `pkg.devDependencies.vite` | `^8.3.8`，即 `package.json` 声明的版本范围，不是安装后的精确版本号 |
+| `vite` | `pkg.devDependencies.vite` | `^8.3.8`，即 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 声明的版本范围，不是安装后的精确版本号 |
 | `builtAt` | `new Date().toISOString()` | 创建本次插件实例时的 ISO 时间；开发态通常接近服务启动时间 |
 | `gitCommit` | `git rev-parse --short HEAD` | 配置解析时的 Git 短提交；命令失败则为 `unavailable` |
 | `mode` | `config.mode` | 本次最终 Vite mode，例如 `development`、`production` 或 `staging` |
 
-前三个值来自当前 `package.json`。后三个值会随插件实例、仓库状态和启动命令变化，因此不能把某一次运行的结果写成永远固定的常量。
+前三个值来自当前 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json)。后三个值会随插件实例、仓库状态和启动命令变化，因此不能把某一次运行的结果写成永远固定的常量。
 
 ### 2. 生成：一个默认导出的 ESM 对象
 
 ESM 是 JavaScript 的模块格式，也就是使用 `import` 和 `export` 组织代码。插件最终生成的模块只有一个默认导出，结构如下。
 
-下面保留真实字段和当前 `package.json` 的静态值；`builtAt`、`gitCommit` 使用占位字符串表示动态值，所以这是一份**简化示意**，不是某次运行的固定响应：
+下面保留真实字段和当前 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 的静态值；`builtAt`、`gitCommit` 使用占位字符串表示动态值，所以这是一份**简化示意**，不是某次运行的固定响应：
 
 ```js
 export default {"name":"vite-learning","version":"0.1.0","vite":"^8.3.8","builtAt":"<插件实例创建时的 ISO 时间>","gitCommit":"<短提交或 unavailable>","mode":"development"}
@@ -75,7 +75,7 @@ import appInfo from 'virtual:app-info'
 
 ### 3. 消费：示例页直接读取对象字段
 
-`src/views/plugins/categories/CodeGenerationDemos.vue` 使用上面的默认导入，并在 `id="build-constants"` 的区块中渲染六个字段。以下模板与真实源码一致：
+[`src/views/plugins/categories/CodeGenerationDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeGenerationDemos.vue) 使用上面的默认导入，并在 `id="build-constants"` 的区块中渲染六个字段。以下模板与真实源码一致：
 
 ```vue
 <tr><th>name</th><td>{{ appInfo.name }}</td></tr>
@@ -88,7 +88,7 @@ import appInfo from 'virtual:app-info'
 
 消费者不需要知道 Git 命令怎样执行，也不需要自己读取环境文件；它只处理 `appInfo` 对象。
 
-`src/views/Home.vue` 是另一个消费方。它导入同一个 `virtual:app-info`，继续在原有“自定义插件”卡片中显示 `appInfo.name`、`appInfo.version`、`appInfo.vite` 和 `appInfo.builtAt`，本次增强没有改变 Home 的导入方式。
+[`src/views/Home.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/Home.vue) 是另一个消费方。它导入同一个 `virtual:app-info`，继续在原有“自定义插件”卡片中显示 `appInfo.name`、`appInfo.version`、`appInfo.vite` 和 `appInfo.builtAt`，本次增强没有改变 Home 的导入方式。
 
 ### 4. 结果：开发页面与生产产物看到同一份构建身份
 
@@ -134,7 +134,7 @@ configResolved(config) {
 
 这里有两个关键决定：
 
-- `mode = config.mode` 读取本次命令的最终配置，而不是硬编码 `production`。`package.json` 中的 `build:staging` 对应 `vite build --mode staging`，所以这里会得到 `staging`。
+- `mode = config.mode` 读取本次命令的最终配置，而不是硬编码 `production`。[`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 中的 `build:staging` 对应 `vite build --mode staging`，所以这里会得到 `staging`。
 - Git 命令以 `config.root` 为工作目录。没有 `.git`、没有安装 Git 或命令执行失败时，保留其他字段，只把 `gitCommit` 回退为 `unavailable`。
 
 这两个值只在这个阶段采集一次。开发服务运行期间即使 `HEAD` 已变化，本插件也不会自动重新执行 Git；需要重启服务让配置重新解析。
@@ -158,7 +158,7 @@ resolveId(id) {
 
 内部 ID 的 `\0` 前缀是 Rollup/Vite 的虚拟模块约定，可以避免其他插件把它继续当作普通文件路径处理。**业务代码仍然只写 `virtual:app-info`，不写 `\0`。** 未命中时返回 `undefined`，让 Vite 继续解析其他模块。
 
-### 4. `load`：读取 `package.json` 并返回模块源码
+### 4. `load`：读取 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 并返回模块源码
 
 当 Vite 加载刚才的内部 ID 时，`load` 返回真正的 JavaScript 源码。下面是去掉注释后的真实核心实现：
 
@@ -183,7 +183,7 @@ load(id) {
 
 `JSON.stringify` 在这里负责“序列化”，也就是把内存中的值转换成可以安全嵌入 JavaScript 源码的文本。`load` 必须返回模块源码字符串，而不是直接返回一个对象。
 
-读取 `package.json` 发生在 Vite 的 Node.js 进程中，也就是运行开发服务或构建的工具侧；它不会变成浏览器运行时请求。到了生产环境，生成对象已经随模块进入构建产物。
+读取 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 发生在 Vite 的 Node.js 进程中，也就是运行开发服务或构建的工具侧；它不会变成浏览器运行时请求。到了生产环境，生成对象已经随模块进入构建产物。
 
 完整过程可以串成：
 
@@ -200,7 +200,7 @@ appInfoPlugin() 创建实例并记录 builtAt
 
 ### 1. 插件已经由共享配置注册
 
-`plugins/code-generation/index.ts` 中的 `codeGenerationPlugins()` 汇总本类插件，真实数组包含 `appInfoPlugin()`：
+[`plugins/code-generation/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/index.ts) 中的 `codeGenerationPlugins()` 汇总本类插件，真实数组包含 `appInfoPlugin()`：
 
 ```ts
 export function codeGenerationPlugins(): Plugin[] {
@@ -208,11 +208,11 @@ export function codeGenerationPlugins(): Plugin[] {
 }
 ```
 
-`vite.config.ts` 已在 `plugins` 数组中展开 `...codeGenerationPlugins()`，所以本例不需要再单独注册一次。每次调用 `codeGenerationPlugins()` 都会创建新的 `appInfoPlugin()` 实例，也就重新记录一次 `builtAt`。
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已在 `plugins` 数组中展开 `...codeGenerationPlugins()`，所以本例不需要再单独注册一次。每次调用 `codeGenerationPlugins()` 都会创建新的 `appInfoPlugin()` 实例，也就重新记录一次 `builtAt`。
 
 ### 2. 类型声明让虚拟模块不退化为 `any`
 
-`src/types/plugins.d.ts` 为默认导出声明了六个字符串字段：
+[`src/types/plugins.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/plugins.d.ts) 为默认导出声明了六个字符串字段：
 
 ```ts
 declare module 'virtual:app-info' {
@@ -228,11 +228,11 @@ declare module 'virtual:app-info' {
 }
 ```
 
-`tsconfig.json` 的 `include` 已覆盖 `src/**/*.d.ts`。因此两个 Vue 消费方能获得字段提示和类型检查；新增或删除生成字段时，也要同步维护这份声明。
+[`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 的 `include` 已覆盖 `src/**/*.d.ts`。因此两个 Vue 消费方能获得字段提示和类型检查；新增或删除生成字段时，也要同步维护这份声明。
 
 ### 3. 示例路由与页内锚点
 
-`src/plugin-lab/routes/code-generation.ts` 中的真实路由记录把分类页指向上述消费组件：
+[`src/plugin-lab/routes/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/code-generation.ts) 中的真实路由记录把分类页指向上述消费组件：
 
 ```ts
 {
@@ -242,14 +242,14 @@ declare module 'virtual:app-info' {
 }
 ```
 
-组件内的 `section id="build-constants"` 提供页内锚点，所以完整示例地址是 `/plugin-lab/code-generation#build-constants`。`src/plugin-lab/catalog/code-generation.ts` 中的教程与示例链接也使用这个地址；Home 则继续由 `/` 路由展示。
+组件内的 `section id="build-constants"` 提供页内锚点，所以完整示例地址是 `/plugin-lab/code-generation#build-constants`。[`src/plugin-lab/catalog/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/catalog/code-generation.ts) 中的教程与示例链接也使用这个地址；Home 则继续由 `/` 路由展示。
 
 ## 开发态与生产态分别发生了什么
 
 | 阶段 | 元数据何时确定 | 可以观察到什么 |
 | --- | --- | --- |
 | 开发服务启动 | 创建插件实例时记录 `builtAt`，`configResolved` 采集 `mode` 和 `gitCommit` | 默认 `mode` 为 `development`；同一服务进程内刷新页面，`builtAt` 不变 |
-| 开发模块加载 | `load` 读取 `package.json` 并返回模块源码 | 可通过 Inspect 或 `/@id/__x00__virtual:app-info` 查看生成结果 |
+| 开发模块加载 | `load` 读取 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 并返回模块源码 | 可通过 Inspect 或 `/@id/__x00__virtual:app-info` 查看生成结果 |
 | 生产构建 | 同一份插件状态用于生成虚拟模块，生成结果进入模块图 | 默认 `mode` 为 `production`；元数据成为构建 JS 中的固定值 |
 | 产物页面运行 | 浏览器只执行已经生成的 JS | 刷新不改变构建身份；运行时不执行 Git，也不存在对虚拟模块 URL 的网络请求 |
 
@@ -322,7 +322,7 @@ pnpm exec vite preview --port 5311
 - 当前实现会捕获 Git 错误并回退为 `unavailable`，适合保证教学示例继续运行。正式发布如果强依赖 commit，应增加明确日志或失败策略，避免静默发布无法追踪的产物。
 - 如果部署来自不含 `.git` 的源码压缩包，应在打包前由 CI 写入可信版本文件或注入元数据；`unavailable` 不能替代正式版本标识。
 - 对可复现构建，应由 CI 显式提供 `SOURCE_DATE_EPOCH` 等统一时间来源。当前源码只调用 `new Date().toISOString()`，并没有读取 `SOURCE_DATE_EPOCH`，需要扩展实现后才能达到这一目的。
-- 当前 `vite` 字段是 `package.json` 中的依赖范围。若排障需要精确到实际安装版本，应改为读取可信的安装版本信息，并明确 lockfile、构建日志与产物之间的对应关系。
+- 当前 `vite` 字段是 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 中的依赖范围。若排障需要精确到实际安装版本，应改为读取可信的安装版本信息，并明确 lockfile、构建日志与产物之间的对应关系。
 - 只注入公开元数据。秘密环境变量绝不能因为“编译期常量”机制而被序列化进浏览器模块；进入生成对象的内容都应视为用户可见。
 
 :::
@@ -334,7 +334,7 @@ pnpm exec vite preview --port 5311
 - **使用错误的 mode**：`configResolved` 得到的是本次最终配置。不要硬编码 `production`，也不要把 `NODE_ENV` 与 Vite mode 混为一谈；`vite build --mode staging` 的 `config.mode` 是 `staging`。
 - **把 Vite 依赖范围当成精确版本**：本例的 `vite` 值来自 `pkg.devDependencies.vite`，所以显示 `^8.3.8` 是符合源码的结果，并不表示插件读取了 `node_modules` 中的实际版本。
 - **构建后 Git 值看似落后一个提交**：构建记录的是执行构建时的 `HEAD`。如果先构建再提交源码，产物自然记录父提交；发布流程应在源码提交固定后构建。
-- **期待运行中的开发服务自动更新所有元数据**：`gitCommit` 和 `mode` 只在 `configResolved` 中采集，本插件也没有为 `package.json` 或 Git `HEAD` 增加监听与模块失效逻辑。修改这些输入后，应重启开发服务再核对结果。
+- **期待运行中的开发服务自动更新所有元数据**：`gitCommit` 和 `mode` 只在 `configResolved` 中采集，本插件也没有为 [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 或 Git `HEAD` 增加监听与模块失效逻辑。修改这些输入后，应重启开发服务再核对结果。
 - **每个模块重复读 Git 和当前时间**：这会让同一次构建出现互相矛盾的提交或时间。元数据应像本例一样统一生成，再由多个页面共享。
 - **把虚拟模块当成 `define` 或 `import.meta.env` 替换**：本例生成的是需要显式 `import appInfo` 的默认导出对象，不会把业务代码中的标识符逐个替换，也不会自动扩展 `import.meta.env`。
 - **直接拼接未经序列化的值**：引号、换行等字符可能破坏生成源码。应保留 `JSON.stringify`，并只生成本例这样的受控数据。

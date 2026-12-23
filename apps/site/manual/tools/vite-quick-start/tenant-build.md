@@ -6,7 +6,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/code-tra
 
 # 多租户 / 多品牌差异化构建
 
-> 对应源码：`plugins/code-transform/tenant-build.ts`；公开输入位于 `src/plugin-lab/fixtures/code-transform/tenants/`；页面消费方是 `src/views/plugins/categories/CodeTransformDemos.vue`。
+> 对应源码：[`plugins/code-transform/tenant-build.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/tenant-build.ts)；公开输入位于 [`src/plugin-lab/fixtures/code-transform/tenants/`](https://github.com/ll0410/vite-learning/tree/main/src/plugin-lab/fixtures/code-transform/tenants)；页面消费方是 [`src/views/plugins/categories/CodeTransformDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeTransformDemos.vue)。
 
 同一套应用可能需要为不同客户显示不同品牌名、主题色和公开功能开关。这里的“租户”可以理解为一个客户或品牌。本例在每次开发服务启动或生产构建时选择一个租户，让同一份 Vue 源码使用不同的固定值；它不是打开页面后再运行时切换租户。
 
@@ -56,7 +56,7 @@ TENANT=beta（未设置时使用 default）
 TENANT=beta pnpm exec vite --port 5212 --strictPort
 ```
 
-`TENANT=beta` 只作用于这一次命令。插件因此读取 `src/plugin-lab/fixtures/code-transform/tenants/beta.json`，其完整内容是：
+`TENANT=beta` 只作用于这一次命令。插件因此读取 [`src/plugin-lab/fixtures/code-transform/tenants/beta.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/code-transform/tenants/beta.json)，其完整内容是：
 
 ```json
 {
@@ -124,7 +124,7 @@ const tenant = {
 
 ## 实现原理：`config` 钩子只做三件事
 
-完整实现位于 `plugins/code-transform/tenant-build.ts`。下面摘录 `config` 钩子及其白名单，省略插件工厂外层、导入和 `TenantConfig` 接口；钩子内的逻辑与源码一致：
+完整实现位于 [`plugins/code-transform/tenant-build.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/tenant-build.ts)。下面摘录 `config` 钩子及其白名单，省略插件工厂外层、导入和 `TenantConfig` 接口；钩子内的逻辑与源码一致：
 
 ```ts
 const tenantIds = new Set(['default', 'beta'])
@@ -180,7 +180,7 @@ JSON 只在钩子执行时读取。改变 `TENANT` 后需要重启开发服务�
 
 ### 让 TypeScript 认识四个标识符
 
-`src/types/code-transform.d.ts` 的完整声明如下：
+[`src/types/code-transform.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-transform.d.ts) 的完整声明如下：
 
 ```ts
 declare const __TENANT_ID__: string
@@ -189,11 +189,11 @@ declare const __TENANT_THEME__: string
 declare const __TENANT_BETA_PANEL__: boolean
 ```
 
-这些声明只用于类型检查，避免 TypeScript 把编译期标识符报告为未定义变量；它们不会生成运行时代码，也不会代替 `define` 提供实际值。`tsconfig.json` 已包含 `src/**/*.d.ts`，因此业务文件不需要导入这份声明。
+这些声明只用于类型检查，避免 TypeScript 把编译期标识符报告为未定义变量；它们不会生成运行时代码，也不会代替 `define` 提供实际值。[`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 已包含 `src/**/*.d.ts`，因此业务文件不需要导入这份声明。
 
 ### 插件已经注册，不需要另改共享配置
 
-`plugins/code-transform/index.ts` 已导入并注册插件。以下摘录省略其他插件的导入：
+[`plugins/code-transform/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/index.ts) 已导入并注册插件。以下摘录省略其他插件的导入：
 
 ```ts
 import { tenantBuildPlugin } from './tenant-build.ts'
@@ -208,7 +208,7 @@ export function codeTransformPlugins(): Plugin[] {
 }
 ```
 
-它在本组插件中排第三。`vite.config.ts` 又通过 `...codeTransformPlugins()` 展开整个数组，因此示例开箱即用，无需再修改共享配置。由于本插件只实现 `config`，这个注册位置不代表它会对分类页执行一次手写的第三步源码转换。
+它在本组插件中排第三。[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 又通过 `...codeTransformPlugins()` 展开整个数组，因此示例开箱即用，无需再修改共享配置。由于本插件只实现 `config`，这个注册位置不代表它会对分类页执行一次手写的第三步源码转换。
 
 ## 验证步骤
 

@@ -6,7 +6,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/code-tra
 
 # 生产配置替换与条件编译
 
-> 对应源码：`plugins/code-transform/conditional-build.ts` 与 `src/plugin-lab/fixtures/code-transform/conditional-build-fixture.ts`。
+> 对应源码：[`plugins/code-transform/conditional-build.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/conditional-build.ts) 与 [`src/plugin-lab/fixtures/code-transform/conditional-build-fixture.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/code-transform/conditional-build-fixture.ts)。
 
 同一份受控 fixture（固定示例输入）需要在开发服务器（dev）中保留占位符和诊断代码，在生产构建（build）中写入公开服务地址、打开公开实验开关，并删除开发期诊断代码。本例用一个很短的模块完整演示这个过程。
 
@@ -41,7 +41,7 @@ conditionalBuildPlugin 是否生效？
 
 ### 1. 输入：dev 中也能直接执行的模块
 
-下面是 `src/plugin-lab/fixtures/code-transform/conditional-build-fixture.ts` 的完整内容：
+下面是 [`src/plugin-lab/fixtures/code-transform/conditional-build-fixture.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/code-transform/conditional-build-fixture.ts) 的完整内容：
 
 ```ts
 // dev 中占位符仍是字符串，比较表达式让公开布尔开关默认为 false。
@@ -92,7 +92,7 @@ dev 与 build 的可观察结果如下：
 
 ### 3. 消费者：分类页让 fixture 进入模块图
 
-`src/views/plugins/categories/CodeTransformDemos.vue` 使用下面这行导入（这里只摘录本例相关行，省略其他脚本与模板）：
+[`src/views/plugins/categories/CodeTransformDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeTransformDemos.vue) 使用下面这行导入（这里只摘录本例相关行，省略其他脚本与模板）：
 
 ```ts
 import '@/plugin-lab/fixtures/code-transform/conditional-build-fixture'
@@ -171,7 +171,7 @@ transform(code, id) {
 
 ## 配置接入：插件已经注册
 
-`plugins/code-transform/index.ts` 中的相关代码如下（省略其他导入，数组内容与真实注册顺序一致）：
+[`plugins/code-transform/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/index.ts) 中的相关代码如下（省略其他导入，数组内容与真实注册顺序一致）：
 
 ```ts
 import { conditionalBuildPlugin } from './conditional-build.ts'
@@ -181,11 +181,11 @@ export function codeTransformPlugins(): Plugin[] {
 }
 ```
 
-共享 `vite.config.ts` 已经通过 `...codeTransformPlugins()` 展开该数组，位置在 `buildStampPlugin()` 之后、`autoImportPlugins()` 之前，因此本例不需要再修改共享配置。配置文件中的本地导入保留 `.ts` 后缀，与项目现有写法一致。
+共享 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已经通过 `...codeTransformPlugins()` 展开该数组，位置在 `buildStampPlugin()` 之后、`autoImportPlugins()` 之前，因此本例不需要再修改共享配置。配置文件中的本地导入保留 `.ts` 后缀，与项目现有写法一致。
 
 数组顺序不是所有钩子的唯一排序依据，还要看 `apply` 和 `enforce`。对这个 fixture 的生产构建来说，数组中排在前面的 `stripDebugPlugin()` 也属于前置插件，会先检查源码，但本 fixture 没有命中它的删除规则；随后才由本插件删块和替换。`injectTrackingPlugin()` 只处理指定 Vue 单文件组件，`tenantBuildPlugin()` 则通过 `config` 和 `define` 工作。
 
-`src/types/code-transform.d.ts` 目前只声明租户示例的四个 `__TENANT_*__` 常量。本例占位符位于字符串中，全局属性通过 `Object.assign` 动态写入，现有 TypeScript 代码没有直接访问这些新属性，所以不需要额外类型声明。如果业务代码开始直接读取 `globalThis.conditionalBuildPublicConfig`，再补充相应的 `GlobalThis` 类型声明。
+[`src/types/code-transform.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-transform.d.ts) 目前只声明租户示例的四个 `__TENANT_*__` 常量。本例占位符位于字符串中，全局属性通过 `Object.assign` 动态写入，现有 TypeScript 代码没有直接访问这些新属性，所以不需要额外类型声明。如果业务代码开始直接读取 `globalThis.conditionalBuildPublicConfig`，再补充相应的 `GlobalThis` 类型声明。
 
 ## 验证步骤
 

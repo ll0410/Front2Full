@@ -6,7 +6,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/html-inj
 
 # 注入 CSP meta、主题变量与首屏骨架
 
-安全策略、主题变量和加载占位看似是三件事，其实都要在 Vue 应用启动前准备好。本例用一个 Vite 插件集中处理它们，同时保留原始 `index.html` 的简洁结构。
+安全策略、主题变量和加载占位看似是三件事，其实都要在 Vue 应用启动前准备好。本例用一个 Vite 插件集中处理它们，同时保留原始 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 的简洁结构。
 
 一句话概括：**插件先把静态 HTML 改成“有安全策略、有主题样式、有加载占位”的页面；浏览器拿到它后可以绘制骨架，随后 Vue 挂载组件树并替换骨架，示例页再从真实 DOM（浏览器中的文档节点树）和计算样式（浏览器综合 CSS 后得到的最终样式）中读回结果。**
 
@@ -42,7 +42,7 @@ src/main.ts 执行 app.mount('#app')，组件树替换骨架
 
 ### 1. 输入：原始 HTML 中只有空的挂载点
 
-根目录 `index.html` 的相关代码如下。这里省略 `<head>` 和 `<body>` 外层标签；`#app` 是 Vue 组件树的挂载点，也就是组件树要插入的位置。
+根目录 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 的相关代码如下。这里省略 `<head>` 和 `<body>` 外层标签；`#app` 是 Vue 组件树的挂载点，也就是组件树要插入的位置。
 
 ```html
 <div id="app"></div>
@@ -54,7 +54,7 @@ src/main.ts 执行 app.mount('#app')，组件树替换骨架
 
 ### 2. 转换：同一个钩子返回 `html` 和 `tags`
 
-`plugins/html/inject-head-assets.ts` 在这个钩子中同时给出改写后的 HTML 和标签描述。本例的核心返回值与源码一致：
+[`plugins/html/inject-head-assets.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/inject-head-assets.ts) 在这个钩子中同时给出改写后的 HTML 和标签描述。本例的核心返回值与源码一致：
 
 ```ts
 transformIndexHtml(html): { html: string; tags: HtmlTagDescriptor[] } {
@@ -156,7 +156,7 @@ const headTags: HtmlTagDescriptor[] = [
 | 主题与骨架 style | `<head>` | `data-html-injection="theme"`、`--plugin-lab-accent: #6d28d9`、`--plugin-lab-accent-surface: #f5f3ff` |
 | 静态骨架 | `#app` 内部 | `id="plugin-lab-skeleton"`、`data-html-injection="skeleton"` |
 
-转换只作用于开发服务器内存中的 HTML 或构建产物，**不会回写根目录的 `index.html` 源文件**。
+转换只作用于开发服务器内存中的 HTML 或构建产物，**不会回写根目录的 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 源文件**。
 
 ### 4. 浏览器启动前：已经有可绘制的静态内容
 
@@ -166,7 +166,7 @@ const headTags: HtmlTagDescriptor[] = [
 
 ### 5. Vue 挂载：组件树替换 `#app` 的初始内容
 
-`src/main.ts` 在完成路由和示例安装后执行挂载，相关源码为：
+[`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) 在完成路由和示例安装后执行挂载，相关源码为：
 
 ```ts
 const app = createApp(App)
@@ -190,7 +190,7 @@ app.mount('#app')
 
 ### 6. 页面读取结果：验证的是浏览器实际拿到的东西
 
-`src/plugin-lab/routes/html-injection.ts` 把 `/plugins/html-injection` 指向 `HtmlInjectionDemos.vue`。该组件不是导入插件里的常量来展示，而是读取当前文档的 meta、元素的计算样式，以及骨架 DOM 是否还存在：
+[`src/plugin-lab/routes/html-injection.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/html-injection.ts) 把 `/plugins/html-injection` 指向 `HtmlInjectionDemos.vue`。该组件不是导入插件里的常量来展示，而是读取当前文档的 meta、元素的计算样式，以及骨架 DOM 是否还存在：
 
 ```ts
 // ……省略其他演示代码……
@@ -269,7 +269,7 @@ html.replace(
 
 ## 配置接入与源码对应关系
 
-`plugins/html/index.ts` 已把本例放进 HTML 注入插件数组：
+[`plugins/html/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/index.ts) 已把本例放进 HTML 注入插件数组：
 
 ```ts
 export function htmlInjectionPlugins(): Plugin[] {
@@ -279,7 +279,7 @@ export function htmlInjectionPlugins(): Plugin[] {
 
 数组顺序也是这些插件 `transformIndexHtml` 钩子的默认执行顺序。前一个插件返回的 `html` 会交给后一个插件继续处理，各插件声明的 `tags` 则由 Vite 汇总并注入最终页面。
 
-根 `vite.config.ts` 已在 `plugins` 数组中展开 `...htmlInjectionPlugins()`，所以本例不需要再添加一份独立配置。页面侧的连接也已经完成：
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已在 `plugins` 数组中展开 `...htmlInjectionPlugins()`，所以本例不需要再添加一份独立配置。页面侧的连接也已经完成：
 
 ```ts
 // src/plugin-lab/routes/html-injection.ts
@@ -290,7 +290,7 @@ export function htmlInjectionPlugins(): Plugin[] {
 }
 ```
 
-对应关系可以概括为：插件负责改写 HTML，`src/main.ts` 负责挂载根组件，路由负责加载演示组件，演示组件负责把最终 DOM 与计算样式展示出来。四者缺一不可。
+对应关系可以概括为：插件负责改写 HTML，[`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) 负责挂载根组件，路由负责加载演示组件，演示组件负责把最终 DOM 与计算样式展示出来。四者缺一不可。
 
 ## 验证步骤与可观察预期
 
@@ -310,7 +310,7 @@ curl http://localhost:5214/
 1. `<head>` 中存在 `meta[http-equiv="Content-Security-Policy-Report-Only"][data-html-injection="csp"]`，其 `content` 包含前文九条指令，并以 `; ` 连接。
 2. `<head>` 中存在 `style[data-html-injection="theme"]`，包含 `#6d28d9`、`#f5f3ff` 和骨架样式。
 3. `<div id="app">` 内存在 `#plugin-lab-skeleton`，并带有 `data-html-injection="skeleton"`、`role="status"` 和 `aria-label="页面加载中"`。
-4. 根目录 `index.html` 仍保留原来的空 `<div id="app"></div>`，没有被插件回写。
+4. 根目录 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 仍保留原来的空 `<div id="app"></div>`，没有被插件回写。
 
 ### 2. 检查 build 产物
 

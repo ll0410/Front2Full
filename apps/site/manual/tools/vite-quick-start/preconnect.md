@@ -48,7 +48,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/html-inj
 
 ### 1. 输入：四个字符串，两两等价
 
-`plugins/html/preconnect.ts` 中的默认数组是：
+[`plugins/html/preconnect.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/preconnect.ts) 中的默认数组是：
 
 ```ts
 const localOrigins = [
@@ -186,7 +186,7 @@ transformIndexHtml(html): { html: string; tags: HtmlTagDescriptor[] } {
 
 ## 页面展示的是注入结果，不是另一份硬编码答案
 
-路由 `src/plugin-lab/routes/html-injection.ts` 把 `/plugins/html-injection` 指向 `HtmlInjectionDemos.vue`。其中“本地 preconnect / dns-prefetch”面板写明“重复配置已归一化；下表直接读取当前文档 head 中的 link 元素。”
+路由 [`src/plugin-lab/routes/html-injection.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/html-injection.ts) 把 `/plugins/html-injection` 指向 `HtmlInjectionDemos.vue`。其中“本地 preconnect / dns-prefetch”面板写明“重复配置已归一化；下表直接读取当前文档 head 中的 link 元素。”
 
 对应实现确实直接查询带观察标记的真实 `<link>`：
 
@@ -208,7 +208,7 @@ const resourceHints = Array.from(
 
 ## 配置接入：默认端口固定为 5173
 
-`plugins/html/index.ts` 将本插件放在 HTML 注入插件数组末尾，省略 import 后的注册代码是：
+[`plugins/html/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/index.ts) 将本插件放在 HTML 注入插件数组末尾，省略 import 后的注册代码是：
 
 ```ts
 export function htmlInjectionPlugins(): Plugin[] {
@@ -216,7 +216,7 @@ export function htmlInjectionPlugins(): Plugin[] {
 }
 ```
 
-根 `vite.config.ts` 在 `plugins` 数组中通过 `...htmlInjectionPlugins()` 展开注册，同时声明：
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 在 `plugins` 数组中通过 `...htmlInjectionPlugins()` 展开注册，同时声明：
 
 ```ts
 server: {
@@ -234,7 +234,7 @@ server: {
 - 因为 `strictPort: false`，如果 `5173` 被占用，开发服务器可能换用其他端口，但注入的 href 仍是 `:5173`。
 - 构建 HTML 时也不存在“跟随当前 dev 端口”的逻辑，产物仍使用默认数组中的 `:5173`。
 
-`preconnect` 支持通过 `preconnect({ origins: [...] })` 显式传入其他绝对 HTTP(S) origin。更换实际端口或部署到真实跨域源时，应在 `plugins/html/index.ts` 的注册处提供对应配置，而不是只改开发服务器端口并期待标签自动变化。
+`preconnect` 支持通过 `preconnect({ origins: [...] })` 显式传入其他绝对 HTTP(S) origin。更换实际端口或部署到真实跨域源时，应在 [`plugins/html/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/index.ts) 的注册处提供对应配置，而不是只改开发服务器端口并期待标签自动变化。
 
 ## 验证步骤：分别检查 dev、build 和两个 HTML 入口
 
@@ -267,7 +267,7 @@ pnpm exec vite --port 5173 --strictPort
 
 ### 2. 开发环境：检查 Admin 第二个入口
 
-多页应用（MPA）是指项目包含多个独立 HTML 入口。本例除了主 `index.html`，还有 `admin.html`；后者运行自己的 `src/mpa/admin.ts`，不会启动主 SPA 的 Vue Router，因此 Admin 页面不会出现上述演示表格。
+多页应用（MPA）是指项目包含多个独立 HTML 入口。本例除了主 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，还有 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html)；后者运行自己的 [`src/mpa/admin.ts`](https://github.com/ll0410/vite-learning/blob/main/src/mpa/admin.ts)，不会启动主 SPA 的 Vue Router，因此 Admin 页面不会出现上述演示表格。
 
 可以打开 `http://localhost:5173/admin.html` 后在 Elements 中检查 `<head>`，也可以分别请求两个开发入口的原始 HTML：
 
@@ -330,4 +330,4 @@ pnpm build
 
 :::
 
-HTML 转换钩子的背景见 [ch10 插件机制](/manual/tools/vite-quick-start/plugin-mechanism)；`index.html` 与 `admin.html` 的构建入口注册方式见 [MPA 按入口注入不同标签](/manual/tools/vite-quick-start/mpa-entry)。
+HTML 转换钩子的背景见 [ch10 插件机制](/manual/tools/vite-quick-start/plugin-mechanism)；[`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 与 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html) 的构建入口注册方式见 [MPA 按入口注入不同标签](/manual/tools/vite-quick-start/mpa-entry)。

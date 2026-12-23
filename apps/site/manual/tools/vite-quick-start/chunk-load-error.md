@@ -6,7 +6,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 
 # 懒加载失败与发版后旧 chunk 404
 
-代码分割把一次大请求拆成了多次小请求，也把「加载失败」从一个边缘情况变成了必须处理的路径。最常见的两种失败是：用户网络抖动导致 `import()` 超时；应用发版后旧 `index.html` 还在引用已经删除的带哈希 chunk，浏览器拿到 404。
+代码分割把一次大请求拆成了多次小请求，也把「加载失败」从一个边缘情况变成了必须处理的路径。最常见的两种失败是：用户网络抖动导致 `import()` 超时；应用发版后旧 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 还在引用已经删除的带哈希 chunk，浏览器拿到 404。
 
 ::: tip 结论先行
 - **适用**：所有使用路由懒加载或组件级 `import()` 的 SPA，尤其是发版频繁、用户会话较长的产品。
@@ -22,7 +22,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 | 现象 | 典型原因 | 处理方式 |
 | --- | --- | --- |
 | 弱网、断网、请求超时 | 网络暂时不可用 | 提示重试，有限次数退避 |
-| 发版后旧 chunk 404 | 新构建删除了旧哈希文件 | 重新加载 `index.html`，拿到新资源清单 |
+| 发版后旧 chunk 404 | 新构建删除了旧哈希文件 | 重新加载 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，拿到新资源清单 |
 | CDN 缓存了旧 HTML | HTML 缓存策略错误 | 修缓存头，见 [12.4](/manual/tools/vite-quick-start/cache-and-deploy) |
 | 用户停留在旧页面很久 | 长会话 + 频繁发版 | 首次导航失败时一次性刷新 |
 
@@ -32,7 +32,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 
 ### 1. 在路由层统一兜底
 
-Vue Router 的 `onError` 能拿到导航过程中抛出的错误。下面是一段**示例，按需加入** `src/router/index.ts`：
+Vue Router 的 `onError` 能拿到导航过程中抛出的错误。下面是一段**示例，按需加入** [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts)：
 
 ```ts
 const CHUNK_ERROR =
@@ -107,14 +107,14 @@ async function loadFormatModule() {
 
 ### 3. 为什么刷新能解决发版 404
 
-SPA 的路由表在 `index.html` 加载的入口 chunk 里。发版后：
+SPA 的路由表在 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 加载的入口 chunk 里。发版后：
 
 1. 旧页面内存中的路由仍指向旧哈希文件名。
 2. 新构建已经删除了旧 chunk，CDN / 静态服务器返回 404。
-3. 刷新会重新请求 `index.html`，拿到新入口和新 chunk 映射。
+3. 刷新会重新请求 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，拿到新入口和新 chunk 映射。
 4. 新入口再按需加载新文件。
 
-所以刷新能生效的前提是 **`index.html` 本身不能被长缓存**。如果 HTML 也被 CDN 缓存一年，刷新只会拿到旧入口，继续 404。缓存头配置见 [12.4 缓存、CDN 与部署](/manual/tools/vite-quick-start/cache-and-deploy)。
+所以刷新能生效的前提是 **[`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 本身不能被长缓存**。如果 HTML 也被 CDN 缓存一年，刷新只会拿到旧入口，继续 404。缓存头配置见 [12.4 缓存、CDN 与部署](/manual/tools/vite-quick-start/cache-and-deploy)。
 
 ## 在本仓库验证
 
@@ -143,7 +143,7 @@ pnpm preview
 预期：旧页面请求旧 `Dashboard-*.js` 得到 404，`router.onError` 触发一次性刷新，刷新后进入新版本页面。若没有触发，检查：
 
 - `pnpm preview` 是否真的在服务新 `dist`。
-- 浏览器是否缓存了旧 `index.html`。
+- 浏览器是否缓存了旧 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)。
 - 错误信息是否被浏览器改写，导致正则没有匹配。
 
 > 本地验证会临时改动运行中的 dist 与页面状态，验证完重新 `pnpm build` 即可，不需要修改源码。
@@ -153,7 +153,7 @@ pnpm preview
 - **只 `catch` 不提示**：用户看到按钮没反应，以为功能坏了。
 - **刷新循环**：没有时间窗口或次数限制，遇到持续 404 会无限刷新。
 - **把网络错误当发版错误**：弱网重试即可，直接刷新会丢失表单和滚动位置。
-- **忘记 HTML 缓存策略**：只处理 chunk 错误，但 `index.html` 本身被长缓存，刷新也拿不到新入口。
+- **忘记 HTML 缓存策略**：只处理 chunk 错误，但 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 本身被长缓存，刷新也拿不到新入口。
 - **Service Worker 缓存旧资源**：有 PWA 时要在发版时更新缓存版本，否则刷新仍可能命中旧 chunk。
 - **CDN 未刷新**：静态资源删除后边缘节点仍有旧缓存，需要用版本化路径或主动刷新。
 - **重试没有上限**：组件级重试和路由级刷新叠加时，要确保总次数可控。

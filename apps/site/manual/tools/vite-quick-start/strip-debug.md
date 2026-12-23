@@ -8,9 +8,9 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/code-tra
 
 开发时保留 `console`、`debugger` 和诊断代码很方便，但发布前往往需要有选择地清理它们。难点不只是“让语句消失”，还要说清楚**删的是哪个文件、哪一类语句，以及哪些普通代码必须留下**。
 
-本例用一份固定输入回答这些问题。它不是通用的 JavaScript 压缩器，也不会处理项目里的任意 `console`：普通 `src/` 模块只延续 ch10 的单行 `console.debug` 清理；更完整的 console、`debugger` 和测试块裁剪只发生在受控 fixture 中。
+本例用一份固定输入回答这些问题。它不是通用的 JavaScript 压缩器，也不会处理项目里的任意 `console`：普通 [`src/`](https://github.com/ll0410/vite-learning/tree/main/src) 模块只延续 ch10 的单行 `console.debug` 清理；更完整的 console、`debugger` 和测试块裁剪只发生在受控 fixture 中。
 
-> 对应源码：仓库根目录的 `plugins/strip-debug.ts`。这是 [ch10 基础示例](/manual/tools/vite-quick-start/plugin-mechanism) 的受控增强版。
+> 对应源码：仓库根目录的 [`plugins/strip-debug.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/strip-debug.ts)。这是 [ch10 基础示例](/manual/tools/vite-quick-start/plugin-mechanism) 的受控增强版。
 
 ::: tip 现成方案速览
 - **官方 / 成熟方案**：Vite 8 用 Oxc 压缩选项 `dropConsole` / `dropDebugger` 移除调试代码；测试块可写成标准 label，再用 Rolldown [`dropLabels`](https://rolldown.rs/reference/InputOptions.transform) 删除。
@@ -43,7 +43,7 @@ dev 是对照组：插件声明了 `apply: 'build'`，所以同一份 fixture �
 
 ### 1. 输入：一份包含三类调试代码的 fixture
 
-`src/plugin-lab/fixtures/code-transform/strip-debug-fixture.ts` 的完整内容如下：
+[`src/plugin-lab/fixtures/code-transform/strip-debug-fixture.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/code-transform/strip-debug-fixture.ts) 的完整内容如下：
 
 ```ts
 // 只供 strip-debug 教学断言使用；dev 中保留全部语句。
@@ -81,7 +81,7 @@ Object.assign(globalThis, { stripDebugDevSentinel })
 
 ### 3. 消费者：分类页用副作用导入把 fixture 带进构建
 
-`src/views/plugins/categories/CodeTransformDemos.vue` 的 `<script setup>` 中有下面这条真实导入：
+[`src/views/plugins/categories/CodeTransformDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeTransformDemos.vue) 的 `<script setup>` 中有下面这条真实导入：
 
 ```ts
 import '@/plugin-lab/fixtures/code-transform/strip-debug-fixture'
@@ -91,7 +91,7 @@ import '@/plugin-lab/fixtures/code-transform/strip-debug-fixture'
 
 fixture 又通过 `Object.assign(globalThis, { stripDebugDevSentinel })` 把普通值挂到浏览器的全局对象上，给产物断言和预览页面留下一个可观察结果。页面本身并不读取它做渲染。
 
-分类页路由位于 `src/plugin-lab/routes/code-transform.ts`：
+分类页路由位于 [`src/plugin-lab/routes/code-transform.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/code-transform.ts)：
 
 ```ts
 {
@@ -168,13 +168,13 @@ const controlledFixtureRoot = '/src/plugin-lab/fixtures/code-transform/'
 | 受控 fixture 目录之外的 `/src/` 模块 | 没有 `console.debug` 就提前返回；有则只删除完整的单行 `console.debug(...)` |
 | `/src/plugin-lab/fixtures/code-transform/` 中的 fixture | 继续检查其他规则，删除受支持的单行 console、独立 `debugger` 和 `test-only` 块 |
 
-例如 `src/main.ts` 中的下面这行会在 build 时被删除，但周边 import、应用创建和挂载代码都保留：
+例如 [`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) 中的下面这行会在 build 时被删除，但周边 import、应用创建和挂载代码都保留：
 
 ```ts
 console.debug('[boot]', bootNote)
 ```
 
-`src/hmr-demo/no-accept.ts` 和 `src/hmr-demo/counter.ts` 中的单行 `console.debug` 也遵循同一规则。普通模块里的 `console.log/info/warn/error` 不会因为 fixture 支持这些方法就被一并删除。
+[`src/hmr-demo/no-accept.ts`](https://github.com/ll0410/vite-learning/blob/main/src/hmr-demo/no-accept.ts) 和 [`src/hmr-demo/counter.ts`](https://github.com/ll0410/vite-learning/blob/main/src/hmr-demo/counter.ts) 中的单行 `console.debug` 也遵循同一规则。普通模块里的 `console.log/info/warn/error` 不会因为 fixture 支持这些方法就被一并删除。
 
 受控 fixture 不能在“没有 `console.debug`”时提前返回，因为其中还可能只有 `console.log`、`debugger` 或测试标记。
 
@@ -196,13 +196,13 @@ return changed ? { code: cleaned, map: null } : undefined
 
 ## 接入：注册插件，并确保输入进入模块图
 
-`plugins/code-transform/index.ts` 中的 `codeTransformPlugins()` 已注册本例，真实返回数组为：
+[`plugins/code-transform/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-transform/index.ts) 中的 `codeTransformPlugins()` 已注册本例，真实返回数组为：
 
 ```ts
 return [stripDebugPlugin(), injectTrackingPlugin(), tenantBuildPlugin(), conditionalBuildPlugin()]
 ```
 
-共享 `vite.config.ts` 在 `plugins` 数组中展开分类插件：
+共享 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 在 `plugins` 数组中展开分类插件：
 
 ```ts
 ...codeTransformPlugins(),
@@ -269,7 +269,7 @@ NODE
 strip-debug 产物断言通过
 ```
 
-三个哨兵检查分别对应 console、`debugger` 和测试块；普通哨兵检查防止“为了删除调试代码，把整份模块也删掉”；`console.debug` 正则则延续 ch10 对 `src/main.ts` 和 HMR 示例的回归断言。
+三个哨兵检查分别对应 console、`debugger` 和测试块；普通哨兵检查防止“为了删除调试代码，把整份模块也删掉”；`console.debug` 正则则延续 ch10 对 [`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) 和 HMR 示例的回归断言。
 
 这里的全产物扫描是当前项目的教学断言，不表示插件处理了 `node_modules`。如果未来某个依赖包合法包含 `console.debug`，应细化断言目标，而不是擅自把本插件的处理范围扩大到依赖包。
 

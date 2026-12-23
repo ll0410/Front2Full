@@ -103,7 +103,7 @@ pnpm preview
 
 ## 五、必须知道的常识问题
 
-### 1. 为什么必须有 `index.html`
+### 1. 为什么必须有 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)
 
 Vite 以 HTML 为入口，自动解析其中的 `<script type="module">` 与资源引用。没有 HTML 就没有入口（库模式除外）。
 
@@ -124,14 +124,14 @@ build: {
 
 ### 3. 改了配置为什么没生效
 
-配置不会热更新，也没有 HMR。改完 `Ctrl+C` 重启。改 `.env` 文件同理。
+配置不会热更新，也没有 HMR。改完 `Ctrl+C` 重启。改 [`.env`](https://github.com/ll0410/vite-learning/blob/main/.env) 文件同理。
 
 ### 4. `resolve.alias` 生效了，但编辑器报红
 
 Vite 只负责运行时/构建时解析，编辑器需要自己的映射：
 
 - JS 项目：`jsconfig.json` 的 `compilerOptions.paths`
-- TS 项目：`tsconfig.json` 的 `compilerOptions.paths`
+- TS 项目：[`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 的 `compilerOptions.paths`
 
 两边不同步，就会出现「能跑但类型报错」。ch05 会补上。
 

@@ -68,7 +68,7 @@ if (total > LIMIT_GZIP) {
 
 要点：
 
-- 只统计 `index.html` 直接引用的 JS，不统计所有异步 chunk；否则懒加载页面也会被算进首屏。
+- 只统计 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 直接引用的 JS，不统计所有异步 chunk；否则懒加载页面也会被算进首屏。
 - 用 gzip 体积而不是原始体积，更接近真实传输成本。
 - 预算值先用当前基线留 10%~20% 余量，再逐步收紧。
 - 阈值写死在脚本里，改动需要代码评审，避免随手放宽。

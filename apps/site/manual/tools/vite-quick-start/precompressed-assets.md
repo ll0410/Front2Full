@@ -48,4 +48,4 @@ gzip off;               # 既然静态都有了，可关实时压缩（或保留
 - **Brotli 只在 HTTPS 下生效**（浏览器策略），所以 `.br` 实际覆盖的是 HTTPS 流量，但现阶段这基本就是全部流量。
 - **千万别双重压缩**：如果服务端配了动态 gzip 又找不到静态文件，会先压缩 `.br` 文件本身再发出去——所以要保证压缩副本与原文件同步部署，清理旧产物。
 - **正确设置缓存**：产物带 hash 的静态资源配 `Cache-Control: immutable` 长缓存，预压缩副本共享同一策略。
-- **`index.html` 这类无 hash 文件**也可以预压缩，但要配合协商缓存（ETag/Last-Modified），Nginx 的 `gzip_static` 处理 etag 没问题。
+- **[`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 这类无 hash 文件**也可以预压缩，但要配合协商缓存（ETag/Last-Modified），Nginx 的 `gzip_static` 处理 etag 没问题。

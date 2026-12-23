@@ -6,7 +6,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 
 # 批量懒加载：import.meta.glob 与路由分组
 
-路由少的时候，手写 `component: () => import('@/views/About.vue')` 最直观。路由一多，重复的动态导入既容易漏，也会让 `src/router/index.ts` 变成一长串复制粘贴。`import.meta.glob` 把「目录里的页面文件」一次性映射成懒加载函数，适合按目录批量注册路由。
+路由少的时候，手写 `component: () => import('@/views/About.vue')` 最直观。路由一多，重复的动态导入既容易漏，也会让 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 变成一长串复制粘贴。`import.meta.glob` 把「目录里的页面文件」一次性映射成懒加载函数，适合按目录批量注册路由。
 
 ::: tip 结论先行
 - **适用**：同一目录下有一批结构一致、都适合懒加载的页面路由（通常 5 个以上）。
@@ -21,7 +21,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 
 出现下面情况时，值得改成批量注册：
 
-- 页面文件集中放在 `src/views/`，命名有稳定规律。
+- 页面文件集中放在 [`src/views/`](https://github.com/ll0410/vite-learning/tree/main/src/views)，命名有稳定规律。
 - 大多数页面首屏用不到，应该懒加载。
 - 团队经常新增页面，希望减少路由文件的改动。
 
@@ -31,7 +31,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/performance/adva
 
 ### 1. 用 glob 拿到「路径 → 动态导入函数」映射
 
-在 `src/router/index.ts` 中，glob 的匹配模式是**相对当前文件**的：
+在 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 中，glob 的匹配模式是**相对当前文件**的：
 
 ```ts
 const viewModules = import.meta.glob('../views/*.vue')
@@ -120,7 +120,7 @@ Vite / Rolldown 会为每个动态导入生成独立 chunk，chunk 名通常来�
 
 ## 在本仓库验证
 
-当前仓库的 `src/router/index.ts` 仍是显式注册，可以直接对照它观察现有 chunk：
+当前仓库的 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 仍是显式注册，可以直接对照它观察现有 chunk：
 
 ```bash
 pnpm build
@@ -142,7 +142,7 @@ pnpm dev
 - 新增页面文件后，`dist/assets` 自动多出对应 chunk。
 - 把某个页面误设为 `eager: true` 后，该页面不再生成独立 chunk，首屏体积变大。
 
-验证完请恢复 `src/router/index.ts`，不要把临时实验混进正式代码。
+验证完请恢复 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts)，不要把临时实验混进正式代码。
 
 ## 常见坑
 

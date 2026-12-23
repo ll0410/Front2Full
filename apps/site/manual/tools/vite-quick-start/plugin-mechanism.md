@@ -142,7 +142,7 @@ options(inputOptions) {
 }
 ```
 
-`configResolved` 之后、`buildStart` 之前调用，作用是调整打包器的输入选项。日常改 `input`、`treeshake` 等优先写在 `vite.config.ts` 的 `build.rolldownOptions` 里，很少单独写这个钩子。
+`configResolved` 之后、`buildStart` 之前调用，作用是调整打包器的输入选项。日常改 `input`、`treeshake` 等优先写在 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 的 `build.rolldownOptions` 里，很少单独写这个钩子。
 
 ::: details 插件示例
 
@@ -264,7 +264,7 @@ transformIndexHtml(html, context) {
 - [11 注入 CSP、主题与首屏骨架](/manual/tools/vite-quick-start/head-assets)：注入 CSP meta、主题样式并替换挂载点骨架
 - [12 MPA 按入口注入不同标签](/manual/tools/vite-quick-start/mpa-entry)：用 `context.filename` 区分 `index` / `admin` 并注入标题与 meta
 - [13 注入 preconnect 性能提示](/manual/tools/vite-quick-start/preconnect)：按 origin 生成 `preconnect` 与 `dns-prefetch`
-- 本章 `plugins/append-build-stamp.ts`：向 `head` 注入构建时间戳 meta
+- 本章 [`plugins/append-build-stamp.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/append-build-stamp.ts)：向 `head` 注入构建时间戳 meta
 
 :::
 
@@ -335,7 +335,7 @@ closeBundle() {
 
 ## 三、四个插件逐个拆解
 
-### 1. `plugins/virtual-app-info.ts` — 虚拟模块
+### 1. [`plugins/virtual-app-info.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/virtual-app-info.ts) — 虚拟模块
 
 ```ts
 resolveId(id) {
@@ -350,9 +350,9 @@ load(id) {
 - `\0` 前缀是社区约定：表示「这不是真实文件路径」，防止被后续插件再解析。
 - 虚拟模块适合：版本信息、自动生成的配置、编译期常量、代码生成。
 
-要让它有类型，需要 `declare module 'virtual:app-info'`（见 `src/types/plugins.d.ts`）。
+要让它有类型，需要 `declare module 'virtual:app-info'`（见 [`src/types/plugins.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/plugins.d.ts)）。
 
-### 2. `plugins/append-build-stamp.ts` — HTML 注入
+### 2. [`plugins/append-build-stamp.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/append-build-stamp.ts) — HTML 注入
 
 ```ts
 transformIndexHtml() {
@@ -364,7 +364,7 @@ transformIndexHtml() {
 
 比起自己拼字符串，返回 `tags` 能保证插入位置正确、与 Vite 的其他 HTML 处理不打架。
 
-### 3. `plugins/mock-api.ts` — dev 中间件
+### 3. [`plugins/mock-api.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/mock-api.ts) — dev 中间件
 
 ```ts
 apply: 'serve',
@@ -377,7 +377,7 @@ configureServer(server) {
 - 适合本地 mock、代理兜底、预览服务扩展。
 - 生产环境的 mock 应该由后端或 MSW 承担，不要指望插件。
 
-### 4. `plugins/strip-debug.ts` — 构建期代码改写
+### 4. [`plugins/strip-debug.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/strip-debug.ts) — 构建期代码改写
 
 ```ts
 apply: 'build',
@@ -410,7 +410,7 @@ http://localhost:5173/__inspect/
 
 Vite 8 内置了 devtools 鉴权机制。独立打开 `__inspect/` 页面时，浏览器没有经过主页面的鉴权握手，会拿到 `401` 响应，导致页面黑屏、什么都不显示。
 
-在 `vite.config.ts` 里加一行：
+在 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 里加一行：
 
 ```ts
 devtools: {
@@ -486,7 +486,7 @@ devtools: {
 ## 观察点
 
 - 虚拟模块在 DevTools 的 Network 里请求路径是 `/@id/__x00__virtual:app-info`（`\0` 被编码）。
-- `strip-debug` 只影响 `src/` 下的模块，`node_modules` 与插件自身不受影响。
+- `strip-debug` 只影响 [`src/`](https://github.com/ll0410/vite-learning/tree/main/src) 下的模块，`node_modules` 与插件自身不受影响。
 - `mock-api` 在 `pnpm build` 时不会报错也不会执行（`apply: 'serve'`）。
 
 ## 检查点
@@ -510,7 +510,7 @@ devtools: {
 
 - `handleHotUpdate`：自定义哪些文件变化触发 HMR。
 - `configurePreviewServer`：给 `vite preview` 也挂中间件。
-- 发布插件的最小结构：`package.json` 的 `exports` + `peerDependencies: { vite: '^8.0.0' }` + `name` 带前缀。
+- 发布插件的最小结构：[`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 的 `exports` + `peerDependencies: { vite: '^8.0.0' }` + `name` 带前缀。
 - 常用插件怎么选：见 [附录：开发必备插件清单](/manual/tools/vite-quick-start/essential-plugins)。
 - 阅读：<https://vite.dev/guide/api-plugin>
 

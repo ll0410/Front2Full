@@ -61,7 +61,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/build-ou
 | `assets/index-Bl-LcrJZ.css` | asset | 字符串形式的 `output.source` | 是 |
 | `assets/big-DAT-qnLn.png` | asset | `Uint8Array` 形式的 `output.source` | 是 |
 | `lab-manifest.json` | asset | 前一个插件已经发射的 JSON 内容 | 是 |
-| `index.html` | asset | HTML 内容 | 否，明确跳过 |
+| [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) | asset | HTML 内容 | 否，明确跳过 |
 | `version.json` / `cdn-manifest.json` | asset | 清单内容 | 否，明确排除清单自身 |
 
 关键点是“读取当前 `bundle`”，而不是根据 `dist/assets` 里有哪些文件反推本次产物。这样既能拿到尚未写盘的最终内容，也不会把上一轮构建遗留的文件算进去。
@@ -148,7 +148,7 @@ dist/
 
 ## 核心原理：看完输出，再回头看钩子
 
-完整实现位于 `plugins/build-output/deployment-artifacts.ts`。下面按执行顺序拆开说明；代码摘录省略了插件对象外层、类型接口和注释，保留真实函数名、字段与处理逻辑。
+完整实现位于 [`plugins/build-output/deployment-artifacts.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/deployment-artifacts.ts)。下面按执行顺序拆开说明；代码摘录省略了插件对象外层、类型接口和注释，保留真实函数名、字段与处理逻辑。
 
 ### 1. `apply: 'build'`：把作用范围限制在生产构建
 
@@ -251,7 +251,7 @@ this.emitFile({
 
 ## 配置接入：顺序和钩子阶段同样重要
 
-插件已经由 `plugins/build-output/index.ts` 中的 `buildOutputPlugins()` 注册：
+插件已经由 [`plugins/build-output/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/index.ts) 中的 `buildOutputPlugins()` 注册：
 
 ```ts
 return [
@@ -262,7 +262,7 @@ return [
 ]
 ```
 
-`vite.config.ts` 再通过 `...buildOutputPlugins()` 展开到 `plugins` 数组。当前 `build.outDir` 是 `dist`，`build.assetsDir` 是 `assets`，所以清单里的 `assets/...` 可以直接映射到 `dist/assets/...`。
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 再通过 `...buildOutputPlugins()` 展开到 `plugins` 数组。当前 `build.outDir` 是 `dist`，`build.assetsDir` 是 `assets`，所以清单里的 `assets/...` 可以直接映射到 `dist/assets/...`。
 
 ### 为什么必须使用 `order: 'post'`
 
@@ -286,9 +286,9 @@ generateBundle: {
 3. `deploymentArtifactsPlugin()` 计算摘要并发射两份清单。
 4. `staticDeploymentPlugin()` 最后改写 HTML、添加 SRI，并发射 `robots.txt` 与 `_headers`，所以这些后产生的文件不在清单里。
 
-`vite-plugin-compression2` 在 `vite.config.ts` 中注册得更晚，同在后置阶段时按这个顺序生成 `.gz` / `.br`，所以压缩文件也不在两份清单中。清单 JSON 自己随后可能被压缩成 `.json.gz` / `.json.br`，但这些压缩副本同样不会被清单收录。
+`vite-plugin-compression2` 在 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 中注册得更晚，同在后置阶段时按这个顺序生成 `.gz` / `.br`，所以压缩文件也不在两份清单中。清单 JSON 自己随后可能被压缩成 `.json.gz` / `.json.br`，但这些压缩副本同样不会被清单收录。
 
-本例没有新增路由、业务页面或 dev 中间件：`src/plugin-lab/routes/build-output.ts` 是空数组，`src/plugin-lab/catalog/build-output.ts` 只把本条目标记为 `buildOnly` 并提供教程入口。分类页上的“构建验证”标签不是运行结果，仍须执行下面的构建断言。
+本例没有新增路由、业务页面或 dev 中间件：[`src/plugin-lab/routes/build-output.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/build-output.ts) 是空数组，[`src/plugin-lab/catalog/build-output.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/catalog/build-output.ts) 只把本条目标记为 `buildOnly` 并提供教程入口。分类页上的“构建验证”标签不是运行结果，仍须执行下面的构建断言。
 
 ## 验证步骤
 

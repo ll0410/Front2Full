@@ -65,7 +65,7 @@ export default [
 
 ### 3. 消费：遍历注册表并注册组件
 
-`src/plugin-lab/setup/code-generation.ts` 导入这个数组，核心注册逻辑是：
+[`src/plugin-lab/setup/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/setup/code-generation.ts) 导入这个数组，核心注册逻辑是：
 
 ```ts
 components.forEach(({ name, component }) => {
@@ -83,7 +83,7 @@ components.forEach(({ name, component }) => {
 
 看完生成结果，再回头看三个关键钩子就容易多了：
 
-- `configResolved`：保存项目根目录 `root`，从而确定要扫描的 `src/components/auto` 和 `src/views/conventional`。
+- `configResolved`：保存项目根目录 `root`，从而确定要扫描的 [`src/components/auto`](https://github.com/ll0410/vite-learning/tree/main/src/components/auto) 和 [`src/views/conventional`](https://github.com/ll0410/vite-learning/tree/main/src/views/conventional)。
 - `resolveId`：认领 `virtual:auto-components` 和 `virtual:conventional-routes`，告诉 Vite“这些模块由本插件处理”。
 - `load`：扫描对应目录，生成并返回前面看到的 JavaScript 源码。
 
@@ -107,7 +107,7 @@ import 'virtual:auto-components'
 
 本例使用三条简单约定：
 
-| 页面文件（相对于 `src/views/conventional`） | 生成路径 | 生成名称 |
+| 页面文件（相对于 [`src/views/conventional`](https://github.com/ll0410/vite-learning/tree/main/src/views/conventional)） | 生成路径 | 生成名称 |
 | --- | --- | --- |
 | `index.vue` | `/conventional` | `conventional-index` |
 | `about.vue` | `/conventional/about` | `conventional-about` |
@@ -133,7 +133,7 @@ export default [
 
 ### 3. 消费：展开进真实路由数组
 
-`src/plugin-lab/routes/code-generation.ts` 直接展开虚拟模块的默认导出：
+[`src/plugin-lab/routes/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/code-generation.ts) 直接展开虚拟模块的默认导出：
 
 ```ts
 import conventionalRoutes from 'virtual:conventional-routes'
@@ -159,7 +159,7 @@ export const codeGenerationRoutes = [
 
 ## 对照真实源码阅读
 
-完整实现位于 `plugins/code-generation/auto-discovery.ts`，可以按下面的对应关系阅读：
+完整实现位于 [`plugins/code-generation/auto-discovery.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/auto-discovery.ts)，可以按下面的对应关系阅读：
 
 | 要理解的步骤 | 源码位置 | 作用 |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ export const codeGenerationRoutes = [
 | 提供虚拟模块 | `resolveId`、`load` | 认领模块 ID，扫描目录并返回生成的源码 |
 | 处理目录结构变化 | `configureServer` | 监听新增和删除，更新生成清单 |
 
-插件由 `plugins/code-generation/index.ts` 中的 `codeGenerationPlugins()` 注册。两个虚拟模块的类型声明位于 `src/types/code-generation.d.ts`，分别描述组件注册项数组和 `RouteRecordRaw[]`。
+插件由 [`plugins/code-generation/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/index.ts) 中的 `codeGenerationPlugins()` 注册。两个虚拟模块的类型声明位于 [`src/types/code-generation.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-generation.d.ts)，分别描述组件注册项数组和 `RouteRecordRaw[]`。
 
 ## 开发时：修改文件与新增文件有什么不同
 
@@ -238,7 +238,7 @@ curl http://localhost:5211/@id/__x00__virtual:conventional-routes
 - **只生成数据却没有接入路由器**：必须由路由数组展开生成记录，否则 Inspect 中再正确也无法导航。
 - **新增文件后只刷新 SFC**：虚拟模块缓存的仍是旧文件列表，必须失效虚拟模块；整页刷新还会重新执行组件注册和路由创建。
 - **路由顺序错误**：通配 404 如果排在生成记录之前，就会先截获页面；项目已保证分类路由位于 404 前。
-- **dev 路径与源码目录冲突**：分类示例使用 `/plugin-lab/code-generation`，避免 `/plugins/code-generation` 命中根目录下的真实 `plugins/code-generation/index.ts`。
+- **dev 路径与源码目录冲突**：分类示例使用 `/plugin-lab/code-generation`，避免 `/plugins/code-generation` 命中根目录下的真实 [`plugins/code-generation/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/index.ts)。
 
 :::
 

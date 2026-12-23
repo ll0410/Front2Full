@@ -151,7 +151,7 @@ compression({ algorithms: ['gzip', 'brotliCompress'], threshold: 1024 })
 
 - [ ] 产物是否带内容 hash（默认是）？
 - [ ] vendor 与业务代码是否分开，避免一次发版全部失效？
-- [ ] `index.html` 是否配置了 `no-cache`？
+- [ ] [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 是否配置了 `no-cache`？
 
 **构建**
 

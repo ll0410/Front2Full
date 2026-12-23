@@ -40,15 +40,15 @@ script → TS 转译；template → render 函数；style → 独立的 CSS 请�
 
 | 变更 | 说明 |
 | --- | --- |
-| `vite.config.js` → `vite.config.ts` | Vite 原生支持 TS 配置，无需编译 |
+| `vite.config.js` → [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) | Vite 原生支持 TS 配置，无需编译 |
 | 注册 `vue()` | `plugins: [vue()]` |
-| `src/main.js` → `src/main.ts` | `createApp(App).use(router).mount('#app')` |
-| 新增 `src/App.vue` | 布局 + 导航 + `RouterView` |
-| 新增 `src/router/index.ts` | `createWebHistory(import.meta.env.BASE_URL)` |
+| `src/main.js` → [`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) | `createApp(App).use(router).mount('#app')` |
+| 新增 [`src/App.vue`](https://github.com/ll0410/vite-learning/blob/main/src/App.vue) | 布局 + 导航 + `RouterView` |
+| 新增 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) | `createWebHistory(import.meta.env.BASE_URL)` |
 | 新增 `src/views/*.vue` | Home / About / NotFound |
 | `src/utils/math.js` → `math.ts` | 跟随 TS 迁移 |
-| 新增 `tsconfig.json` | 含 `paths: { "@/*": ["src/*"] }` |
-| `index.html` 入口 | `/src/main.js` → `/src/main.ts` |
+| 新增 [`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) | 含 `paths: { "@/*": ["src/*"] }` |
+| [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 入口 | `/src/main.js` → `/src/main.ts` |
 
 ## 三、别名要配两遍
 
@@ -58,8 +58,8 @@ script → TS 转译；template → render 函数；style → 独立的 CSS 请�
 "paths": { "@/*": ["src/*"] }
 ```
 
-- `vite.config.ts` 的 `resolve.alias` 负责**运行时/构建时解析**。
-- `tsconfig.json` 的 `paths` 负责**编辑器与类型检查解析**。
+- [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 的 `resolve.alias` 负责**运行时/构建时解析**。
+- [`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 的 `paths` 负责**编辑器与类型检查解析**。
 
 只配一个的典型症状：页面能跑，但编辑器把 `@/views/Home.vue` 标红；或者反过来。两处保持一致即可。
 
@@ -76,7 +76,7 @@ Vite 用 Oxc 转译 TS，**只去掉类型、不做检查**。这意味着：
 ## 五、SPA history 路由的两个前提
 
 1. `createWebHistory(import.meta.env.BASE_URL)`：base 变了路由前缀自动跟随。
-2. 部署时服务器要把未命中的路径回退到 `index.html`（Nginx `try_files $uri /index.html;`）。
+2. 部署时服务器要把未命中的路径回退到 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)（Nginx `try_files $uri /index.html;`）。
    否则用户刷新 `/about` 会 404——本地 `vite dev` 帮你做了 fallback，所以这个问题只在部署后暴露。
 
 ## 六、动手步骤
@@ -109,7 +109,7 @@ Vite 用 Oxc 转译 TS，**只去掉类型、不做检查**。这意味着：
 
 - Network 里 `.vue` 请求返回的是 JS（编译后的 render 函数）。
 - `dist/assets/*.css` 存在，说明样式被抽取而不是内联进 JS。
-- 改 `vite.config.ts` 依然要重启（配置不热更新）。
+- 改 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 依然要重启（配置不热更新）。
 
 ## 检查点
 
@@ -129,7 +129,7 @@ ls dist/assets
 - **只配 alias 没配 `tsconfig.paths`** → 编辑器报红。
 - **以为构建会做类型检查** → 类型错误会一路进到产物。
 - **history 路由部署后刷新 404** → 服务器缺少 fallback 配置。
-- **`vite.config.js` 和 `vite.config.ts` 同时存在** → Vite 只会选一个，很容易改错文件。迁移时要删旧的。
+- **`vite.config.js` 和 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 同时存在** → Vite 只会选一个，很容易改错文件。迁移时要删旧的。
 
 ## 进阶（可跳过）
 

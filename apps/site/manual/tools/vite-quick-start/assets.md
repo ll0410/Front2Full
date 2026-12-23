@@ -8,7 +8,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch08-asset
 
 ## 本章目标
 
-1. 分清 `public/` 与 `src/assets/` 的边界。
+1. 分清 [`public/`](https://github.com/ll0410/vite-learning/tree/main/public) 与 [`src/assets/`](https://github.com/ll0410/vite-learning/tree/main/src/assets) 的边界。
 2. 掌握 `默认导入`、`?url`、`?raw`、`?inline`、`new URL` 五种写法。
 3. 理解 `assetsInlineLimit` 如何影响「内联还是独立文件」。
 4. 知道 `assetsInclude` 与 `base` 对资源路径的影响。
@@ -17,9 +17,9 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch08-asset
 
 完成 ch07。
 
-## 一、`public/` vs `src/assets/`
+## 一、[`public/`](https://github.com/ll0410/vite-learning/tree/main/public) vs [`src/assets/`](https://github.com/ll0410/vite-learning/tree/main/src/assets)
 
-| 维度 | `public/` | `src/assets/` |
+| 维度 | [`public/`](https://github.com/ll0410/vite-learning/tree/main/public) | [`src/assets/`](https://github.com/ll0410/vite-learning/tree/main/src/assets) |
 | --- | --- | --- |
 | 是否参与打包 | 否 | 是 |
 | 文件名是否加 hash | 否 | 是 |
@@ -27,7 +27,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch08-asset
 | 是否支持内联 | 否 | 是（小于阈值时） |
 | 适合放 | `robots.txt`、`favicon`、需要固定路径的文件 | 组件里真正用到的图片/字体/文本 |
 
-判断标准：**「这个文件是否需要被 JS/模板引用并能享受 hash 缓存」**。是 → `src/assets`；否 → `public`。
+判断标准：**「这个文件是否需要被 JS/模板引用并能享受 hash 缓存」**。是 → [`src/assets`](https://github.com/ll0410/vite-learning/tree/main/src/assets)；否 → `public`。
 
 ## 二、五种导入写法
 
@@ -128,7 +128,7 @@ assetsInclude: ['**/*.glsl'],
 
 - 构建输出里 `big-*.png` 的文件名带内容 hash，可以长期强缓存。
 - `dist` 中没有 `small.png`，说明它确实被内联。
-- `public/` 里的文件路径与源码目录一一对应。
+- [`public/`](https://github.com/ll0410/vite-learning/tree/main/public) 里的文件路径与源码目录一一对应。
 
 ## 检查点
 
@@ -141,13 +141,13 @@ grep -c "data:image/png;base64" dist/assets/*.js
 
 - [ ] `small.png` 不在产物中
 - [ ] `big.png` 以 hash 文件名输出
-- [ ] `public/robots.txt`、`public/data/notes.json` 被原样复制
+- [ ] [`public/robots.txt`](https://github.com/ll0410/vite-learning/blob/main/public/robots.txt)、[`public/data/notes.json`](https://github.com/ll0410/vite-learning/blob/main/public/data/notes.json) 被原样复制
 - [ ] 能说清 `?url` 与 `?inline` 的区别
 
 ## 常见坑
 
-- **把需要 hash 的图片放 `public/`** → 失去缓存失效能力，改图后客户端可能一直用旧图。
-- **在 `public/` 里用 `import`** → 不行，`public` 的文件不参与模块图。
+- **把需要 hash 的图片放 [`public/`](https://github.com/ll0410/vite-learning/tree/main/public)** → 失去缓存失效能力，改图后客户端可能一直用旧图。
+- **在 [`public/`](https://github.com/ll0410/vite-learning/tree/main/public) 里用 `import`** → 不行，`public` 的文件不参与模块图。
 - **`base` 配置后写死 `/assets/x.png`** → 部署到子路径会 404；public 资源应配合 `import.meta.env.BASE_URL` 拼接。
 - **`new URL('@/assets/x.png', import.meta.url)`** → 别名不生效，必须相对路径。
 - **内联阈值调得过大** → JS 体积暴涨、首屏解析变慢。

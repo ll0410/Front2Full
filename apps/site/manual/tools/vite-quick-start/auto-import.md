@@ -49,7 +49,7 @@ src/types/auto-import.d.ts → 编辑器与类型检查
 
 ### 1. 输入：使用了 API 和组件，却没有导入它们
 
-`src/views/plugins/categories/AutoImportDemo.vue` 的真实 `<script setup>` 只有三行：
+[`src/views/plugins/categories/AutoImportDemo.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/AutoImportDemo.vue) 的真实 `<script setup>` 只有三行：
 
 ```vue
 <script setup lang="ts">
@@ -102,7 +102,7 @@ const count = ref(0)
 
 **第一位消费者是 `@vitejs/plugin-vue`。** 它接收补好 import 的原始 SFC，再编译脚本和模板。对 Vue 插件来说，这些 import 与开发者手写的 import 没有区别。
 
-**第二位消费者是自动引入的 `AutoImportBadge`。** `src/components/auto-import/AutoImportBadge.vue` 声明了一个数值属性：
+**第二位消费者是自动引入的 `AutoImportBadge`。** [`src/components/auto-import/AutoImportBadge.vue`](https://github.com/ll0410/vite-learning/blob/main/src/components/auto-import/AutoImportBadge.vue) 声明了一个数值属性：
 
 ```ts
 defineProps<{
@@ -112,7 +112,7 @@ defineProps<{
 
 它在模板中显示 `自动引入的组件已渲染，收到计数：{{ count }}`。父页面通过 `<AutoImportBadge :count="count" />` 把当前计数传给它。
 
-**第三位消费者是 Vue Router。** `src/plugin-lab/routes/auto-import.ts` 的完整内容如下：
+**第三位消费者是 Vue Router。** [`src/plugin-lab/routes/auto-import.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/auto-import.ts) 的完整内容如下：
 
 ```ts
 import type { RouteRecordRaw } from 'vue-router'
@@ -126,7 +126,7 @@ export const autoImportRoutes: RouteRecordRaw[] = [
 ]
 ```
 
-这个动态 import 是路由原本就有的配置，不是自动导入插件生成的。`src/plugin-lab/routes/index.ts` 展开 `autoImportRoutes`，`src/router/index.ts` 再把它们装入真实路由器；访问路由时，RouterView 渲染对应的页面组件。
+这个动态 import 是路由原本就有的配置，不是自动导入插件生成的。[`src/plugin-lab/routes/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/index.ts) 展开 `autoImportRoutes`，[`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 再把它们装入真实路由器；访问路由时，RouterView 渲染对应的页面组件。
 
 ### 4. 页面结果：两个位置显示并同步更新同一个计数
 
@@ -142,7 +142,7 @@ export const autoImportRoutes: RouteRecordRaw[] = [
 - `ref` 已有真实运行时实现，`count` 可以驱动视图更新。
 - `AutoImportBadge` 已成为当前 SFC 可用的局部组件，并能接收属性。
 
-`src/plugin-lab/setup/auto-import.ts` 中的 `setupAutoImport` 是空函数，这里没有调用 `app.component()`。组件能渲染依靠的是前面注入的局部 import，而不是应用级全局注册。
+[`src/plugin-lab/setup/auto-import.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/setup/auto-import.ts) 中的 `setupAutoImport` 是空函数，这里没有调用 `app.component()`。组件能渲染依靠的是前面注入的局部 import，而不是应用级全局注册。
 
 ## 核心原理：钩子怎样产生转换结果
 
@@ -151,7 +151,7 @@ export const autoImportRoutes: RouteRecordRaw[] = [
 | 钩子或配置 | 执行时机 | 本例职责 |
 | --- | --- | --- |
 | `configResolved` | Vite 配置解析完成后 | 保存真实项目根目录 `root`，让 `dts` 相对路径不受启动命令所在目录影响 |
-| `buildStart` | dev 服务器初始化和生产构建开始时 | 根据配置生成 `src/types/auto-import.d.ts`；内容没变就不重复写盘 |
+| `buildStart` | dev 服务器初始化和生产构建开始时 | 根据配置生成 [`src/types/auto-import.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/auto-import.d.ts)；内容没变就不重复写盘 |
 | `enforce: 'pre'` 与 `transform` | 模块转换阶段，且早于普通插件 | 在 `@vitejs/plugin-vue` 编译前读取原始 SFC，并返回补入 import 的源码 |
 
 `transform(code, id)` 中，`code` 是当前模块源码，`id` 是 Vite 用来标识模块的路径或内部名称。本例的处理顺序如下：
@@ -162,7 +162,7 @@ export const autoImportRoutes: RouteRecordRaw[] = [
 4. 分别执行“发现用法”和“没有已有绑定”两个判断，收集确实缺失的 import。
 5. 如果有 import 需要注入，就把它们放到 `<script setup>` 开始标签之后，返回 `{ code: transformed, map: null }`；一条也没有则返回 `undefined`，让后续插件使用原源码。
 
-两个核心循环如下。代码与 `plugins/auto-import/auto-import.ts` 一致，这里省略了前后的过滤、源码提取和位置拼接：
+两个核心循环如下。代码与 [`plugins/auto-import/auto-import.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/auto-import/auto-import.ts) 一致，这里省略了前后的过滤、源码提取和位置拼接：
 
 ```ts
 for (const [identifier, module] of Object.entries(options.imports)) {
@@ -196,7 +196,7 @@ for (const [component, path] of Object.entries(options.components)) {
 
 ### 1. 配置处理范围和映射
 
-`plugins/auto-import/index.ts` 中的完整示例配置是：
+[`plugins/auto-import/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/auto-import/index.ts) 中的完整示例配置是：
 
 ```ts
 import type { Plugin } from 'vite'
@@ -227,7 +227,7 @@ export function autoImportPlugins(): Plugin[] {
 
 ### 2. 展开进共享 Vite 配置
 
-`vite.config.ts` 已导入并展开 `autoImportPlugins()`。下面分别摘录真实的导入语句和 `plugins` 属性，属性中的其他插件省略：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已导入并展开 `autoImportPlugins()`。下面分别摘录真实的导入语句和 `plugins` 属性，属性中的其他插件省略：
 
 ```ts
 import { autoImportPlugins } from './plugins/auto-import/index.ts'
@@ -246,7 +246,7 @@ plugins: [
 
 ### 3. 保证组件路径对 Vite 和 TypeScript 都可解析
 
-组件映射使用了 `@`，它不是自动导入插件自己实现的别名。`vite.config.ts` 中的真实配置是：
+组件映射使用了 `@`，它不是自动导入插件自己实现的别名。[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 中的真实配置是：
 
 ```ts
 resolve: {
@@ -256,11 +256,11 @@ resolve: {
 },
 ```
 
-`tsconfig.json` 同时配置了 `"paths": { "@/*": ["src/*"] }`，并通过 `"include"` 纳入 `src/**/*.d.ts`。因此，运行时 import 和声明文件中的 `typeof import('@/components/...')` 才能各自被正确理解。新增其他组件映射时，也要保证两边使用一致的路径约定。
+[`tsconfig.json`](https://github.com/ll0410/vite-learning/blob/main/tsconfig.json) 同时配置了 `"paths": { "@/*": ["src/*"] }`，并通过 `"include"` 纳入 `src/**/*.d.ts`。因此，运行时 import 和声明文件中的 `typeof import('@/components/...')` 才能各自被正确理解。新增其他组件映射时，也要保证两边使用一致的路径约定。
 
 ## 类型声明：另一份输出为什么不能让页面独立运行
 
-`buildStart` 生成的 `src/types/auto-import.d.ts` 当前完整内容如下：
+`buildStart` 生成的 [`src/types/auto-import.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/auto-import.d.ts) 当前完整内容如下：
 
 ```ts
 /* 由 plugins/auto-import/auto-import.ts 生成，请勿手动编辑。 */
@@ -325,7 +325,7 @@ curl -s http://localhost:5213/src/views/plugins/categories/AutoImportDemo.vue
 
 ### 3. 检查声明文件是否生成
 
-dev 启动后查看 `src/types/auto-import.d.ts`。
+dev 启动后查看 [`src/types/auto-import.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/auto-import.d.ts)。
 
 预期结果：文件包含 `const ref: typeof import('vue')['ref']`，以及 `GlobalComponents` 中的 `AutoImportBadge` 声明，路径与当前配置一致。重复启动时，如果配置和生成文本没有变化，文件内容应保持不变，不会因无条件写盘而反复触发监听更新。
 

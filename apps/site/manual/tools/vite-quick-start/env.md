@@ -8,7 +8,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch04-env.m
 
 ## 本章目标
 
-1. 说清 Vite 加载 `.env` 文件的顺序与覆盖规则。
+1. 说清 Vite 加载 [`.env`](https://github.com/ll0410/vite-learning/blob/main/.env) 文件的顺序与覆盖规则。
 2. 正确使用 `VITE_` 前缀，并知道为什么不能把密钥放进去。
 3. 会在 `vite.config` 里用 `loadEnv` 读取「不进客户端」的变量。
 4. 能用 `--mode` 切换 staging / production，并验证产物里的值确实变了。
@@ -27,7 +27,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/guide/ch04-env.m
 - `import.meta.env.SSR`
 - **以 `VITE_` 开头**的自定义变量
 
-本仓库的 `.env`：
+本仓库的 [`.env`](https://github.com/ll0410/vite-learning/blob/main/.env)：
 
 ```dotenv
 VITE_APP_TITLE=Vite 一天动手实验室
@@ -54,11 +54,11 @@ DB_PASSWORD=super-secret-password   # 没有 VITE_ 前缀
 
 | 文件 | 作用 |
 | --- | --- |
-| `.env` | 公共默认值 |
-| `.env.development` | `pnpm dev` 时生效 |
-| `.env.production` | `pnpm build` 时生效 |
-| `.env.staging` | `pnpm build:staging` 时生效 |
-| `.env.example` | 提交到仓库的模板 |
+| [`.env`](https://github.com/ll0410/vite-learning/blob/main/.env) | 公共默认值 |
+| [`.env.development`](https://github.com/ll0410/vite-learning/blob/main/.env.development) | `pnpm dev` 时生效 |
+| [`.env.production`](https://github.com/ll0410/vite-learning/blob/main/.env.production) | `pnpm build` 时生效 |
+| [`.env.staging`](https://github.com/ll0410/vite-learning/blob/main/.env.staging) | `pnpm build:staging` 时生效 |
+| [`.env.example`](https://github.com/ll0410/vite-learning/blob/main/.env.example) | 提交到仓库的模板 |
 
 `mode` 的默认值：`dev` → `development`，`build` → `production`。用 `--mode staging` 可以自定义。
 
@@ -72,7 +72,7 @@ pnpm build:staging
 结果：
 
 - `import.meta.env.MODE === 'staging'`
-- 加载 `.env.staging`
+- 加载 [`.env.staging`](https://github.com/ll0410/vite-learning/blob/main/.env.staging)
 - 但 `process.env.NODE_ENV === 'production'`（build 默认如此）
 
 也就是说：**`mode` 决定加载哪份 env，`NODE_ENV` 决定依赖库走哪条代码分支**。不要为了切环境去改 `NODE_ENV`。
@@ -149,10 +149,10 @@ grep -r "super-secret-password" dist || echo "没有泄露"
 ## 常见坑
 
 - **给密钥加了 `VITE_` 前缀** → 直接泄漏到浏览器。
-- **改完 `.env` 不重启** → 变量不更新（env 在启动/构建时读取）。
+- **改完 [`.env`](https://github.com/ll0410/vite-learning/blob/main/.env) 不重启** → 变量不更新（env 在启动/构建时读取）。
 - **在浏览器代码里用 `process.env.XXX`** → Vite 不再默认注入 `process.env`，应使用 `import.meta.env`。
-- **以为 `.env.local` 会被提交** → 本项目 `.gitignore` 已忽略 `*.local`，但请自行确认。
-- **在 CI 里依赖 `.env.production`** → 生产密钥应走 CI 的环境变量，而不是仓库里的文件。
+- **以为 `.env.local` 会被提交** → 本项目 [`.gitignore`](https://github.com/ll0410/vite-learning/blob/main/.gitignore) 已忽略 `*.local`，但请自行确认。
+- **在 CI 里依赖 [`.env.production`](https://github.com/ll0410/vite-learning/blob/main/.env.production)** → 生产密钥应走 CI 的环境变量，而不是仓库里的文件。
 - **字符串类型的布尔值**：`VITE_FEATURE=true` 拿到的是字符串 `"true"`，需要自己转换。
 
 ## 进阶（可跳过）

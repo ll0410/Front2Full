@@ -8,7 +8,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/dev-serv
 
 主接口返回 `503`，或者连接在收到响应前被断开时，页面怎样继续得到一份可渲染的数据，同时又不把兜底数据误认为主接口成功？本例用一个开发服务器中间件（接收并处理请求的函数）演示完整的判断与降级过程。
 
-`plugins/dev-server/proxy-fallback.ts` 同时提供两类本地接口：
+[`plugins/dev-server/proxy-fallback.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/proxy-fallback.ts) 同时提供两类本地接口：
 
 - `/api/lab/proxy/primary/*`：模拟主服务，分别返回成功、`503` 或直接断开连接。
 - `/api/lab/proxy/resource`：页面对外的统一入口，通过 Node.js `fetch` 请求上面的主接口，再决定返回主接口数据还是本地兜底数据。
@@ -44,7 +44,7 @@ GET /api/lab/proxy/resource?mode=<模式>
 
 ### 1. 请求输入：页面只调用 `/resource`
 
-在演示页点击“模拟主接口失败”，会调用 `requestProxy('http-error')`。`src/views/plugins/dev-server/DevServerDemos.vue` 中发出请求的核心语句如下（这里只摘取 `requestProxy` 中的一行，省略 loading 和错误状态处理）：
+在演示页点击“模拟主接口失败”，会调用 `requestProxy('http-error')`。[`src/views/plugins/dev-server/DevServerDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/dev-server/DevServerDemos.vue) 中发出请求的核心语句如下（这里只摘取 `requestProxy` 中的一行，省略 loading 和错误状态处理）：
 
 ```ts
 const response = await fetch(`/api/lab/proxy/resource?mode=${mode}`)
@@ -293,7 +293,7 @@ apply: 'serve',
 
 ### 运行时读取实际监听地址，避免端口写死
 
-根 `vite.config.ts` 默认配置 `server.port: 5173` 和 `strictPort: false`，本文验证命令又会通过 `--port 5215` 覆盖默认端口。如果目标端口已被占用且没有启用严格端口模式，Vite 可以自动尝试后续端口。此时把请求 B 写死为 `5173` 或 `5215`，就可能请求到错误服务。
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 默认配置 `server.port: 5173` 和 `strictPort: false`，本文验证命令又会通过 `--port 5215` 覆盖默认端口。如果目标端口已被占用且没有启用严格端口模式，Vite 可以自动尝试后续端口。此时把请求 B 写死为 `5173` 或 `5215`，就可能请求到错误服务。
 
 插件没有保存启动时猜测的端口，而是在处理请求时读取已经监听的地址：
 
@@ -353,7 +353,7 @@ function getRuntimeOrigin(server: ViteDevServer) {
 
 ### 1. 把插件加入开发服务器插件组
 
-`plugins/dev-server/index.ts` 中的 `devServerPlugins()` 汇总本分类插件：
+[`plugins/dev-server/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/index.ts) 中的 `devServerPlugins()` 汇总本分类插件：
 
 ```ts
 export function devServerPlugins(): Plugin[] {
@@ -368,7 +368,7 @@ export function devServerPlugins(): Plugin[] {
 
 数组顺序也是这些插件 `configureServer` 钩子的默认执行顺序。`proxyFallbackPlugin()` 位于 mock API 之后、诊断和鉴权上传插件之前；它们使用不同挂载路径，未认领的请求仍应通过 `next()` 继续传递。
 
-根 `vite.config.ts` 先导入插件组：
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 先导入插件组：
 
 ```ts
 import { devServerPlugins } from './plugins/dev-server/index.ts'
@@ -388,7 +388,7 @@ plugins: [
 
 ### 2. 把页面路径映射到演示组件
 
-`src/plugin-lab/routes/dev-server.ts` 中的对应路由是：
+[`src/plugin-lab/routes/dev-server.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/dev-server.ts) 中的对应路由是：
 
 ```ts
 {
@@ -401,7 +401,7 @@ plugins: [
 
 `devServerRoutes` 会被路由汇总文件展开。访问该路径时，Vue Router 加载 `DevServerDemos.vue`，并传入 `scenario: 'proxy-fallback'`；组件据此显示 Proxy fallback 面板，三个按钮分别传入 `success`、`http-error` 和 `network-error`。
 
-根配置中另有一个名为 `lab:plugin-lab-spa-fallback` 的插件：当路径是 `/plugins` 或 `/plugins/...`、`Accept` 包含 `text/html` 且路径没有扩展名时，它会把请求重写到 `index.html`，用于支持前端路由直接访问或刷新。它与本文的接口数据 fallback 是两件事，也不会把 `/api/lab/proxy/*` 改写成页面。
+根配置中另有一个名为 `lab:plugin-lab-spa-fallback` 的插件：当路径是 `/plugins` 或 `/plugins/...`、`Accept` 包含 `text/html` 且路径没有扩展名时，它会把请求重写到 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，用于支持前端路由直接访问或刷新。它与本文的接口数据 fallback 是两件事，也不会把 `/api/lab/proxy/*` 改写成页面。
 
 ## 验证步骤
 
@@ -514,7 +514,7 @@ curl -sS -i 'http://localhost:5215/api/lab/proxy/resource?mode=other'
 - **主接口 `503` 与页面 `503`**：`/primary/http-error` 是 `503`，但 `/resource?mode=http-error` 是 `200 fallback`；必须先说明观察的是请求 A 还是请求 B。
 - **网络错误与非 2xx**：非 2xx 已经收到 HTTP 响应，socket 断连则没有完整响应；两者进入不同代码分支。
 - **fallback 与缓存**：本例没有读取缓存，响应还明确设置了 `no-store`；兜底数据只是本地构造的替代结果。
-- **接口 fallback 与 SPA fallback**：前者构造 API 的替代 JSON，后者把页面路由重写到 `index.html`，目的和处理路径都不同。
+- **接口 fallback 与 SPA fallback**：前者构造 API 的替代 JSON，后者把页面路由重写到 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html)，目的和处理路径都不同。
 - **插件已注册与生产可用**：根配置展开 `devServerPlugins()` 只完成接入，`apply: 'serve'` 和 `configureServer` 决定这套接口属于开发服务器，不会自动生成生产能力。
 
 :::

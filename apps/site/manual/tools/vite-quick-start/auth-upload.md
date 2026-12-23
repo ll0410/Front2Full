@@ -35,7 +35,7 @@ source: "https://github.com/ll0410/vite-learning/blob/main/docs/plugins/dev-serv
 
 ### 1. 输入：固定 code 触发一次模拟回调
 
-演示组件 `src/views/plugins/dev-server/DevServerDemos.vue` 中的登录按钮只有一步：
+演示组件 [`src/views/plugins/dev-server/DevServerDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/dev-server/DevServerDemos.vue) 中的登录按钮只有一步：
 
 ```ts
 window.location.assign('/api/lab/auth/sso/callback?code=vite-lab-teaching-code')
@@ -55,7 +55,7 @@ Cookie 中只有随机令牌；`{ id: 'lab-user', name: 'Vite Learner' }` 留在
 
 ### 2. 消费会话：回跳页面查询当前用户
 
-`src/plugin-lab/routes/dev-server.ts` 把 `/plugins/dev-server/auth-upload-demo` 映射到 `DevServerDemos.vue`，并传入 `scenario: 'auth-upload'`。组件挂载时会为这个场景调用 `loadSession()`：
+[`src/plugin-lab/routes/dev-server.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/dev-server.ts) 把 `/plugins/dev-server/auth-upload-demo` 映射到 `DevServerDemos.vue`，并传入 `scenario: 'auth-upload'`。组件挂载时会为这个场景调用 `loadSession()`：
 
 ```ts
 const response = await fetch('/api/lab/auth/session')
@@ -101,7 +101,7 @@ const response = await fetch(`/api/lab/auth/upload?filename=${encodeURIComponent
 
 ## 实现原理：Vite 开发服务器怎样完成这条链路
 
-完整实现位于 `plugins/dev-server/auth-upload.ts`。下面按请求处理的顺序阅读关键部分。
+完整实现位于 [`plugins/dev-server/auth-upload.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/auth-upload.ts)。下面按请求处理的顺序阅读关键部分。
 
 ### `configureServer`：把 Node 请求处理器挂进 Vite
 
@@ -255,7 +255,7 @@ SHA-256 是对字节内容计算的摘要，可用来核对两次计算的字节
 
 ### 1. 把开发接口插件加入 Vite 插件数组
 
-`plugins/dev-server/index.ts` 中的 `devServerPlugins()` 汇总本组插件，`authUploadPlugin()` 位于数组末尾：
+[`plugins/dev-server/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/index.ts) 中的 `devServerPlugins()` 汇总本组插件，`authUploadPlugin()` 位于数组末尾：
 
 ```ts
 return [
@@ -266,7 +266,7 @@ return [
 ]
 ```
 
-根 `vite.config.ts` 再把它展开进 `plugins`：
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 再把它展开进 `plugins`：
 
 ```ts
 ...devServerPlugins(),
@@ -276,7 +276,7 @@ return [
 
 ### 2. 把回跳路径接入 Vue Router
 
-`src/plugin-lab/routes/dev-server.ts` 中对应的路由记录是：
+[`src/plugin-lab/routes/dev-server.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/dev-server.ts) 中对应的路由记录是：
 
 ```ts
 {

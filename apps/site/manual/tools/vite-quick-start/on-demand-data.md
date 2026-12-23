@@ -49,7 +49,7 @@ CodeGenerationDemos.vue
 
 ### 1. 输入：一份 JSON 和一条明确的 import
 
-`src/plugin-lab/fixtures/codegen/dictionary.json` 的完整内容如下。fixture 是示例使用的固定输入数据：
+[`src/plugin-lab/fixtures/codegen/dictionary.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/dictionary.json) 的完整内容如下。fixture 是示例使用的固定输入数据：
 
 ```json
 {
@@ -59,7 +59,7 @@ CodeGenerationDemos.vue
 }
 ```
 
-`src/views/plugins/categories/CodeGenerationDemos.vue` 没有导入这份 JSON，而是导入一个带数据集和 key 的虚拟模块：
+[`src/views/plugins/categories/CodeGenerationDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeGenerationDemos.vue) 没有导入这份 JSON，而是导入一个带数据集和 key 的虚拟模块：
 
 ```ts
 import viteDefinition from 'virtual:on-demand-data/dictionary/vite'
@@ -101,7 +101,7 @@ const dictionaryEntries = [
 
 模板遍历这个数组，并通过 <code v-pre>&lt;dd&gt;{{ entry.definition }}&lt;/dd&gt;</code> 显示定义。消费者不需要知道 JSON 的路径，也没有拿到可以遍历整个词库的对象。
 
-`src/types/code-generation.d.ts` 用通配声明覆盖这类动态模块 ID：
+[`src/types/code-generation.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-generation.d.ts) 用通配声明覆盖这类动态模块 ID：
 
 ```ts
 declare module 'virtual:on-demand-data/*' {
@@ -123,7 +123,7 @@ declare module 'virtual:on-demand-data/*' {
 
 ## 同一份图标数据为什么能拆成两个模块
 
-`src/plugin-lab/fixtures/codegen/icons.json` 也遵循同样规则：
+[`src/plugin-lab/fixtures/codegen/icons.json`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/codegen/icons.json) 也遵循同样规则：
 
 ```json
 {
@@ -163,7 +163,7 @@ const iconEntries = [
 
 ## 虚拟模块是怎样按 key 生成的
 
-看完输入和结果，再回头看 `plugins/code-generation/on-demand-data.ts` 中的钩子：
+看完输入和结果，再回头看 [`plugins/code-generation/on-demand-data.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/on-demand-data.ts) 中的钩子：
 
 - `configResolved`：在 Vite 配置解析完成后保存项目根目录 `root`，供 `datasetFile` 定位真实 JSON。
 - `resolveId`：解析钩子，认领以 `virtual:on-demand-data/` 开头的模块 ID，并返回带 `\0` 的内部 ID。
@@ -241,11 +241,11 @@ load(id) {
 
 | 位置 | 接入内容 | 作用 |
 | --- | --- | --- |
-| `plugins/code-generation/index.ts` | 在 `codeGenerationPlugins()` 返回数组中调用 `onDemandDataPlugin()` | 创建本插件实例 |
-| `vite.config.ts` | 在 `plugins` 中展开 `...codeGenerationPlugins()` | 把实例注册进 Vite |
-| `src/types/code-generation.d.ts` | 声明 `virtual:on-demand-data/*` 默认导出 `string` | 让 TypeScript 理解动态虚拟模块 |
-| `src/plugin-lab/routes/code-generation.ts` | 注册 `/plugin-lab/code-generation`，动态导入 `CodeGenerationDemos.vue` | 提供示例页面 |
-| `src/plugin-lab/catalog/code-generation.ts` | 将 demo 指向 `/plugin-lab/code-generation#on-demand-data` | 从实验目录定位到本示例 |
+| [`plugins/code-generation/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/code-generation/index.ts) | 在 `codeGenerationPlugins()` 返回数组中调用 `onDemandDataPlugin()` | 创建本插件实例 |
+| [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) | 在 `plugins` 中展开 `...codeGenerationPlugins()` | 把实例注册进 Vite |
+| [`src/types/code-generation.d.ts`](https://github.com/ll0410/vite-learning/blob/main/src/types/code-generation.d.ts) | 声明 `virtual:on-demand-data/*` 默认导出 `string` | 让 TypeScript 理解动态虚拟模块 |
+| [`src/plugin-lab/routes/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/code-generation.ts) | 注册 `/plugin-lab/code-generation`，动态导入 `CodeGenerationDemos.vue` | 提供示例页面 |
+| [`src/plugin-lab/catalog/code-generation.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/catalog/code-generation.ts) | 将 demo 指向 `/plugin-lab/code-generation#on-demand-data` | 从实验目录定位到本示例 |
 
 注册数组中的真实顺序是：
 
@@ -263,7 +263,7 @@ return [generatedModulesPlugin(), autoDiscoveryPlugin(), onDemandDataPlugin(), a
 }
 ```
 
-`src/plugin-lab/routes/index.ts` 会展开 `codeGenerationRoutes`，`src/router/index.ts` 再把 `pluginLabRoutes` 放在 404 路由之前。页面中的 `<section id="on-demand-data">` 与 URL 中 `#` 后的锚点对应，因此访问示例链接会直接定位到本节。
+[`src/plugin-lab/routes/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/index.ts) 会展开 `codeGenerationRoutes`，[`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 再把 `pluginLabRoutes` 放在 404 路由之前。页面中的 `<section id="on-demand-data">` 与 URL 中 `#` 后的锚点对应，因此访问示例链接会直接定位到本节。
 
 项目没有在其他业务模块中直接导入这两份完整 JSON。这一点很重要：绕过虚拟模块直接导入原文件，会重新把整份数据拉入模块图。
 

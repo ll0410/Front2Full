@@ -49,7 +49,7 @@ node_modules/.vite/deps/
 
 缓存失效的触发条件（任一变化都会重新预构建）：
 
-- `package.json` 的依赖变化（lockfile 变化）
+- [`package.json`](https://github.com/ll0410/vite-learning/blob/main/package.json) 的依赖变化（lockfile 变化）
 - `vite.config` 中 `optimizeDeps` 配置变化
 - `mode` / `NODE_ENV` 变化
 - 手动 `--force`

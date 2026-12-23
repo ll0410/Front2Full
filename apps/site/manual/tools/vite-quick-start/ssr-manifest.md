@@ -53,13 +53,13 @@ index.html → /src/main.ts → 应用模块与 CSS
 
 ### 1. 输入：HTML 入口、应用模块和构建后的 chunk 关系
 
-主页面 `index.html` 使用真实的源码入口：
+主页面 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 使用真实的源码入口：
 
 ```html
 <script type="module" src="/src/main.ts"></script>
 ```
 
-`src/main.ts` 创建 Vue 应用，并引入全局样式。下面仅保留与本例直接相关的一行，省略其他 import 和启动逻辑：
+[`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) 创建 Vue 应用，并引入全局样式。下面仅保留与本例直接相关的一行，省略其他 import 和启动逻辑：
 
 ```ts
 import './styles/main.css'
@@ -76,7 +76,7 @@ assets/vendor-vue-CO0MvktY.js            index 的直接静态依赖
 
 这里的“静态依赖”是代码通过 `import ... from ...` 建立的依赖；`import(...)` 是动态依赖，记录在另一个字段 `dynamicImports` 中，本例不会把它放进清单。
 
-项目并不只有一个构建入口：`plugins/html/mpa-entry.ts` 的 `mpaEntry()` 还注册了 `admin.html`，因此本次 `bundle` 中也有 `admin` 入口 chunk。本插件明确优先寻找 `output.name === 'index'`，所以下面这份清单只描述主入口，不包含 `assets/admin-D6h3ND5y.js`。
+项目并不只有一个构建入口：[`plugins/html/mpa-entry.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/html/mpa-entry.ts) 的 `mpaEntry()` 还注册了 [`admin.html`](https://github.com/ll0410/vite-learning/blob/main/admin.html)，因此本次 `bundle` 中也有 `admin` 入口 chunk。本插件明确优先寻找 `output.name === 'index'`，所以下面这份清单只描述主入口，不包含 `assets/admin-D6h3ND5y.js`。
 
 ### 2. 生成结果：`dist/lab-manifest.json`
 
@@ -127,13 +127,13 @@ assets/vendor-vue-CO0MvktY.js            index 的直接静态依赖
 <link rel="stylesheet" href="/assets/index-Bl-LcrJZ.css">
 ```
 
-主应用的 `/plugins#build-output-ssr-manifest` 只提供“构建验证”说明和指南链接。`src/plugin-lab/routes/build-output.ts` 中 `buildOutputRoutes` 是空数组，本例也没有 `demo` 页面；这是正常现象，因为 `apply: 'build'` 的插件在开发服务器中不运行，dev 下没有等价的最终 chunk 和 manifest 可观察。
+主应用的 `/plugins#build-output-ssr-manifest` 只提供“构建验证”说明和指南链接。[`src/plugin-lab/routes/build-output.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/build-output.ts) 中 `buildOutputRoutes` 是空数组，本例也没有 `demo` 页面；这是正常现象，因为 `apply: 'build'` 的插件在开发服务器中不运行，dev 下没有等价的最终 chunk 和 manifest 可观察。
 
 ## 核心原理：在 `generateBundle` 中整理并发射清单
 
 看完结果，再回头看钩子就明确了：**`generateBundle` 在产物写盘前执行，能从 `bundle` 读到本次构建的完整输出对象；插件不需要猜哈希，也不应该提前扫描 `dist`。**
 
-`plugins/build-output/ssr-manifest.ts` 的完整可执行逻辑如下。这里只省略源码注释，`LabManifest` 类型、空入口报错、类型保护和字段读取均与真实源码一致：
+[`plugins/build-output/ssr-manifest.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/ssr-manifest.ts) 的完整可执行逻辑如下。这里只省略源码注释，`LabManifest` 类型、空入口报错、类型保护和字段读取均与真实源码一致：
 
 ```ts
 import type { Plugin } from 'vite'
@@ -187,11 +187,11 @@ export function ssrManifestPlugin(): Plugin {
 3. **复制需要的数据。** `viteMetadata` 是 Vite 附加在 Rolldown/Rollup chunk 上的元数据，不是标准 Rollup 字段。`importedCss` 是 `Set`，要展开成数组才能直接形成 JSON 中的 `css`；`imports` 则复制为普通字符串数组。
 4. **把 JSON 作为新 asset 发射。** `this.emitFile` 将固定名称的 `lab-manifest.json` 交给构建器统一写盘，因此最终位置是 `build.outDir` 指定的 `dist/lab-manifest.json`，后面的 `post` 插件也能继续处理它。
 
-本插件使用普通阶段的 `generateBundle` 已足够，因为它只读取 chunk 及其元数据。Vite 的 HTML 插件要到 `generateBundle` 的 **`post`** 阶段才把 `index.html` 放进 `bundle`；如果扩展插件去读取或改写 HTML，就必须调整钩子的 `order`，不能在当前普通阶段直接访问 `bundle['index.html']`。
+本插件使用普通阶段的 `generateBundle` 已足够，因为它只读取 chunk 及其元数据。Vite 的 HTML 插件要到 `generateBundle` 的 **`post`** 阶段才把 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 放进 `bundle`；如果扩展插件去读取或改写 HTML，就必须调整钩子的 `order`，不能在当前普通阶段直接访问 `bundle['index.html']`。
 
 ## 配置接入与插件顺序
 
-插件已经接入，无需在业务代码中 import，也没有虚拟模块 ID。`plugins/build-output/index.ts` 中的实际顺序是：
+插件已经接入，无需在业务代码中 import，也没有虚拟模块 ID。[`plugins/build-output/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/index.ts) 中的实际顺序是：
 
 ```ts
 return [
@@ -202,7 +202,7 @@ return [
 ]
 ```
 
-`vite.config.ts` 通过 `...buildOutputPlugins()` 展开整个数组，并配置：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 通过 `...buildOutputPlugins()` 展开整个数组，并配置：
 
 ```ts
 build: {
@@ -320,7 +320,7 @@ build: {
 
 - **把 `imports` 当成完整依赖图**：它只含直接静态 chunk。更深层的静态依赖及其 CSS 需要递归收集；动态 import 在 `chunk.dynamicImports`，本例完全没有展开。
 - **直接序列化 `importedCss`**：它是 `Set`，不是数组。源码使用 `[...(chunk.viteMetadata?.importedCss ?? [])]` 转为 JSON 数组；省略这一步会得到不符合预期的数据。
-- **在普通 `generateBundle` 中读取 HTML**：此时 `index.html` 尚未进入 `bundle`。本插件不读 HTML 所以不受影响；需要处理最终 HTML 的插件应使用 `order: 'post'` 或合适的后续钩子。
+- **在普通 `generateBundle` 中读取 HTML**：此时 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 尚未进入 `bundle`。本插件不读 HTML 所以不受影响；需要处理最终 HTML 的插件应使用 `order: 'post'` 或合适的后续钩子。
 - **过早读取 `process.cwd()/dist`**：`generateBundle` 执行时产物还没统一写盘，扫描目录既可能读不到文件，也可能混入旧构建。本次构建关系应读 `bundle`，新清单应通过 `this.emitFile` 发射。
 - **多入口仍使用单对象或随意回退**：本项目确实存在 `admin` 入口，但清单只选 `index`。换到其他项目时，`entries[0]` 不是可靠的业务入口约定。
 - **混淆自定义与内建 manifest 的 `imports`**：本例保存的是最终文件名，内建 manifest 保存的是清单键；消费者不能用同一套取值逻辑直接处理两种格式。

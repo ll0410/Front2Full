@@ -45,13 +45,13 @@ src/plugin-lab/setup/build-output.ts
 
 插件还会处理 bundle 里的其他**文本 asset**，例如 CSS、JSON、SVG 和 TXT；图片、字体等二进制文件不在替换范围内。要注意：**当前 fixture 只进入入口 JS chunk，并没有分别生成带占位符的 CSS 或 JSON fixture。**
 
-本例没有独立的交互示例页。`src/plugin-lab/routes/build-output.ts` 导出空数组，实验室首页只为本条目标记“构建验证”；验收以构建产物断言为主，以 dev 和产物预览（preview）中的 `window` 值为辅。
+本例没有独立的交互示例页。[`src/plugin-lab/routes/build-output.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/build-output.ts) 导出空数组，实验室首页只为本条目标记“构建验证”；验收以构建产物断言为主，以 dev 和产物预览（preview）中的 `window` 值为辅。
 
 ## 一个完整示例：从 fixture 到公开 URL
 
 ### 1. 输入：一个足够独特的占位符
 
-`plugins/build-output/fixtures/public-origin.ts` 的完整导出是：
+[`plugins/build-output/fixtures/public-origin.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/fixtures/public-origin.ts) 的完整导出是：
 
 ```ts
 export const publicOriginFixture = '__PUBLIC_ORIGIN__/build-output/logo.svg'
@@ -68,7 +68,7 @@ const PUBLIC_ORIGIN = 'https://static.example.com'
 
 ### 2. 消费：让 fixture 真正进入应用入口
 
-`src/plugin-lab/setup/build-output.ts` 把 fixture 挂到 `window`。下面保留完整消费逻辑，仅省略源码注释：
+[`src/plugin-lab/setup/build-output.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/setup/build-output.ts) 把 fixture 挂到 `window`。下面保留完整消费逻辑，仅省略源码注释：
 
 ```ts
 import type { PluginLabSetup } from '../types'
@@ -80,7 +80,7 @@ export const setupBuildOutput: PluginLabSetup = () => {
 }
 ```
 
-`src/plugin-lab/setup/index.ts` 把 `setupBuildOutput` 放进 `setups` 数组，`src/main.ts` 再执行：
+[`src/plugin-lab/setup/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/setup/index.ts) 把 `setupBuildOutput` 放进 `setups` 数组，[`src/main.ts`](https://github.com/ll0410/vite-learning/blob/main/src/main.ts) 再执行：
 
 ```ts
 setupPluginLab(app)
@@ -128,7 +128,7 @@ https://static.example.com/build-output/logo.svg
 
 ## 核心原理：为什么需要两个转换钩子
 
-看完输入和结果，再回头看 `plugins/build-output/replace-built-assets.ts`。插件名称是 `lab:build-output:replace-built-assets`，核心函数是 `replaceBuiltAssetsPlugin()`。
+看完输入和结果，再回头看 [`plugins/build-output/replace-built-assets.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/replace-built-assets.ts)。插件名称是 `lab:build-output:replace-built-assets`，核心函数是 `replaceBuiltAssetsPlugin()`。
 
 ### 1. `apply: 'build'`：只在构建阶段应用
 
@@ -218,13 +218,13 @@ export function replaceBuiltAssetsPlugin(): Plugin {
 
 ## 配置接入与插件顺序
 
-`vite.config.ts` 已把构建输出插件展开到 `plugins` 中：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已把构建输出插件展开到 `plugins` 中：
 
 ```ts
 ...buildOutputPlugins(),
 ```
 
-`plugins/build-output/index.ts` 中的真实注册顺序是：
+[`plugins/build-output/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/build-output/index.ts) 中的真实注册顺序是：
 
 ```ts
 return [
@@ -323,7 +323,7 @@ replace OK: assets/index-*.js 已替换，version.json 哈希一致
 binary OK: assets/big-*.png 与 src/assets/big.png 一致
 ```
 
-PNG 检查对应 `src/views/Assets.vue` 中真实导入的 `src/assets/big.png`，不是凭空选择的二进制文件。文件头、IEND 块用于快速识别明显损坏，最终的一致性由源文件与产物的 SHA-256 相等来保证。
+PNG 检查对应 [`src/views/Assets.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/Assets.vue) 中真实导入的 [`src/assets/big.png`](https://github.com/ll0410/vite-learning/blob/main/src/assets/big.png)，不是凭空选择的二进制文件。文件头、IEND 块用于快速识别明显损坏，最终的一致性由源文件与产物的 SHA-256 相等来保证。
 
 ### 3. 对照 dev 与 preview 中的运行时值
 
@@ -365,7 +365,7 @@ https://static.example.com/build-output/logo.svg
 - **支持多目标构建**：把 `PUBLIC_ORIGIN` 变成插件参数或环境变量，避免硬编码域名。公开域名可以进入产物，但不要把密钥等敏感信息当作替换值写进客户端 bundle。
 - **更严格地区分文本与二进制**：按扩展名与 MIME（文件内容类型）白名单判断，必要时验证是否为合法 UTF-8；不要对所有 asset 统一执行 `TextDecoder`。
 - **正确处理 HTML**：HTML 在 post 阶段才出现。若占位符会进入 HTML，应使用 `transformIndexHtml`，或把 HTML 替换放在顺序明确的 post `generateBundle` 中，并确保仍早于依赖最终 HTML 的处理。
-- **补齐 source map**：本项目 `vite.config.ts` 设置了 `build.sourcemap: false`，所以示例返回 `map: null`。开启 sourcemap 后，应使用 `magic-string` 等工具同步生成替换后的映射，不能让映射仍指向旧字符串位置。
+- **补齐 source map**：本项目 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 设置了 `build.sourcemap: false`，所以示例返回 `map: null`。开启 sourcemap 后，应使用 `magic-string` 等工具同步生成替换后的映射，不能让映射仍指向旧字符串位置。
 - **保留可观测性与 CI 断言**：统计替换次数，区分“未命中”和成功日志，并在持续集成（CI）中持续检查产物无占位符、清单哈希一致。生产项目还可按实际 asset 类型增加独立 fixture。
 
 :::

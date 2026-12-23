@@ -41,7 +41,7 @@ reused-legacy-rollup-value   原占位符保留
 
 ### 1. 输入：两个含有相同标记的模块
 
-`src/plugin-lab/fixtures/migration/legacy-entry.ts` 是明确允许转换的入口：
+[`src/plugin-lab/fixtures/migration/legacy-entry.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/migration/legacy-entry.ts) 是明确允许转换的入口：
 
 ```ts
 import { untouchedMarker } from './untouched'
@@ -53,7 +53,7 @@ Object.assign(globalThis, {
 })
 ```
 
-它导入的 `src/plugin-lab/fixtures/migration/untouched.ts` 故意含有同一个标记：
+它导入的 [`src/plugin-lab/fixtures/migration/untouched.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/migration/untouched.ts) 故意含有同一个标记：
 
 ```ts
 export const untouchedMarker = '__LEGACY_ROLLUP_MESSAGE__'
@@ -89,13 +89,13 @@ export const untouchedMarker = '__LEGACY_ROLLUP_MESSAGE__'
 
 ### 3. 消费：用元数据找到真实产物，而不是打开演示页
 
-本例没有专用 Vue 演示页。`src/plugin-lab/catalog/migration.ts` 将该项标为 `buildOnly: true`，实验首页据此显示“构建验证”和验收说明；`src/plugin-lab/routes/migration.ts` 的路由数组为空，`src/plugin-lab/setup/migration.ts` 也没有运行时初始化逻辑。
+本例没有专用 Vue 演示页。[`src/plugin-lab/catalog/migration.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/catalog/migration.ts) 将该项标为 `buildOnly: true`，实验首页据此显示“构建验证”和验收说明；[`src/plugin-lab/routes/migration.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/migration.ts) 的路由数组为空，[`src/plugin-lab/setup/migration.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/setup/migration.ts) 也没有运行时初始化逻辑。
 
 因此，**可观察结果在 `dist`，不在某个浏览器路由里**。消费者是构建后的检查流程：先读 `legacy-rollup-migration.json`，再通过 `output` 找到带 hash 的真实 chunk，最后同时断言新值、旧值和替换次数。后文给出完整命令。
 
 ## 再看实现：三个 Rollup 钩子如何产生上述结果
 
-完整源码位于 `plugins/migration/legacy-rollup.ts`。下面节选的三个方法都属于 `createLegacyRollupPlugin()` 返回的核心插件对象；常量、闭包变量声明和其余上下文在此省略，可在完整源码中对照。
+完整源码位于 [`plugins/migration/legacy-rollup.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/migration/legacy-rollup.ts)。下面节选的三个方法都属于 `createLegacyRollupPlugin()` 返回的核心插件对象；常量、闭包变量声明和其余上下文在此省略，可在完整源码中对照。
 
 ### 1. `buildStart`：登记额外入口，并准备本次构建状态
 
@@ -132,7 +132,7 @@ transform(code, id) {
 }
 ```
 
-`FIXTURE_ENTRY` 是相对于当前插件文件定位、再由 `fileURLToPath` 转成的绝对路径，指向 `src/plugin-lab/fixtures/migration/legacy-entry.ts`。`transform` 会经过许多模块，但这里不用 `includes` 做模糊匹配：
+`FIXTURE_ENTRY` 是相对于当前插件文件定位、再由 `fileURLToPath` 转成的绝对路径，指向 [`src/plugin-lab/fixtures/migration/legacy-entry.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/fixtures/migration/legacy-entry.ts)。`transform` 会经过许多模块，但这里不用 `includes` 做模糊匹配：
 
 - `id === FIXTURE_ENTRY`：统计 `__LEGACY_ROLLUP_MESSAGE__`，返回替换后的源码，`replacements` 为 1。
 - 其他模块（包括 `untouched.ts`）：裸 `return` 等同返回 `undefined`，本插件不修改它们。
@@ -206,7 +206,7 @@ export function legacyRollupPlugin(): Plugin {
 
 ## 配置接入
 
-仓库中的 `plugins/migration/index.ts` 注册的是适配后的插件：
+仓库中的 [`plugins/migration/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/migration/index.ts) 注册的是适配后的插件：
 
 ```ts
 import type { Plugin } from 'vite'
@@ -217,7 +217,7 @@ export function migrationPlugins(): Plugin[] {
 }
 ```
 
-`vite.config.ts` 已在插件数组中展开该分类：
+[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 已在插件数组中展开该分类：
 
 ```ts
 // plugins 数组中的相关行，其余插件省略
@@ -293,7 +293,7 @@ Vite 8 的构建底层是 Rolldown。它保留大量 Rollup 插件契约，但�
 
 ::: details 生产级迁移还需补齐
 
-1. **作用域与路径**：把单个 `FIXTURE_ENTRY` 换成明确的 include/exclude，统一不同平台的路径分隔符，并按需处理模块 ID 的 query；不要默认转换整个 `src/`。
+1. **作用域与路径**：把单个 `FIXTURE_ENTRY` 换成明确的 include/exclude，统一不同平台的路径分隔符，并按需处理模块 ID 的 query；不要默认转换整个 [`src/`](https://github.com/ll0410/vite-learning/tree/main/src)。
 2. **语法与 sourcemap**：本例只替换受控文本并返回 `map: null`。任意 JS/TS 语法改写应使用合适的 AST/token 工具，并生成正确映射。
 3. **多次与并行构建**：状态应限定在插件实例或单次构建上下文中。除了保留 `buildStart` 的计数重置，还要验证 watch、多配置和并行构建不会共享污染 referenceId 或计数。
 4. **额外输入与缓存**：如果真实插件读取其他文件，应建立相应 watch 依赖并验证缓存失效；本例没有额外实现这套能力。

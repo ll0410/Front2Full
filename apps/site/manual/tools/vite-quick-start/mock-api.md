@@ -39,7 +39,7 @@ Carol · designer
 
 ### 2. 页面如何请求并展示数据
 
-示例页面是 `src/views/plugins/dev-server/DevServerDemos.vue`。下面摘录其中的 Mock API 部分，省略 import 和其他三个开发服务器示例：
+示例页面是 [`src/views/plugins/dev-server/DevServerDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/dev-server/DevServerDemos.vue)。下面摘录其中的 Mock API 部分，省略 import 和其他三个开发服务器示例：
 
 ```ts
 interface MockUser {
@@ -98,7 +98,7 @@ Vue v-for 渲染三个用户
 
 ## 实现原理：开发服务器怎样返回 JSON
 
-完整实现位于 `plugins/mock-api.ts`。下面省略源文件注释，保留全部可执行代码：
+完整实现位于 [`plugins/mock-api.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/mock-api.ts)。下面省略源文件注释，保留全部可执行代码：
 
 ```ts
 import type { Plugin } from 'vite'
@@ -178,7 +178,7 @@ API 路径和页面路由是两条不同的接入链：`/api/mock/users` 由 Vit
 
 ### 1. 把 Mock 插件加入 Vite
 
-`plugins/dev-server/index.ts` 统一汇总开发服务器插件。数组顺序也是 `configureServer` 钩子的默认执行顺序：
+[`plugins/dev-server/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/index.ts) 统一汇总开发服务器插件。数组顺序也是 `configureServer` 钩子的默认执行顺序：
 
 ```ts
 export function devServerPlugins(): Plugin[] {
@@ -191,7 +191,7 @@ export function devServerPlugins(): Plugin[] {
 }
 ```
 
-随后，`vite.config.ts` 通过展开语法接入这一组插件。下面只摘录相邻配置，省略其他插件：
+随后，[`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 通过展开语法接入这一组插件。下面只摘录相邻配置，省略其他插件：
 
 ```ts
 ...htmlInjectionPlugins(),
@@ -205,7 +205,7 @@ export function devServerPlugins(): Plugin[] {
 
 ### 2. 把示例页加入 Vue Router
 
-`src/plugin-lab/routes/dev-server.ts` 中的对应记录如下，省略同文件的其他三个页面：
+[`src/plugin-lab/routes/dev-server.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/dev-server.ts) 中的对应记录如下，省略同文件的其他三个页面：
 
 ```ts
 {
@@ -216,9 +216,9 @@ export function devServerPlugins(): Plugin[] {
 },
 ```
 
-`props` 让共用的 `DevServerDemos.vue` 显示 Mock API 场景。该记录经 `src/plugin-lab/routes/index.ts` 汇总，再由 `src/router/index.ts` 展开到 `pluginLabRoutes` 中，位于通配 404 路由之前。
+`props` 让共用的 `DevServerDemos.vue` 显示 Mock API 场景。该记录经 [`src/plugin-lab/routes/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/index.ts) 汇总，再由 [`src/router/index.ts`](https://github.com/ll0410/vite-learning/blob/main/src/router/index.ts) 展开到 `pluginLabRoutes` 中，位于通配 404 路由之前。
 
-此外，`src/views/Home.vue` 的“请求 mock 接口”按钮直接复用同一地址；`src/views/plugins/categories/CodeGenerationDemos.vue` 则通过 `virtual:generated-api` 中生成的 `getUsers()` 间接请求它。三个页面消费的是同一份开发期数据，不是三份各自的 Mock。
+此外，[`src/views/Home.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/Home.vue) 的“请求 mock 接口”按钮直接复用同一地址；[`src/views/plugins/categories/CodeGenerationDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/categories/CodeGenerationDemos.vue) 则通过 `virtual:generated-api` 中生成的 `getUsers()` 间接请求它。三个页面消费的是同一份开发期数据，不是三份各自的 Mock。
 
 ## 验证步骤
 
@@ -260,7 +260,7 @@ pnpm exec vite preview --port 5315 --strictPort
 具体错误文案取决于静态服务的回退方式：
 
 - 如果 `/api/mock/users` 返回 `404`，示例页的 `response.ok` 检查会抛出 `HTTP 404`。
-- 如果 SPA 回退（把未知页面路径转向 `index.html` 的机制）返回 HTML，状态码可能仍是 `200`，但 `response.json()` 无法把 HTML 当作 JSON 解析，同样会进入错误分支。
+- 如果 SPA 回退（把未知页面路径转向 [`index.html`](https://github.com/ll0410/vite-learning/blob/main/index.html) 的机制）返回 HTML，状态码可能仍是 `200`，但 `response.json()` 无法把 HTML 当作 JSON 解析，同样会进入错误分支。
 
 这不是构建遗漏了数据，而是插件根本没有提供生产接口：`vite build` 会跳过 `apply: 'serve'` 插件；`vite preview` 只预览静态产物，也不会执行开发服务器的 `configureServer`。本插件没有 `configurePreviewServer`，所以 preview 中同样没有这个 Mock 中间件。
 

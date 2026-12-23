@@ -37,7 +37,7 @@ configureServer 注册的 /api/lab/debug 中间件
 
 ### 1. 页面发出普通 GET 请求
 
-演示路由 `/plugins/dev-server/debug-endpoints-demo` 会渲染 `src/views/plugins/dev-server/DevServerDemos.vue`，并传入 `scenario: 'debug-endpoints'`。点击“查看安全运行配置”后，`loadDebugConfig` 的核心逻辑如下（省略错误处理）：
+演示路由 `/plugins/dev-server/debug-endpoints-demo` 会渲染 [`src/views/plugins/dev-server/DevServerDemos.vue`](https://github.com/ll0410/vite-learning/blob/main/src/views/plugins/dev-server/DevServerDemos.vue)，并传入 `scenario: 'debug-endpoints'`。点击“查看安全运行配置”后，`loadDebugConfig` 的核心逻辑如下（省略错误处理）：
 
 ```ts
 const response = await fetch('/api/lab/debug/config')
@@ -49,7 +49,7 @@ debugConfig.value = (await response.json()) as DebugConfig
 
 ### 2. configureServer 认领对应 URL
 
-`plugins/dev-server/debug-endpoints.ts` 在 `configureServer(server)` 中拿到 `ViteDevServer`，并把处理器挂到 `/api/lab/debug`：
+[`plugins/dev-server/debug-endpoints.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/debug-endpoints.ts) 在 `configureServer(server)` 中拿到 `ViteDevServer`，并把处理器挂到 `/api/lab/debug`：
 
 ```ts
 configureServer(server) {
@@ -107,7 +107,7 @@ if (url.pathname === '/config') {
 
 ### 4. 为什么端口要取 actual port
 
-`actual port` 指操作系统中的 HTTP server 已经绑定、真正接受连接的端口，不等于配置文件里写下的期望值。根 `vite.config.ts` 配置了：
+`actual port` 指操作系统中的 HTTP server 已经绑定、真正接受连接的端口，不等于配置文件里写下的期望值。根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 配置了：
 
 ```ts
 server: {
@@ -243,7 +243,7 @@ configureServer(server) {
 },
 ```
 
-`plugins/dev-server/index.ts` 再把它放进 `devServerPlugins()`：
+[`plugins/dev-server/index.ts`](https://github.com/ll0410/vite-learning/blob/main/plugins/dev-server/index.ts) 再把它放进 `devServerPlugins()`：
 
 ```ts
 export function devServerPlugins(): Plugin[] {
@@ -258,7 +258,7 @@ export function devServerPlugins(): Plugin[] {
 
 数组顺序也是这些插件 `configureServer` 钩子的默认执行顺序。未被当前中间件认领的请求应调用 `next()`，让后面的中间件继续处理。
 
-根 `vite.config.ts` 在其他插件之间展开这个数组（省略无关插件）：
+根 [`vite.config.ts`](https://github.com/ll0410/vite-learning/blob/main/vite.config.ts) 在其他插件之间展开这个数组（省略无关插件）：
 
 ```ts
 plugins: [
@@ -272,7 +272,7 @@ plugins: [
 
 ### 2. 把演示页面挂到 Vue Router
 
-`src/plugin-lab/routes/dev-server.ts` 中的记录是：
+[`src/plugin-lab/routes/dev-server.ts`](https://github.com/ll0410/vite-learning/blob/main/src/plugin-lab/routes/dev-server.ts) 中的记录是：
 
 ```ts
 {
