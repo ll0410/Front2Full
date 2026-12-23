@@ -21,6 +21,44 @@ import { setupRoutePrefetch } from '../utils/prefetch'
 import { setupHeroVersion } from '../utils/heroVersion'
 import './custom.css'
 
+/**
+ * 首页入场 / 故障动画结束后释放 will-change：
+ * 字母、tagline 及其首字母的动画只在首屏很短一段时间内运行，结束后若仍保留
+ * will-change，这些元素（含首字母两个不透明度恒为 0 的伪元素重影层）会长期常驻合成层。
+ * hydrate 时动画可能已经播完，也可能仍在播，统一等元素当前所有动画 finished 后再摘除；
+ * SPA 再进入首页 / 之后新增的动画由 animationend 兜底。伪元素的 will-change 由
+ * custom.css 里 .f2f-anim-done 的规则关闭（伪元素不能直接写行内样式）。
+ */
+function setupHeroAnimLayerCleanup() {
+  if (typeof document === 'undefined') return
+  const selector = [
+    '#VPContent .VPHero .hero-info .text .f2f-letter__inner',
+    '#VPContent .VPHero .hero-info .hero-info__default-tagline',
+    '#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial',
+    '#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-rest'
+  ].join(',')
+
+  const release = (el: HTMLElement) => {
+    el.style.willChange = 'auto'
+    el.classList.add('f2f-anim-done')
+  }
+  const releaseWhenIdle = (el: HTMLElement) => {
+    const animations = typeof el.getAnimations === 'function' ? el.getAnimations() : []
+    if (!animations.length) {
+      release(el)
+      return
+    }
+    // 包含延迟阶段与伪元素动画（getAnimations 按规范会返回本元素及伪元素的动画）
+    Promise.allSettled(animations.map((animation) => animation.finished)).then(() => release(el))
+  }
+
+  document.querySelectorAll<HTMLElement>(selector).forEach(releaseWhenIdle)
+  document.addEventListener('animationend', (event) => {
+    const target = event.target
+    if (target instanceof HTMLElement && target.matches(selector)) releaseWhenIdle(target)
+  })
+}
+
 export default {
   extends: DefaultTheme,
   Layout: () =>
@@ -46,6 +84,8 @@ export default {
     setupServiceWorker()
     // 主标题 hover 时右侧版本号逐位滚动（只在客户端生效）
     setupHeroVersion()
+    // 首页入场 / 故障动画结束后释放 will-change 合成层
+    setupHeroAnimLayerCleanup()
     // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待
     if (router) setupRoutePrefetch(router)
     app.component('HomeColumns', HomeColumns)

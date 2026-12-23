@@ -2076,6 +2076,14 @@ html.nav-revealed #app .VPNavBar.home {
   color: var(--f2f-tagline-default-bright);
 }
 
+/* 入场 / 故障动画全部结束后由 theme/index.ts 给对应元素加 .f2f-anim-done（行内 will-change:auto）。
+   伪元素无法直接写行内样式，这里用更高特异性的类把它的 will-change 也释放掉，
+   避免 8 个不透明度恒为 0 的重影层长期常驻合成层 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial.f2f-anim-done::before,
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial.f2f-anim-done::after {
+  will-change: auto;
+}
+
 /* 关键帧在相邻百分比之间做硬切（无插值），模拟故障闪烁的左右跳位、斜切、横向压缩与
    双色错位分离（无发光）；末段收回位移与错位，停在主题色并加粗（500 → 700） */
 @keyframes f2f-tagline-initial-glitch {
@@ -2202,8 +2210,9 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 /* 默认态 tagline 缓动上移淡入：与主标题逐字母入场（0.9s 内）同步收尾。
-   基态保持可见；动画用 both 让延迟前（backwards）停在 from 的透明下沉态，
-   结束后（forwards）停在 to 的可见终态，prefers-reduced-motion 关闭动画时直接显示终态 */
+   基态保持可见；动画用 both 让延迟前（backwards）停在 from 的下沉半透明态，
+   结束后（forwards）停在 to 的可见终态，prefers-reduced-motion 关闭动画时直接显示终态。
+   起始透明度必须是可见值（原 0 会让 LCP 推迟，原因见 from 内注释） */
 #VPContent .VPHero .hero-info .hero-info__default-tagline {
   will-change: transform, opacity;
   animation: f2f-tagline-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
@@ -2211,7 +2220,11 @@ html.nav-revealed #app .VPNavBar.home {
 
 @keyframes f2f-tagline-rise {
   from {
-    opacity: 0;
+    /* 不能从 opacity:0 起步：Chrome 的 LCP 忽略完全透明的文字，而主标题逐字母被
+       overflow:hidden 裁剪在首帧外、后续又是合成器 transform 动画不会重新记 LCP，
+       首帧唯一够大的可见候选就是 tagline；若它透明，LCP 只能等动画淡入（实测推迟
+       约 0.4s，Lighthouse 模拟 LCP 从 1.35s 涨到 2.4s）。保留 0.35 仍能看出淡入 */
+    opacity: 0.35;
     transform: translate3d(0, 16px, 0);
   }
   to {

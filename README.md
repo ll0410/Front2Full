@@ -156,8 +156,8 @@ apps/site/.vitepress/dist/
 
 首页首屏关键外壳（仅首页 `/`，文档页保持原加载路径）：
 
-- `apps/site/.vitepress/utils/optimizeHomeShell.ts` 在 `buildEnd` 处理 `dist/index.html`：Beasties 内联首屏关键 CSS、全量 CSS 改为非阻塞加载；97KB 内联站点数据脚本外置为 `assets/vp-data.*.js`；移除 `modulepreload`，VitePress app 入口改为 FCP 之后动态加载，并等全量 CSS 应用后再 hydration。
+- `apps/site/.vitepress/utils/optimizeHomeShell.ts` 在 `buildEnd` 处理 `dist/index.html`：Beasties 内联首屏关键 CSS 并二次裁剪（剔除首帧不依赖的 tagline 故障 / 推弹动画与未被引用的 `:root`/`.dark` CSS 变量）、全量 CSS 改为非阻塞加载；97KB 内联站点数据脚本外置为 `assets/vp-data.*.js`；移除 `modulepreload`，VitePress app 入口改为 FCP 之后动态加载，并等全量 CSS 应用后再 hydration。
 - SSR 阶段 `HomeColumns` 与 `HeroCube` 只输出占位：立方体在 hydration 后挂载，第二屏卡片在滚动到附近时再挂载，因此首页 HTML 不包含卡片与 162 个立方体面片。
-- 维护约束：新增首屏 DOM 或首屏样式时，需查看构建日志的 `critical css` 体积，并用「阻断全量 CSS 请求」的方式核对关键 CSS-only 首屏在移动/桌面、明暗主题下是否完整；首屏关键样式缺失会表现为无样式闪烁或 CLS。
+- 维护约束：新增首屏 DOM 或首屏样式时，需查看构建日志的 `critical css` 体积，并用「阻断全量 CSS 请求」的方式核对关键 CSS-only 首屏在移动/桌面、明暗主题下是否完整；首屏关键样式缺失会表现为无样式闪烁或 CLS。首屏 LCP 候选元素（当前是 tagline：主标题逐字母被 `overflow:hidden` 裁在首帧外）首帧必须可见，入场动画不能从 `opacity: 0` 起步（否则 LCP 被动画推迟约 0.4s，详见 `docs/hero-cube.md` 第 11 节）。
 
 首屏复测使用 Lighthouse 移动端模拟限速（如 Lighthouse 12.8.2，`--form-factor=mobile --throttling-method=simulate`）分别检查两个域名；Service Worker 的复访收益需用持久浏览器 profile 二次打开验证——Lighthouse 每次使用全新临时 profile，首次访问尚未安装 SW，看不到复访缓存效果。

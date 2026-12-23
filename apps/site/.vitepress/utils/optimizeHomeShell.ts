@@ -44,6 +44,16 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   html = await beasties.process(html)
   html = html.replace(/<html([^>]*)class="dark"([^>]*)>/, '<html$1$2>')
 
+  // 关键 CSS 二次裁剪：
+  // 1. 剔除首帧不依赖的 tagline 故障 / 推弹动画（最早 0.34s 才启动，交给异步全量 CSS）；
+  // 2. 剔除 :root/.dark 中未被内联 CSS 或首屏 HTML 行内样式引用的 CSS 变量（全量 CSS 里仍保留）。
+  const styleRe = /<style>([\s\S]*?)<\/style>/
+  const inlineStyleMatch = html.match(styleRe)
+  if (!inlineStyleMatch) throw new Error('[home-shell] 未找到 Beasties 内联的关键 CSS')
+  const beastiesCss = inlineStyleMatch[1]
+  const trimmedCss = trimCriticalCss(beastiesCss, html)
+  html = html.replace(styleRe, `<style>${trimmedCss}</style>`)
+
   // 给非阻塞全量 CSS 打标记，供 loader 等样式应用后再 hydration
   const fullCssLinkRe = new RegExp(
     `<link rel="preload" href="${escapeRegExp(cssHref)}"([^>]*)>`
@@ -92,8 +102,231 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   console.log(
     `[home-shell] home html ${kb(Buffer.byteLength(original))} -> ${kb(Buffer.byteLength(html))} ` +
       `(gzip ${kb(gzip(original))} -> ${kb(gzip(html))}), ` +
-      `critical css raw ${kb(Buffer.byteLength(inlineCss))} / gzip ${kb(gzip(inlineCss))}, data ${dataFile}`
+      `critical css raw ${kb(Buffer.byteLength(inlineCss))} / gzip ${kb(gzip(inlineCss))} ` +
+      `(beasties ${kb(Buffer.byteLength(beastiesCss))} -> trimmed ${kb(Buffer.byteLength(trimmedCss))}), ` +
+      `data ${dataFile}`
   )
+}
+
+// tagline 首字母的故障 / 推弹动画最早 0.34s 后启动，首帧完全不依赖；留在内联关键 CSS
+// 只会增加关键路径字节，因此规则声明与 @keyframes 一并从内联 CSS 中剔除，等异步全量
+// CSS 应用后再按原延迟播放。注意不能剔除 f2f-letter-rise / f2f-tagline-rise：字母基态
+// 是隐藏位移，缺动画定义会一直不可见；tagline 起始态参与首帧 LCP 候选。
+const DEFERRED_TAGLINE_ANIMATIONS = [
+  'f2f-tagline-initial-glitch',
+  'f2f-tagline-initial-rgb',
+  'f2f-tagline-rest-push',
+  'f2f-tagline-rest-push-last'
+]
+
+interface CssBlock {
+  prelude: string
+  body: string
+}
+
+function trimCriticalCss(css: string, html: string): string {
+  const withoutAnimations = serializeBlocks(
+    stripDeferredAnimations(parseCssBlocks(css))
+  )
+  return pruneUnusedRootVars(withoutAnimations, html)
+}
+
+function stripDeferredAnimations(blocks: CssBlock[]): CssBlock[] {
+  return blocks.flatMap((block) => {
+    if (block.prelude.startsWith('@keyframes ')) {
+      const name = block.prelude.slice('@keyframes '.length).trim()
+      return DEFERRED_TAGLINE_ANIMATIONS.includes(name) ? [] : [block]
+    }
+    if (block.prelude.startsWith('@media') || block.prelude.startsWith('@supports')) {
+      return [
+        {
+          prelude: block.prelude,
+          body: serializeBlocks(stripDeferredAnimations(parseCssBlocks(block.body)))
+        }
+      ]
+    }
+    if (block.prelude.startsWith('@')) return [block]
+
+    const declarations = splitDeclarations(block.body)
+    const hasDeferred = declarations.some((decl) => {
+      const { name, value } = splitDeclaration(decl)
+      if (name !== 'animation' && name !== 'animation-name') return false
+      return DEFERRED_TAGLINE_ANIMATIONS.some((anim) => value.includes(anim))
+    })
+    if (!hasDeferred) return [block]
+
+    const kept = declarations.filter((decl) => {
+      const { name, value } = splitDeclaration(decl)
+      if (name === 'animation' || name === 'animation-name') {
+        return !DEFERRED_TAGLINE_ANIMATIONS.some((anim) => value.includes(anim))
+      }
+      // 动画被推迟后 will-change 也一起推迟，避免首帧白白提升合成层
+      if (name === 'will-change') return false
+      return true
+    })
+    return kept.length ? [{ prelude: block.prelude, body: kept.join(';') }] : []
+  })
+}
+
+/**
+ * 删除 :root / .dark 块里没有被「其他保留声明」或 HTML 行内样式引用的 CSS 变量，
+ * 并按变量依赖闭包保留被保留变量间接引用的变量。全量 CSS 未受影响。
+ */
+function pruneUnusedRootVars(css: string, html: string): string {
+  const blocks = parseCssBlocks(css)
+  const definitions = new Map<string, Set<string>>()
+  // 由 JS getComputedStyle 读取的变量（CSS 里没有 var() 引用），必须保留在首屏关键 CSS 里：
+  // loader 等待全量 CSS 有 1.5s 超时兜底，超时后 HeroBackground / NavBrandCanvas 会立刻读取
+  const used = new Set<string>([
+    '--f2f-hero-block-accent',
+    '--f2f-hero-block-secondary',
+    '--f2f-brand-vivid',
+    '--vp-c-bg',
+    '--vp-c-text-3',
+    '--vp-c-brand-1'
+  ])
+
+  const collectRefs = (value: string, target: Set<string>) => {
+    for (const match of value.matchAll(/var\(\s*(--[\w-]+)/g)) target.add(match[1])
+  }
+  const isVarBlock = (prelude: string) =>
+    prelude.split(',').every((sel) => sel.trim() === ':root' || sel.trim() === '.dark')
+
+  const scan = (list: CssBlock[]) => {
+    for (const block of list) {
+      if (block.prelude.startsWith('@media') || block.prelude.startsWith('@supports')) {
+        scan(parseCssBlocks(block.body))
+        continue
+      }
+      if (block.prelude.startsWith('@keyframes')) {
+        collectRefs(block.body, used)
+        continue
+      }
+      const inVarBlock = isVarBlock(block.prelude)
+      const declarations = splitDeclarations(block.body)
+      for (const decl of declarations) {
+        const { name, value } = splitDeclaration(decl)
+        if (name.startsWith('--')) {
+          if (inVarBlock) {
+            const refs = definitions.get(name) ?? new Set<string>()
+            collectRefs(value, refs)
+            definitions.set(name, refs)
+          } else {
+            // 非 :root 的局部自定义属性（如 tagline 上的 --f2f-tagline-split）落在保留规则里，
+            // 其引用的根变量同样算作被使用
+            collectRefs(value, used)
+          }
+          continue
+        }
+        collectRefs(value, used)
+      }
+    }
+  }
+  scan(blocks)
+  // HTML 行内样式（如 SSR 写入的 style 属性）也可能引用变量
+  collectRefs(html.replace(/<style>[\s\S]*?<\/style>/g, ''), used)
+
+  // 变量依赖闭包：值里引用到的其他变量也要保留
+  const queue = [...used]
+  while (queue.length) {
+    const name = queue.pop() as string
+    for (const ref of definitions.get(name) ?? []) {
+      if (!used.has(ref)) {
+        used.add(ref)
+        queue.push(ref)
+      }
+    }
+  }
+
+  const filter = (list: CssBlock[]): CssBlock[] =>
+    list.flatMap((block) => {
+      if (block.prelude.startsWith('@media') || block.prelude.startsWith('@supports')) {
+        const inner = serializeBlocks(filter(parseCssBlocks(block.body)))
+        return inner ? [{ prelude: block.prelude, body: inner }] : []
+      }
+      if (!isVarBlock(block.prelude)) return [block]
+      const kept = splitDeclarations(block.body).filter((decl) => {
+        const { name } = splitDeclaration(decl)
+        return !name.startsWith('--') || used.has(name)
+      })
+      return kept.length ? [{ prelude: block.prelude, body: kept.join(';') }] : []
+    })
+
+  return serializeBlocks(filter(blocks))
+}
+
+function parseCssBlocks(css: string): CssBlock[] {
+  const blocks: CssBlock[] = []
+  let i = 0
+  while (i < css.length) {
+    while (i < css.length && /\s/.test(css[i])) i++
+    if (i >= css.length) break
+    if (css.startsWith('/*', i)) {
+      const end = css.indexOf('*/', i + 2)
+      i = end < 0 ? css.length : end + 2
+      continue
+    }
+    const open = css.indexOf('{', i)
+    if (open < 0) break
+    const prelude = css.slice(i, open).trim()
+    let depth = 0
+    let k = open
+    for (; k < css.length; k++) {
+      if (css[k] === '{') depth++
+      else if (css[k] === '}') {
+        depth--
+        if (depth === 0) break
+      }
+    }
+    blocks.push({ prelude, body: css.slice(open + 1, k) })
+    i = k + 1
+  }
+  return blocks
+}
+
+function serializeBlocks(blocks: CssBlock[]): string {
+  return blocks.map((block) => `${block.prelude}{${block.body}}`).join('')
+}
+
+function splitDeclarations(body: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let quote = ''
+  let start = 0
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i]
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = ''
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      continue
+    }
+    if (ch === '(') {
+      depth++
+      continue
+    }
+    if (ch === ')') {
+      depth--
+      continue
+    }
+    if (ch === ';' && depth === 0) {
+      const decl = body.slice(start, i).trim()
+      if (decl) out.push(decl)
+      start = i + 1
+    }
+  }
+  const last = body.slice(start).trim()
+  if (last) out.push(last)
+  return out
+}
+
+function splitDeclaration(decl: string): { name: string; value: string } {
+  const idx = decl.indexOf(':')
+  if (idx < 0) return { name: '', value: decl }
+  return { name: decl.slice(0, idx).trim(), value: decl.slice(idx + 1).trim() }
 }
 
 function buildLoader(dataUrl: string, appUrl: string) {
