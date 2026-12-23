@@ -1938,15 +1938,11 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 /* 默认态 tagline 四个单词的首字母：初始与其余文字同色，按从左到右顺序以故障风
-   左右抖动 / 闪缩 + 颜色闪烁过渡到主题色（品牌青柠，浅色自动压深保证可读）。
-   基态即主题色（关闭动画 / 减弱动态时直接显示终态）；动画用 both 让延迟前（backwards）
-   停在 0% 的默认色，结束后（forwards）停在 100% 的主题色。 */
+   左右抖动 / 闪缩 + 颜色闪烁过渡到主题色；首字母向右弹时，单词其余字母被整体往右
+   推动相同距离再复位。动画结束后只有首字母保留主题色并加粗
+   （品牌青柠，浅色自动压深保证可读），整词其余文字始终为默认色与常规字重。
+   动画用 both 让延迟前（backwards）停在 0% 的默认色，结束后（forwards）停在终态。 */
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word {
-  /* 首字母为 inline-block 才能变换；整词不折行，避免窄屏断成「F / rontend」 */
-  white-space: nowrap;
-}
-
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial {
   --f2f-tagline-initial-delay: calc(0.34s + var(--i, 0) * 0.2s);
   /* 配色只保留两种：主题青柠 + 文字默认色（偏位主色层 / 默认色重影层）；
      故障期把默认色向白色提亮一档，让重影更清晰（不做发光，只保留硬边错位） */
@@ -1954,18 +1950,112 @@ html.nav-revealed #app .VPNavBar.home {
   --f2f-tagline-split:
     -0.1em 0 0 var(--vp-c-brand-1),
     0.1em 0 0 var(--f2f-tagline-default-bright);
+  /* 首字母为 inline-block，整词不折行，避免窄屏断成「F / rontend」 */
+  white-space: nowrap;
+}
+
+/* 首字母：故障作色动画直接作用其上；基态即终态（主题色 + 700 字重）。
+   内部 .f2f-tagline-initial-reserve 是隐藏的 700 字重占位副本，让首字母宽度
+   从动画开始到结束恒定，避免 500 → 700 加粗时宽度变化推动后续文字；
+   两个伪元素留给故障错位重影层，不与占位冲突 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial {
   position: relative;
   display: inline-block;
+  font-weight: 700;
   color: var(--vp-c-brand-1);
   transform-origin: center;
   will-change: transform;
   animation: f2f-tagline-initial-glitch 0.3s linear var(--f2f-tagline-initial-delay) both;
 }
 
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial-reserve {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* 单词其余字母：首字母向右弹时被整体往右推动相同距离再复位；首字母左移时不跟着左拉。
+   只做 transform 位移（不触发重排），与首字母同延迟、同时长、同为硬切关键帧 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-rest {
+  display: inline-block;
+  transform-origin: left center;
+  will-change: transform;
+  animation: f2f-tagline-rest-push 0.3s linear var(--f2f-tagline-initial-delay) both;
+}
+
+@keyframes f2f-tagline-rest-push {
+  0%,
+  16% {
+    transform: translate3d(0, 0, 0);
+  }
+  16.01%,
+  24% {
+    transform: translate3d(0.32em, 0, 0);
+  }
+  24.01%,
+  32% {
+    transform: translate3d(0, 0, 0);
+  }
+  32.01%,
+  41% {
+    transform: translate3d(0.24em, 0, 0);
+  }
+  41.01%,
+  51% {
+    transform: translate3d(0, 0, 0);
+  }
+  51.01%,
+  61% {
+    transform: translate3d(0.15em, 0, 0);
+  }
+  61.01%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 最后一个单词（Transition）的剩余字母：推动距离更大，并用独立物理曲线做明显回弹——
+   0% → 42% 被弹出并加速，被网拦截后减速停在最远点 1.35em；
+   42% → 68% 被网回弹、持续加速撞向首字母 T；
+   68% → 82% 撞到 T 后向右反弹到 0.5em（先快后减速，突出撞 T 的反弹）；
+   82% → 100% 回摆复位到 0。时长单独拉长到 0.72s 让回弹与撞 T 看得清 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word:last-of-type .f2f-tagline-rest {
+  animation: f2f-tagline-rest-push-last 0.72s linear var(--f2f-tagline-initial-delay) both;
+}
+
+@keyframes f2f-tagline-rest-push-last {
+  0% {
+    transform: translate3d(0, 0, 0);
+    /* 先加速（起步斜率低），后减速（被网拦截，末段斜率趋近 0） */
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+  42% {
+    transform: translate3d(1.35em, 0, 0);
+    /* 回弹：从静止被网弹回，持续加速冲向 T（末段斜率大，带速度撞上去） */
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.55);
+  }
+  68% {
+    transform: translate3d(-0.32em, 0, 0);
+    /* 撞到 T：冲击后快速反向弹回右侧（起点斜率大），到 0.5em 再减速停下 */
+    animation-timing-function: cubic-bezier(0.15, 0.75, 0.4, 1);
+  }
+  82% {
+    transform: translate3d(0.5em, 0, 0);
+    /* 反弹峰值后平滑回摆复位 */
+    animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 /* 错位重影层：复制首字母为主题青柠 / 文字默认色两层，随故障节奏左右错位并裁切出横向撕裂片段；
    静止终态与延迟前均为 opacity:0，不参与布局也不拦截指针 */
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::before,
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::after {
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::before,
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::after {
   content: attr(data-char);
   position: absolute;
   inset: 0;
@@ -1976,69 +2066,78 @@ html.nav-revealed #app .VPNavBar.home {
   animation: f2f-tagline-initial-rgb 0.3s linear var(--f2f-tagline-initial-delay) both;
 }
 
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::before {
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::before {
   --rgb-dir: -1;
   color: var(--vp-c-brand-1);
 }
 
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::after {
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::after {
   --rgb-dir: 1;
   color: var(--f2f-tagline-default-bright);
 }
 
 /* 关键帧在相邻百分比之间做硬切（无插值），模拟故障闪烁的左右跳位、斜切、横向压缩与
-   双色错位分离（无发光）；末段收回位移与错位，停回纯主题色 */
+   双色错位分离（无发光）；末段收回位移与错位，停在主题色并加粗（500 → 700） */
 @keyframes f2f-tagline-initial-glitch {
   0%,
   8% {
+    font-weight: 500;
     color: var(--vp-c-text-2);
     text-shadow: none;
     transform: translate3d(0, 0, 0) skewX(0deg) scaleX(1);
   }
   8.01%,
   16% {
+    font-weight: 500;
     color: var(--vp-c-brand-1);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(-0.34em, 0, 0) skewX(-14deg) scaleX(1.1);
   }
   16.01%,
   24% {
+    font-weight: 500;
     color: var(--f2f-tagline-default-bright);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(0.32em, 0, 0) skewX(12deg) scaleX(0.86);
   }
   24.01%,
   32% {
+    font-weight: 500;
     color: var(--vp-c-brand-1);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(-0.26em, 0, 0) skewX(0deg) scaleX(1.12);
   }
   32.01%,
   41% {
+    font-weight: 500;
     color: var(--vp-c-brand-1);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(0.24em, 0, 0) skewX(-9deg) scaleX(1);
   }
   41.01%,
   51% {
+    font-weight: 500;
     color: var(--f2f-tagline-default-bright);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(-0.18em, 0, 0) skewX(8deg) scaleX(0.9);
   }
   51.01%,
   61% {
+    font-weight: 500;
     color: var(--vp-c-brand-1);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(0.15em, 0, 0) skewX(-5deg) scaleX(1);
   }
   61.01%,
   74% {
+    font-weight: 500;
     color: var(--vp-c-brand-1);
     text-shadow: var(--f2f-tagline-split);
     transform: translate3d(-0.08em, 0, 0) skewX(2.5deg) scaleX(1);
   }
   74.01%,
   100% {
+    font-weight: 700;
     color: var(--vp-c-brand-1);
     text-shadow: none;
     transform: translate3d(0, 0, 0) skewX(0deg) scaleX(1);
@@ -2130,14 +2229,21 @@ html.nav-revealed #app .VPNavBar.home {
     will-change: auto;
   }
 
-  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial {
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial {
     animation: none;
     transform: none;
     will-change: auto;
   }
 
-  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::before,
-  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-initial::after {
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-rest,
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word:last-of-type .f2f-tagline-rest {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::before,
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::after {
     animation: none;
     opacity: 0;
   }

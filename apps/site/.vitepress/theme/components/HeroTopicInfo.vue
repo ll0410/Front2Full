@@ -32,18 +32,19 @@ const hero = computed<Record<string, string>>(() => {
 const heroText = computed(() => hero.value.text ?? '')
 const heroTagline = computed(() => hero.value.tagline ?? '')
 
-// 默认态 tagline 拆成「首字母 + 其余」片段：四个单词的首字母单独着色为主题色，
-// 空白原样保留；`&` 等非字母片段不拆首字母。
-// initialIndex 为首字母从左到右的序号，供 CSS 错峰（--i）依次作色。
+// 默认态 tagline 按空白拆词：四个字母单词的首字母单独参与故障作色动画，空白原样保留；
+// `&` 等非字母片段不参与动画。wordIndex 为单词从左到右的序号，供 CSS 错峰（--i）依次作色；
+// 首字母内再放一份隐藏的 700 字重占位副本（aria-hidden），预留加粗宽度避免推动后续文字。
 const taglineParts = computed(() => {
-  let initialIndex = 0
+  let wordIndex = 0
   return heroTagline.value.split(/(\s+)/).map((part) => {
-    if (!part || /^\s+$/.test(part)) return { initial: '', rest: part, initialIndex: -1 }
-    const first = part[0]
-    const isWord = /[A-Za-z]/.test(first)
+    if (!part || /^\s+$/.test(part)) {
+      return { word: '', initial: '', rest: '', text: part, wordIndex: -1 }
+    }
+    const isWord = /[A-Za-z]/.test(part[0])
     return isWord
-      ? { initial: first, rest: part.slice(1), initialIndex: initialIndex++ }
-      : { initial: '', rest: part, initialIndex: -1 }
+      ? { word: part, initial: part[0], rest: part.slice(1), text: '', wordIndex: wordIndex++ }
+      : { word: '', initial: '', rest: '', text: part, wordIndex: -1 }
   })
 })
 
@@ -56,7 +57,7 @@ const topicKey = computed(() => activeTopic.value?.key ?? '')
     <div class="hero-info-layers">
       <!-- 默认态层：常驻挂载；tagline 在 DEV MANUAL 上方 -->
       <div class="hero-info hero-info--default">
-        <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.initial" class="f2f-tagline-word"><span class="f2f-tagline-initial" :data-char="part.initial" :style="{ '--i': part.initialIndex }">{{ part.initial }}</span>{{ part.rest }}</span><template v-else>{{ part.rest }}</template></template></p>
+        <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.word" class="f2f-tagline-word" :style="{ '--i': part.wordIndex }"><span class="f2f-tagline-initial" :data-char="part.initial"><span class="f2f-tagline-initial-reserve" aria-hidden="true">{{ part.initial }}</span>{{ part.initial }}</span><span class="f2f-tagline-rest">{{ part.rest }}</span></span><template v-else>{{ part.text }}</template></template></p>
         <h1 class="heading">
           <span class="text hero-info__default-text" v-html="heroText" />
         </h1>
