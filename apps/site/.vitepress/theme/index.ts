@@ -13,6 +13,8 @@ import HeroCube from './components/HeroCube.vue'
 import HeroTopicInfo from './components/HeroTopicInfo.vue'
 import TopicGrid from './components/TopicGrid.vue'
 import ReadTracker from './components/ReadTracker.vue'
+import HomeScrollSnap from './components/HomeScrollSnap.vue'
+import HeroScrollHint from './components/HeroScrollHint.vue'
 import { setupThemeColor } from './theme-color'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
@@ -27,12 +29,14 @@ export default {
       'nav-bar-title-after': () => h(NavBrandCanvas),
       // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单
       'nav-bar-content-before': () => h(NavMenuToggle),
-      // 挂在布局末尾的纯行为组件：游戏入口、首页标题点击切换主题、专题阅读停留计时
-      'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink), h(ReadTracker)],
+      // 挂在布局末尾的纯行为组件：游戏入口、首页标题点击切换主题、专题阅读停留计时、首页两屏滚动吸附
+      'layout-bottom': () => [h(NavGameEntry), h(NavTitleLink), h(ReadTracker), h(HomeScrollSnap)],
       // 首页第一屏的背景动画层（仅首页渲染 VPHome）
       'home-hero-before': () => h(HeroBackground),
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）
       'home-hero-info': () => h(HeroTopicInfo),
+      // 首页第一屏底部的鼠标滚动提示图标
+      'home-hero-info-after': () => h(HeroScrollHint),
       // 首页 hero 右侧的装饰性 3D 立方体（仅首页会渲染 VPHero）
       'home-hero-image': () => h(HeroCube)
     }),

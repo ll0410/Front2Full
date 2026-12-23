@@ -457,6 +457,47 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 
 **踩坑记录**：像素化 shader 的亮度判定必须用流体颜色 `(r+g+b)/3` 的均值（`#32F08C` → 0.562），曾误用感知亮度 0.674 并叠加 `-0.2` 的亮度后处理，前者会让方块铺满半屏、后者会让亮度永远达不到 0.87 阈值导致背景空白；参考站的 brightness 后处理并不作用于 pixelation 采样的流体纹理。另外 `.VPHero` 的 100svh 高度依赖其自带的 `margin-top: -nav-height`，不要去掉该负外边距，否则首屏会整体下移一个导航高度。移动端 `<960px` 时 `VPHero .container` 是纵向 flex，`align-items: flex-end` 必须只写在 `@media (min-width: 960px)` 里（桌面横向 flex 时它才控制纵向贴底）；若全局声明会把 `.main` 挤到右侧、文字块被压成内容宽度并右贴边（390 宽度下左侧留白 42px、右侧 24px，与导航 24px 左对齐不一致）。立方体背后挖空区域必须用 JS 按 `.hero-cube` 的 `getBoundingClientRect()` 计算中心和基准半径（视觉包围盒中心比根节点中心偏上约 `0.32 × 方块宽度`，实测 Cube 视觉范围约 256×238px（1440 视口默认停靠角度），基准半径取 `5×` / `5.4×` 方块宽度），不能用固定百分比定位，宽屏 / 窄屏下立方体位置会随版心变化。透明区形状不能用 CSS `mask-image` 的椭圆（边缘太规则、像挖了个圆洞），应在片元着色器里按方向取三层 `noise` 调制边界半径（`cEdge = clamp(0.98 + 0.32*n1 + 0.13*n2 + 0.05*n3, 0.82, 1.34)`），边缘过渡带用 `blockId` 随机取舍形成稀疏自然过渡，`uClearSeed` 每次加载随机生成使轮廓每次刷新不同。**基准半径不能用旧的 `5 / 5.4` 格宽**：实测立方体在自转 + 最大磁吸倾斜（`TILT_MAX = 24°`）下视觉包围盒可到下边界约 `733px`（1440×900，根节点中心 y≈551，透明区中心 y≈533），旧半径把透明区向下延伸到 `781~937px`，再加上底部渐隐，立方体正下方几乎看不到方块，扫描传导无处接力；收紧为 `4.4 / 4.5` 格宽后，透明区最远约 `0.82 × 4.5 × 56 ≈ 207px`（下边界约 `740px`），仍大于归一化包围盒半径约 `0.80` 完整包住立方体，同时立方体下方留出可见方块。以后调 `--w`、`TILT_MAX` 或磁吸原点时必须重新采样全周期的 `.hero-cube__cube--hit` 包围盒，确认仍落在 `cEdge` 下限内，并确认 `.hero-bg__fade` 至少留到 `78%`，否则底部方块会被渐隐层吃掉。**初始扫描传导不能靠两处各写一份时间**：立方体扫描、背景作色之间存在先后依赖，旧实现背景从挂载第一帧就开始渲染，立方体扫描还在跑时背景已铺满，没有「传导」感；且 `HeroBackground` 先于 `HeroCube` 挂载，若把 `handoffAt` 默认值当 0 并直接渲染完整背景，首帧会闪一下完整背景再突然清空重播。现在统一走 `useHeroScan.ts` 的模块级 `handoffAt`：背景在 `handoffAt === 0` 且挂载不足 150ms 时保持空白（不闪），超过 150ms 仍无信号才视为无立方体直接显示；波前只允许点亮 `reveal > 0` 的格子，且波前沿强制点亮的格子随 `flash` 淡出，不能把强制点亮写成永久显隐阈值之外的第二套方块（否则静止背景密度会被改变）。**首页导航入场隐藏不能只靠 Vue 挂载后再加类**：SSR 首帧导航已存在，挂载后再隐藏必闪一下；本项目用 VitePress 仅在首页给 `.VPNavBar` 加的 `.home` 类做纯 CSS 初始隐藏（`html:not(.nav-revealed) #app .VPNavBar.home`），首帧即生效。导航出现时机必须用背景波前同一套距离 / 速度公式（`useHeroScan.ts` 的 `heroRevealDistance` 与 `HERO_REVEAL_*` 常量，着色器模板插值引用同一常量）并由 `setTimeout` 兜底，不能写死延迟或只依赖 rAF（切后台 / 离开首屏会暂停 rAF 导致导航不出现）；WebGL 初始化失败与无扫描信号兜底分支必须立即 `revealNav()`，否则导航永久隐藏。动画只能加在 `.VPNavBar` 上，不能给 `.VPNav` 加 transform：`.VPNav` 是 fixed 定位，一旦带 transform 会创建新的包含块，把内部 fixed 的移动端菜单 `.VPNavScreen` 锁进 64px 高区域。`HeroBackground` 先于 `VPHero` 挂载，首次定位需在 `onMounted` 的 `requestAnimationFrame` 里补算并重绘一次，并在 `resize()`（ResizeObserver）里同步更新。文案容器加宽时不能只写固定 `max-width: 736px`：960~1024px 窄桌面下会把 `.image` 栏挤到 177~224px，导致 `.image-bg` 与立方体视觉网格溢出产生横向滚动条；必须用 `min(736px, calc(100% - 304px))` 给立方体栏保留至少 304px（立方体视觉网格宽约 256px），并把 `.main` 的 `align-self: center` 与 `max-width` 都写在 `@media (min-width: 960px)` 内，移动端不受影响。立方体右对齐不能只给 `.hero-cube` 设 `margin-left: auto` / `flex-end`：根节点盒仅 56px，视觉网格向四周溢出单侧最多约 110px（悬停推入再 +56px），直接贴边会让网格冲出视口产生横向滚动条；必须在 `.image-container` 上加 `padding-right: min(150px, calc(50% - 28px))` 预留溢出量，其中 `50% - 28px`（28px 为根节点 --w 56px 的一半）保证 960~1100px 窄桌面栏宽仅 304px 时退化为原居中位置、不左移，更宽的栏才真正向右贴边。（以上两段是 2026-12 之前左右布局时期的约束，改为上下居中布局后对应规则已删除，当前对齐口径见第 5 节与第 11 节新增行。）
 
+### 15.1 全局滚动条隐藏与首页两屏滚动吸附
+
+| 文件 | 职责 |
+| --- | --- |
+| [custom.css](../apps/site/.vitepress/theme/custom.css) | 全局 `html { scrollbar-width: none; -ms-overflow-style: none }` + `html::-webkit-scrollbar, body::-webkit-scrollbar { display: none }` 隐藏页面滚动条（所有路由生效，只隐藏视觉，滚轮 / 触摸 / 键盘滚动保留） |
+| [HomeScrollSnap.vue](../apps/site/.vitepress/theme/components/HomeScrollSnap.vue) | 挂在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 的 `layout-bottom` 纯行为组件，仅 `frontmatter.layout === 'home'` 生效；吸附点实时读取 `.VPHome .VPHero` 的 `rect.bottom + scrollY` 作为第二屏顶部（`100svh`，不写死 `innerHeight`，并 clamp 到最大可滚动距离） |
+
+**行为规则**：
+
+1. 第一屏（`scrollY = 0`）：向下滚轮 / 触摸上滑 / `ArrowDown` `PageDown` `Space` 立即 `preventDefault`，以 620ms `easeInOutCubic` 动画完整滚到第二屏顶部。
+2. 第二屏顶部向上：滚轮或触摸下滑先 `preventDefault` 并累计位移，200ms 无新事件清零，累计 ≥60px（`UP_THRESHOLD`）才动画完整滚回第一屏；键盘 `ArrowUp` `PageUp` `Shift+Space` 视为明确意图直接回第一屏；`Home` 回第一屏。
+3. 第二屏内部（`scrollY > 第二屏顶部`）：完全放行原生滚动，可自由浏览全部卡片；只有回到第二屏顶部边界后的继续上滚才触发吸附。
+4. 兜底：触摸惯性或其他方式把页面带入两屏之间（既不在第一屏顶也不在第二屏顶）时，`scroll` 监听按滚动方向补齐到目标整屏；动画播放期间吞掉所有滚动输入，动画结束后的 160ms 内吞掉残余滚轮惯性，避免刚到第二屏就被惯性带进内容。
+5. 互斥：事件目标在 `.nav-game` / `.VPLocalSearchBox`、`body.style.overflow === 'hidden'`、`input / textarea / select / contenteditable` 内时不接管；键盘额外跳过 `a / button / [role="button"] / summary` 等交互元素，避免破坏焦点激活与控件输入。
+6. 尊重 `prefers-reduced-motion: reduce`：直接瞬时跳转，不播放动画。
+
+**验收**（CDP headless Chrome，1440×900 + 390×844 触摸模拟）：第一屏滚轮向下 → `scrollY === VPHero 底部`（900）；第二屏顶部累计上滚 <60px 保持第二屏，≥60px 动画回 `scrollY = 0`；第二屏内部上下滚动不吸附；`ArrowDown` / `ArrowUp` 对称吸附；非首页正常滚动但滚动条隐藏（`scrollbarWidth === 'none'` 且 `clientWidth === innerWidth`）；`body.overflow = 'hidden'` 时不触发。
+
+**踩坑记录**：① 第二屏顶部边界必须用 `.VPHero` 的真实底边（`rect.bottom + scrollY`）而不是 `window.innerHeight`，移动端 `100svh` 与动态工具栏下的 `innerHeight` 不一致，否则吸附点会偏移；② 只拦 `wheel` / `touchmove` 不够，触摸惯性和其他原生滚动路径可能把页面停/带过两屏之间，必须用 `scroll` 兜底按方向补齐到目标整屏（动画自身触发的 `scroll` 用 `animating` 标记跳过）；③ 滚动动画期间与结束后的残余惯性事件若不吞掉，到达第二屏后会被同方向惯性继续带进卡片区；④ 头部无滚动条时，游戏覆盖层 `.nav-game` 与搜索弹窗 `.VPLocalSearchBox` 内的滚动 / 键盘事件必须放行，不能把第一屏吸附抢过去；⑤ CDP 验收时 `Input.dispatchMouseEvent` 在 `deviceScaleFactor: 2` 的 headless 下会把 `wheel.deltaY` 减半（传 -30 实际事件为 -15），验证 60px 累计阈值要按页面内实际收到的 `event.deltaY` 折算，避免误判逻辑失效。
+
+### 15.2 第一屏底部鼠标滚动提示
+
+| 文件 | 职责 |
+| --- | --- |
+| [HeroScrollHint.vue](../apps/site/.vitepress/theme/components/HeroScrollHint.vue) | 鼠标轮廓 + 滚轮 SVG，挂在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 的 `home-hero-info-after` 插槽（位于 `.VPHero .main` 内） |
+| [custom.css](../apps/site/.vitepress/theme/custom.css) | `.hero-scroll-hint` 定位与滚轮脉动动画 `hero-scroll-wheel` |
+
+**显示时机**（默认隐藏，`opacity: 0; visibility: hidden`，满足条件时加 `.is-visible` 淡入）：
+
+- 需同时满足：① 本次页面加载的初始路由是首页（用 `performance.getEntriesByType('navigation')[0].name` 取首次文档 URL 的 pathname 与 `withBase('/')` 比较；不要用 DOM，模块求值时 SSR DOM 可能未就绪；不要看当前 `location.pathname`，SPA 进入首页不算首次加载）；② 在第一屏（`scrollY <= 2px`）连续停留满 10s。条件 ① 是 ② 的前提。
+- 10s 停留期间发生滚动离开第一屏、离开首页、或初始加载页不是首页（之后 SPA 进入首页也不算）→ 本次加载放弃展示。
+- 满足后显示 5s 自动淡出；显示一次后本次页面加载内永不再出现，SPA 路由往返也不重置，只有整页刷新才会重新计时。
+- 状态挂 `window.__f2fHeroScrollHintState` 而非组件内 / 模块级：`HeroScrollHint` 挂在首页 `home-hero-info-after` 插槽，离开首页即卸载（组件内状态会丢）；且 dev 下模块可能在首次进入首页时才求值或被重新求值（模块级状态会丢，甚至把 SPA 进入首页误判成首次加载、导致不刷新也重复出现）。
+
+**实现要点**：
+
+- 定位：`.main` 为 `position: static`，提示图标绝对定位以 `position: relative` 的 `.VPHero` 为基准，`left: 50%; bottom: clamp(16px, 3vh, 28px); transform: translateX(-50%)` 贴在首屏底部居中，随页面滚动离开首屏；`pointer-events: none` 不拦截立方体与文案交互。
+- 尺寸：SVG viewBox `26×42`，桌面 24×38、`≤640px` 时 22×34；鼠标轮廓 `--vp-c-text-3`，滚轮填充主题令牌 `--f2f-brand-vivid`（浅色 `#a3d600` / 深色 `#c8f560`，随主题切换）。
+- 动画：`hero-scroll-wheel` 2.2s `ease-in-out` 无限循环，模拟滚轮向下滚动并闪缩：`0% → 42%` 透明度 `1 → 0.25`、`scaleY 1 → 0.55`、`translateY 0 → 7px`，`50%` 在透明状态回到起点，`68%–100%` 保持 `opacity 1` 静止；需 `transform-box: fill-box; transform-origin: center`，否则 SVG 矩形会以画布原点缩放；`prefers-reduced-motion: reduce` 时 `animation: none; transform: none` 保持静态。
+- 验收（CDP headless Chrome，1440×900 与 390×844）：图标均位于首屏底部居中（距底约 25–27px、水平居中偏差 0）、不与立方体重叠、滚轮填充取到主题色、动画 `running` 且不拦截指针事件。
+
 ## 16. 已读专题记录与方块保持点亮
 
 | 文件 | 职责 |

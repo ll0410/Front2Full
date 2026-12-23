@@ -8,6 +8,19 @@
  * 实心青柠块仍配墨绿文字，保留参考站「亮青柠 + 深墨字」的强调关系。
  */
 
+/* 全局隐藏页面滚动条（仅视觉隐藏，滚轮 / 触摸 / 键盘滚动能力保留，覆盖所有页面） */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 :root {
   /* 浅色：米白画布（参考站主文字色）+ 墨绿文字（参考站 ink） */
   --vp-c-bg: #f5f6f2;
@@ -1578,6 +1591,93 @@ html.nav-revealed #app .VPNavBar.home {
   padding-top: clamp(48px, 8vh, 96px);
   padding-bottom: 96px;
   background: var(--vp-c-bg);
+}
+
+/* ---------- 首页第一屏底部滚动提示（鼠标图标，滚轮主题色缓慢闪缩） ----------
+   挂在 home-hero-info-after 插槽（位于 .main 内），.main 为 static，绝对定位以
+   position:relative 的 .VPHero 为基准，贴在首屏底部居中；不拦截指针事件。 */
+.hero-scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(16px, 3vh, 28px);
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  color: var(--vp-c-text-3);
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+  /* 默认隐藏，由组件在满足条件时加 .is-visible 淡入 */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s ease,
+    visibility 0s linear 0.45s;
+}
+
+.hero-scroll-hint.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s ease;
+}
+
+/* 隐藏期间暂停滚轮脉动，避免显示时动画已跑到中途 */
+.hero-scroll-hint:not(.is-visible) .hero-scroll-hint__wheel {
+  animation-play-state: paused;
+}
+
+.hero-scroll-hint__mouse {
+  display: block;
+  width: 24px;
+  height: 38px;
+  overflow: visible;
+}
+
+.hero-scroll-hint__wheel {
+  fill: var(--f2f-brand-vivid);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-scroll-wheel 2.2s ease-in-out infinite;
+}
+
+/* 缓慢闪缩 + 向下滚动：滚轮边下移边变为 opacity 0.25 / scaleY 0.55，
+   随后在透明状态回到起点重新出现，模拟滚轮持续向下滚动的提示 */
+@keyframes hero-scroll-wheel {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+
+  42% {
+    opacity: 0.25;
+    transform: translateY(7px) scaleY(0.55);
+  }
+
+  50% {
+    opacity: 0;
+    transform: translateY(0) scaleY(1);
+  }
+
+  68%,
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-scroll-hint__mouse {
+    width: 22px;
+    height: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-scroll-hint__wheel {
+    animation: none;
+    opacity: 0.85;
+    transform: none;
+  }
 }
 
 /* ---------- 首页 hero 立方体联动文案（home-hero-info 插槽：默认文案 ↔ 专题卡片信息） ----------
