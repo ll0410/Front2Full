@@ -773,5 +773,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </div>
-  <div v-else class="hero-cube-placeholder" aria-hidden="true"></div>
+  <div v-else class="hero-cube-placeholder" aria-hidden="true">
+    <span class="hero-cube-placeholder__track"></span>
+  </div>
 </template>

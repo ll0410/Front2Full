@@ -110,6 +110,7 @@
 | 扫描配色 | 扫描点亮用独立变量 `--f2f-cube-scan-line/-face-hi/-face-lo/-glow`：色相与 hover 青柠一致，但面填充明显更淡（`0.06~0.07` vs hover `0.16~0.2`），避免斜切面同时点亮 7 个格子时多层透明面叠加成实心黄块 |
 | 底色 | 玻璃线框：所有面 `1px solid var(--f2f-cube-line)` 描边 + 纵向渐变半透明填充（`linear-gradient(180deg, hi, lo)`），按 `orient` 类区分顶面 / 侧面 / 前后底面三档受光；描边与填充值全部在 `custom.css` 顶层主题变量（浅色 `:root` 墨绿系、深色 `.dark` 浅灰系）里，两侧主题共享同一套规则。不使用 `backdrop-filter`，避免桌面 Chrome 在 3D 自转时对 162 个面反复采样背景而掉帧 |
 | hover 音效 | 命中新面时用 Web Audio 现场合成三声上行「叮叮叮」（A5 → C♯6 → E6，间隔 70ms，每声 0.2s 指数衰减），不引入音频文件；`180ms` 内只响一次；浏览器只在用户手势里允许启动音频，因此在 `window` 的首次 `pointerdown` / `keydown` 上提前解锁上下文，未解锁前 hover 静默不响 |
+| 加载等待进度条 | 立方体挂载前（SSR 占位态 → hydration 前）由 `.hero-cube-placeholder` 内纯 CSS 进度条占位：116×2px 轨道 `.hero-cube-placeholder__track`，`::after` 42% 宽青柠渐变光条 0.9s 无限左右往返扫描（`hero-cube-loading-sweep`，`alternate`，全程可见不出现空轨）；占位整体延迟 0.22s 淡入（`hero-cube-placeholder-in`），避免快网 hydration 一闪而过；`prefers-reduced-motion: reduce` 下无动画、停在居中静态光条。进度条随 `v-else` 在 `.hero-cube` 挂载后整体移除，进入扫描阶段后不再显示 |
 | 响应式动画 | 未接入 `prefers-reduced-motion`，与源码行为保持一致 |
 
 **初始化加速为什么用单层 JS 驱动而不是 CSS 动画 / WAAPI**：① 早期独立入场层只能绕 Y 轴转，结束停稳后再切到 cell 三轴自转，会因速度归零与换轴产生明显停顿、角度不连贯；② 改为对同一条 CSS 动画连续 `updatePlaybackRate` 后，实测 Chrome 在 CSSAnimation 提交帧会出现 `currentTime` 单帧跳变（约 300ms），肉眼速度尖峰；③ 暂停动画手动写 `currentTime` 再交还 CSS，交接帧又会冻结一次（矩阵 1 帧 0 步进），且曲线首帧即峰值、回落无缓动。最终改为 `.hero-cube__intro` 单层 transform 由 rAF 每帧累积角度：所有小方块共用同一角度、没有交接，加减速曲线完全可控；不要再用 CSSAnimation `playbackRate` 连续调速，也不要再做 paused → running 交接或改 `animation-duration`。
