@@ -8,7 +8,9 @@ import Beasties from 'beasties'
  * 首页关键外壳后处理（仅处理 dist/index.html，dev 与其它页面不受影响）：
  * 1. 裁剪后的首页 DOM 交给 Beasties：首屏关键 CSS 内联，全量 CSS 改为非阻塞加载；
  * 2. 97.6KB 内联站点数据脚本外置为带 hash 的 /assets/vp-data.*.js；
- * 3. 移除 modulepreload，app 入口改为 FCP 之后动态加载（hydration 不挡首屏绘制）。
+ * 3. 保留 VitePress 自带的 chunk modulepreload，补回 app 入口 modulepreload 与 vp-data 的
+ *    script preload（只下载不执行）；app 入口改为 FCP 之后动态加载执行
+ *    （只延迟执行，不延迟下载，也不等全量 CSS），缩短弱网下 hydration 与右侧 3D 立方体出现的等待。
  */
 export async function optimizeHomeShell(outDir: string, base: string) {
   const file = path.join(outDir, 'index.html')
@@ -54,18 +56,6 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   const trimmedCss = trimCriticalCss(beastiesCss, html)
   html = html.replace(styleRe, `<style>${trimmedCss}</style>`)
 
-  // 给非阻塞全量 CSS 打标记，供 loader 等样式应用后再 hydration
-  const fullCssLinkRe = new RegExp(
-    `<link rel="preload" href="${escapeRegExp(cssHref)}"([^>]*)>`
-  )
-  if (!fullCssLinkRe.test(html)) {
-    throw new Error('[home-shell] Beasties 未生成预期的非阻塞全量 CSS 链接')
-  }
-  html = html.replace(
-    fullCssLinkRe,
-    (_, attrs) => `<link id="vp-full-css" rel="preload" href="${cssHref}"${attrs}>`
-  )
-
   // ---- 2. 外置站点数据脚本 ----
   const dataScriptRe = /<script>window\.__VP_HASH_MAP__=[\s\S]*?<\/script>/
   const dataMatches = html.match(new RegExp(dataScriptRe.source, 'g')) || []
@@ -82,10 +72,10 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   fs.writeFileSync(path.join(outDir, 'assets', dataFile), dataCode)
   html = html.replace(dataTag, '')
 
-  // ---- 3. 去掉 modulepreload ----
-  html = html.replace(/<link rel="modulepreload"[^>]*>\s*/g, '')
-
-  // ---- 4. app 入口改为 FCP 后加载 ----
+  // ---- 3. 补回预取标签（只下载不执行），执行仍等 FCP 后 ----
+  // VitePress 已为 theme / framework / 首屏页数据 chunk 输出 modulepreload（在原 app 脚本之后，保留不动）；
+  // 这里补上被替换掉的 app 入口 modulepreload，并为外置的 vp-data 加 script preload，
+  // 避免慢网下 app 执行后才发现主题 chunk、再串行等待 vp-data 的瀑布。
   const appScriptRe = /<script type="module" src="([^"]*\/assets\/app\.[^"]+\.js)"><\/script>/
   const appMatch = html.match(appScriptRe)
   if (!appMatch) {
@@ -93,7 +83,13 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   }
   const appUrl = appMatch[1]
   const dataUrl = `${base}assets/${dataFile}`
-  html = html.replace(appScriptRe, buildLoader(dataUrl, appUrl))
+  const preloadTags = [
+    `<link rel="preload" as="script" href="${dataUrl}">`,
+    `<link rel="modulepreload" href="${appUrl}">`
+  ].join('\n    ')
+
+  // ---- 4. app 入口改为 FCP 后加载（vp-data 与 app 均已预取，串行只剩一次脚本注入）----
+  html = html.replace(appScriptRe, `${preloadTags}\n    ${buildLoader(dataUrl, appUrl)}`)
 
   fs.writeFileSync(file, html)
 
@@ -176,7 +172,8 @@ function pruneUnusedRootVars(css: string, html: string): string {
   const blocks = parseCssBlocks(css)
   const definitions = new Map<string, Set<string>>()
   // 由 JS getComputedStyle 读取的变量（CSS 里没有 var() 引用），必须保留在首屏关键 CSS 里：
-  // loader 等待全量 CSS 有 1.5s 超时兜底，超时后 HeroBackground / NavBrandCanvas 会立刻读取
+  // loader 在 FCP 后立即 hydration，可能早于异步全量 CSS 应用，HeroBackground / NavBrandCanvas
+  // 挂载时会立刻读取这些变量，缺失会取到空值
   const used = new Set<string>([
     '--f2f-hero-block-accent',
     '--f2f-hero-block-secondary',
@@ -345,17 +342,6 @@ function buildLoader(dataUrl: string, appUrl: string) {
     d.onerror=boot;
     document.head.appendChild(d);
   }
-  function afterPaint(){
-    var link=document.getElementById('vp-full-css');
-    if(link&&!link.sheet){
-      var done=false;
-      var waitCss=function(){ if(done) return; done=true; setTimeout(loadApp,0); };
-      link.addEventListener('load', waitCss, {once:true});
-      setTimeout(waitCss, 1500);
-    } else {
-      setTimeout(loadApp,0);
-    }
-  }
   function schedule(){
     var started=false;
     var po=null;
@@ -363,7 +349,7 @@ function buildLoader(dataUrl: string, appUrl: string) {
       if(started) return;
       started=true;
       try{ po&&po.disconnect(); }catch(e){}
-      afterPaint();
+      setTimeout(loadApp,0);
     };
     if(window.PerformanceObserver){
       try{

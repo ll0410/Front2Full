@@ -3,9 +3,10 @@
  * 首页 Hero 左侧文案（挂载到 VitePress 的 home-hero-info 插槽，整体替换 VPHero 默认内容）。
  *
  * 两种状态：
- * 1. 默认态：逐字复刻 VPHero 的 h1.heading > span.name.clip(v-html) + span.text 与 p.tagline，
- *    其中 hero.name 与 hero.text 均已在 config.mts transformPageData 中被加工成
- *    翻卡 / 逐字母 HTML，两处都必须用 v-html；
+ * 1. 默认态：逐字复刻 VPHero 的 h1.heading > span.text 与 p.tagline，
+ *    其中标题由 config.mts transformPageData 产出的结构化 hero.letters / hero.version
+ *    用模板渲染（禁止对字母 HTML 用 v-html：生产 hydration 时动态 innerHTML prop
+ *    会被 Vue 重新赋值，SSR 字母节点被销毁重建，逐字母入场动画会从头重播）；
  * 2. 专题预览态：Hover 立方体某个面时，显示该面映射专题的标题 / 描述 / 卡片 meta。
  *
  * 结构上用「双层叠放」而不是单块 + out-in 重建：
@@ -24,13 +25,34 @@ import { useHeroPreview } from '../composables/useHeroPreview'
 const { frontmatter } = useData()
 const { activeTopic } = useHeroPreview()
 
-// frontmatter 类型在 VitePress 中是宽松的索引类型，这里收敛成 hero 三字段
-const hero = computed<Record<string, string>>(() => {
-  const data = frontmatter.value as { hero?: unknown }
-  return (data.hero as Record<string, string> | undefined) ?? {}
+interface HeroLetter {
+  ch: string
+  index: number
+}
+
+interface HeroVersion {
+  label: string
+  digits: string[]
+}
+
+interface HeroData {
+  text?: string
+  tagline?: string
+  letters?: HeroLetter[]
+  version?: HeroVersion
+}
+
+// frontmatter 类型在 VitePress 中是宽松的索引类型，这里收敛成 hero 字段
+const hero = computed<HeroData>(() => {
+  const data = frontmatter.value as { hero?: HeroData }
+  return data.hero ?? {}
 })
-const heroText = computed(() => hero.value.text ?? '')
+const heroLetters = computed(() => hero.value.letters ?? [])
+const heroVersion = computed(() => hero.value.version)
+const heroVersionDigits = computed(() => heroVersion.value?.digits ?? [])
 const heroTagline = computed(() => hero.value.tagline ?? '')
+// 数字滚动带的 0..9 固定位序，与 config.mts renderVersionNumber 的输出一致
+const VER_DIGITS = '0123456789'.split('')
 
 // 默认态 tagline 按空白拆词：四个字母单词的首字母单独参与故障作色动画，空白原样保留；
 // `&` 等非字母片段不参与动画。wordIndex 为单词从左到右的序号，供 CSS 错峰（--i）依次作色；
@@ -59,7 +81,7 @@ const topicKey = computed(() => activeTopic.value?.key ?? '')
       <div class="hero-info hero-info--default">
         <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.word" class="f2f-tagline-word" :style="{ '--i': part.wordIndex }"><span class="f2f-tagline-initial" :data-char="part.initial"><span class="f2f-tagline-initial-reserve" aria-hidden="true">{{ part.initial }}</span>{{ part.initial }}</span><span class="f2f-tagline-rest">{{ part.rest }}</span></span><template v-else>{{ part.text }}</template></template></p>
         <h1 class="heading">
-          <span class="text hero-info__default-text" v-html="heroText" />
+          <span class="text hero-info__default-text"><span v-if="heroLetters.length" class="f2f-hero-letters"><template v-for="(letter, i) in heroLetters" :key="i"><span v-if="letter.index >= 0" class="f2f-letter" :style="{ '--i': letter.index }"><span class="f2f-letter__inner">{{ letter.ch }}</span></span><template v-else>{{ letter.ch }}</template></template></span><span v-if="heroVersion" class="f2f-hero-version"><span class="f2f-ver" role="img" :aria-label="`版本号 ${heroVersion.label}`"><span v-for="(digit, i) in heroVersionDigits" :key="i" class="f2f-ver-digit" :data-digit="digit" :style="{ '--d': digit }"><span class="f2f-ver-digit__strip"><span v-for="n in VER_DIGITS" :key="n">{{ n }}</span><span>0</span></span></span></span></span></span>
         </h1>
       </div>
 

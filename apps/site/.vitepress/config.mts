@@ -50,6 +50,35 @@ function renderVersionNumber(version: string): string {
 }
 
 /**
+ * 从可能已被逐字母包装过的 hero.text 还原纯文案。
+ * dev HMR / 缓存里 hero.text 已是生成后的 HTML，需先剥回原始文本再推导结构化字段。
+ */
+function unwrapHeroText(text: string): string {
+  if (!text.includes('f2f-hero-letters')) return text
+  return text
+    .replace(/<span class="f2f-hero-version">[\s\S]*$/, '')
+    .replace(
+      /<span class="f2f-letter"[^>]*><span class="f2f-letter__inner">([\s\S]*?)<\/span><\/span>/g,
+      '$1'
+    )
+    .replace(/^<span class="f2f-hero-letters">/, '')
+    .replace(/<\/span>$/, '')
+}
+
+/**
+ * 把文案拆成结构化字母 token：非空白字符带顺序序号（对应 CSS `--i`），
+ * 空白保留原字符、不编号。HeroTopicInfo 用模板 v-for 渲染这份数据，
+ * 不再用 v-html——生产 hydration 时动态 innerHTML prop 会被 Vue 重写，
+ * 销毁重建 SSR 字母节点会让逐字母入场动画从头重播（详见 docs/hero-cube.md 踩坑）。
+ */
+function buildHeroLetters(text: string): Array<{ ch: string; index: number }> {
+  let letterIndex = 0
+  return [...text].map((ch) =>
+    /\s/.test(ch) ? { ch, index: -1 } : { ch, index: letterIndex++ }
+  )
+}
+
+/**
  * VitePress 无条件在每个 HTML 中注入 vp-icons.css 的阻塞样式表链接，但站点未使用
  * 内置 simple-icons 时该文件是 0 字节。构建结束后若确认文件为空，删除文件并移除
  * 全部 HTML 中的对应 link，避免首屏多一次无意义的阻塞请求；文件非空时原样保留。
@@ -93,19 +122,28 @@ export default defineConfig({
   // 首页 hero 主标题 DEV MANUAL：
   // 1. 逐字母入场：每个非空格字符包一层 .f2f-letter（内层 .f2f-letter__inner 从下往上移入），
   //    按出现顺序写 --i 供 CSS 算累加延迟；
-  // 2. 右侧版本号：hover 主标题时从末位 L 的右侧滑出，同时播放数字滚动。
+  // 2. 右侧版本号：hover 主标题时从末位 L 的右侧滑出，同时播放数字滚动；
+  // 3. 额外产出结构化 hero.letters / hero.version 供 HeroTopicInfo 用模板渲染（禁用 v-html，
+  //    否则生产 hydration 会重写 innerHTML，字母节点重建导致入场动画重播）；
+  //    hero.text 的 HTML 产物保留，兼容 VPHero 默认插槽等引用。
   // 同做幂等守卫，避免 dev HMR 重复执行时把已生成的 span 再拆一遍。
   transformPageData(pageData) {
     const hero = pageData.frontmatter?.hero
     if (hero?.text && typeof hero.text === 'string') {
+      const rawText = unwrapHeroText(hero.text)
+      // 结构化字段每次由原始文案重新推导，天然幂等（缓存里是旧 HTML 也能还原）
+      hero.letters = buildHeroLetters(rawText)
+      hero.version = {
+        label: appVersion,
+        digits: [...appVersion].filter((ch) => /\d/.test(ch))
+      }
       if (!hero.text.includes('f2f-hero-letters')) {
-        let letterIndex = 0
-        const letters = [...hero.text]
-          .map((ch) => {
-            if (/\s/.test(ch)) return ch
-            const i = letterIndex++
-            return `<span class="f2f-letter" style="--i:${i}"><span class="f2f-letter__inner">${ch}</span></span>`
-          })
+        const letters = buildHeroLetters(rawText)
+          .map(({ ch, index }) =>
+            index < 0
+              ? ch
+              : `<span class="f2f-letter" style="--i:${index}"><span class="f2f-letter__inner">${ch}</span></span>`
+          )
           .join('')
         hero.text = `<span class="f2f-hero-letters">${letters}</span>`
       }
