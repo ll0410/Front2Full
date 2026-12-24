@@ -16,13 +16,14 @@ import {
  * 点击版本号切换为这块音柱并播放音乐与频谱动画；再次点击音柱切换回版本号并停止播放。
  * 播放态下由 .f2f-hero-version.is-music 控制常驻可见，不受 L 的 hover 状态影响。
  *
- * 尺寸：音柱最大高度 = 版本号数字的真实墨迹高度（Canvas 字体度量，随字号 / 视口刷新重新测量），
- * 画布底边对齐末位 L 的墨迹底边；窄屏（≤480px）自动收窄柱宽与间距避免溢出。
- * 颜色：默认色与末位 L 字体颜色一致（读取 L 的计算色 / --vp-c-text-1，随明暗主题变化）；
- * 播放时逐帧按 AnalyserNode 真实频谱推进目标柱高：每当某根音柱发生一次长度变化，
+ * 尺寸：音柱由与版本号数字方块完全相同的小方块自下而上堆叠（边长 = 版本号字号 × 0.12em，
+ * 步距 = 字号 × 0.15em），每列最多 BAR_BLOCKS = 5 个，5 行正好与数字网格等高；
+ * 画布底边对齐末位 L 的墨迹底边；窄屏（≤480px）随版本号字号自动缩放。
+ * 颜色：默认色固定取主题文字色 --vp-c-text-1（浅色墨绿 / 深色米白，不随主标题改品牌色而变）；
+ * 播放时逐帧按 AnalyserNode 真实频谱推进目标方块个数（1..5）：每当某列方块个数变化，
  * 该次变化过程中用主题强调色（--vp-c-brand-1），变化完成后立即恢复默认色。
  *
- * 性能优先：每帧只做 9 次 fillRect，不使用渐变 / 圆角 / 阴影；
+ * 性能优先：每帧最多 15 列 × 5 个 = 75 次 fillRect，不使用渐变 / 圆角 / 阴影；
  * rAF 仅在播放时运行、暂停即停并画一帧静态图案。
  */
 
@@ -35,6 +36,11 @@ const COLS = navMusicBandCount // 频段数（音柱数）
 const IDLE_FRACTIONS = [0.4, 0.6, 0.9, 1, 0.85, 0.7, 0.55, 0.45, 0.32, 0.26, 0.3, 0.22, 0.18, 0.12, 0.08]
 // 单次长度变化时长（ms）：完成后柱子恢复默认色（缩短让鼓点起音更脆、主题色闪烁更贴拍）
 const CHANGE_MS = 100
+// 每根音柱最多由 5 个小方块自下而上堆叠（最高 5 个）
+const BAR_BLOCKS = 5
+// 版本号像素数字的方块规格（与 custom.css 像素字保持一致）：边长 0.12em、网格步距 0.15em
+const DIGIT_SQUARE_EM = 0.12
+const DIGIT_PITCH_EM = 0.15
 
 interface Bar {
   from: number
@@ -46,14 +52,14 @@ interface Bar {
 
 // 布局参数（随视口 / 版本号字号变化，由 measureLayout 刷新）
 let barW = 5
+// 音柱方块之间的竖向步距（中心间隔），与数字网格步距一致：步距 - 边长 = 方块缝隙
+let pitch = 6.25
 let gapX = 2
 let padX = 2
-let maxH = 20
-let minH = 3
-let minStep = 2
 let canvasW = 65
 let canvasH = 20
-let idleHeights: number[] = []
+// 静止态的每列方块个数（1..BAR_BLOCKS）
+let idleBlocks: number[] = []
 let measureCtx: CanvasRenderingContext2D | null = null
 
 const palette = { base: '#f5f6f2', accent: '#c8f560' }
@@ -74,15 +80,12 @@ const motionQuery =
   typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
 
 function readPalette() {
-  // 默认色与末位 L 的字体颜色一致：优先读取 L 的计算色（随明暗主题自动变化），取不到回退主题文字色变量
-  const letter = document.querySelector<HTMLElement>(
-    '.hero-info--default .hero-info__default-text .f2f-letter:last-of-type'
-  )
-  const base = letter ? getComputedStyle(letter).color : ''
-  const fallback = getComputedStyle(document.documentElement).getPropertyValue('--vp-c-text-1').trim()
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--vp-c-brand-1').trim()
+  // 默认色固定取主题文字色变量 --vp-c-text-1（浅色墨绿 / 深色米白），
+  // 不读取末位 L 的计算色：深色下主标题已改品牌色，音柱默认色必须保持原样式不变
+  const root = getComputedStyle(document.documentElement)
+  const base = root.getPropertyValue('--vp-c-text-1').trim()
+  const accent = root.getPropertyValue('--vp-c-brand-1').trim()
   if (base) palette.base = base
-  else if (fallback) palette.base = fallback
   if (accent) palette.accent = accent
 }
 
@@ -107,10 +110,10 @@ function measureBaseline(el: HTMLElement) {
   return baseline
 }
 
-// 版本号数字基线与 L 墨迹底边的对齐：
-// - 音柱最大高度 = 数字 0..9 的真实墨迹高度（ascent + descent + 描边宽）+ 2px 微调，不取整；
+// 版本号数字方块基线与 L 墨迹底边的对齐：
+// - 音柱由与版本号数字相同的小方块自下而上堆叠（最多 BAR_BLOCKS = 5 个），
+//   列高 = (BAR_BLOCKS - 1) × 步距 + 方块边长，5 行正好与数字像素网格等高；
 // - 音柱底边 = 末位 L 的真实墨迹底边（行内 0×0 基线探针 + L descent + 主标题描边一半）。
-// 两者分别取「数字墨迹高度」与「L 墨迹底边」的实测值，保证最高柱与版本号文字等高、底边与 L 对齐。
 function measureLayout() {
   const host = canvasEl.value?.closest<HTMLElement>('.f2f-hero-version')
   const digits = host?.querySelector<HTMLElement>('.f2f-ver')
@@ -120,21 +123,11 @@ function measureLayout() {
   const inner = letter?.querySelector<HTMLElement>('.f2f-letter__inner')
   const mctx = getMeasureContext()
 
-  let maxHeight = 20
   let bottomOffset = 0
+  let verFontSize = 0
   if (host && digits && letter && inner && mctx) {
     const verStyle = getComputedStyle(digits)
-    const verStroke = parseFloat(verStyle.webkitTextStrokeWidth) || 0
-    mctx.font = cssFontOf(verStyle)
-    let inkAsc = 0
-    let inkDesc = 0
-    for (const ch of '0123456789') {
-      const m = mctx.measureText(ch)
-      inkAsc = Math.max(inkAsc, m.actualBoundingBoxAscent)
-      inkDesc = Math.max(inkDesc, m.actualBoundingBoxDescent)
-    }
-    // 在版本号数字墨迹高度基础上整体加 2px（底边仍对齐 L 墨迹底边，向上多出 2px）
-    maxHeight = Math.max(4, inkAsc + inkDesc + verStroke + 2)
+    verFontSize = parseFloat(verStyle.fontSize) || 0
 
     const innerStyle = getComputedStyle(inner)
     const letterStroke = parseFloat(innerStyle.webkitTextStrokeWidth) || 0
@@ -145,24 +138,25 @@ function measureLayout() {
     bottomOffset = Math.max(0, host.getBoundingClientRect().bottom - letterInkBottom)
   }
 
-  maxH = maxHeight
-  minH = Math.max(2, Math.round(maxH * 0.14))
-  // 变化阈值降到约 1px：原来 2px 会让小鼓点完全不触发长度变化与主题色闪烁
-  minStep = Math.max(1, Math.round(maxH * 0.05))
+  const compact = window.innerWidth <= 480
+  // 音柱方块边长 / 竖向步距与版本号像素数字一致（0.12em / 0.15em，见 custom.css 像素字规则），
+  // 按版本号当前字号换算成 px（桌面 160px 主标题下 32px × 0.12 ≈ 3.84px）；
+  // 15 列 / 列间距 1px / 左右不留白（padX=0），画布仍不超过 72px 按钮宽度
+  barW = verFontSize > 0 ? verFontSize * DIGIT_SQUARE_EM : compact ? 2 : 3
+  pitch = verFontSize > 0 ? verFontSize * DIGIT_PITCH_EM : (barW * DIGIT_PITCH_EM) / DIGIT_SQUARE_EM
+  gapX = 1
+  padX = 0
+
+  // 每列最多 5 个方块自下而上堆叠：列高与数字 5 行网格等高（0.72em）
+  canvasH = (BAR_BLOCKS - 1) * pitch + barW
+  canvasW = COLS * barW + (COLS - 1) * gapX + padX * 2
+  idleBlocks = IDLE_FRACTIONS.map((fraction) =>
+    Math.max(1, Math.min(BAR_BLOCKS, Math.round(fraction * BAR_BLOCKS)))
+  )
 
   if (barsEl.value) {
     barsEl.value.style.bottom = `${bottomOffset.toFixed(2)}px`
   }
-
-  const compact = window.innerWidth <= 480
-  // 15 根音柱：桌面 3px 宽 / 1px 间距（画布 63px），窄屏 2px 宽 / 1px 间距（画布 46px），仍放进原按钮尺寸
-  barW = compact ? 2 : 3
-  gapX = 1
-  padX = compact ? 1 : 2
-
-  canvasW = COLS * barW + (COLS - 1) * gapX + padX * 2
-  canvasH = maxH
-  idleHeights = IDLE_FRACTIONS.map((fraction) => Math.max(2, Math.round(maxH * fraction)))
 }
 
 function ensureCanvas() {
@@ -185,28 +179,32 @@ function ensureCanvas() {
   return context
 }
 
-// 简单的直角长方形音柱：变化中的柱子用主题色，完成后恢复默认文字色
+// 音柱 = 与版本号数字同尺寸的小方块自下而上堆叠（最多 BAR_BLOCKS 个）：
+// bar.cur 是连续过渡的方块个数，绘制时四舍五入成整数个方块；
+// 变化中的整列用主题色，完成后恢复默认文字色
 function drawBars() {
   const ctx = ensureCanvas()
   if (!ctx) return
   ctx.clearRect(0, 0, canvasW, canvasH)
   for (let i = 0; i < COLS; i += 1) {
     const bar = bars[i]
-    const h = Math.max(minH, Math.min(maxH, bar.cur))
+    const blocks = Math.max(1, Math.min(BAR_BLOCKS, Math.round(bar.cur)))
     const x = padX + i * (barW + gapX)
-    const y = canvasH - h
     ctx.fillStyle = bar.changing ? palette.accent : palette.base
-    ctx.fillRect(x, y, barW, h)
+    for (let b = 0; b < blocks; b += 1) {
+      const y = canvasH - barW - b * pitch
+      ctx.fillRect(x, y, barW, barW)
+    }
   }
 }
 
 function resetBars() {
   for (let i = 0; i < COLS; i += 1) {
-    const h = idleHeights[i] ?? minH
+    const blocks = idleBlocks[i] ?? 1
     const bar = bars[i]
-    bar.from = h
-    bar.to = h
-    bar.cur = h
+    bar.from = blocks
+    bar.to = blocks
+    bar.cur = blocks
     bar.start = 0
     bar.changing = false
   }
@@ -233,10 +231,10 @@ function renderFrame(now: number) {
         bar.changing = false
       }
     }
-    // 只有当前没有在变化、且目标高度相差达到阈值时，才开启一次新的长度变化
+    // 目标方块个数（1..BAR_BLOCKS）；与当前目标不同才开启一次新的高度变化
     if (!bar.changing) {
-      const want = Math.max(minH, Math.min(maxH, Math.round(levels[i] * maxH)))
-      if (Math.abs(want - bar.to) >= minStep) {
+      const want = Math.max(1, Math.min(BAR_BLOCKS, Math.round(levels[i] * BAR_BLOCKS)))
+      if (want !== bar.to) {
         bar.from = bar.cur
         bar.to = want
         bar.start = now

@@ -121,11 +121,20 @@ body::-webkit-scrollbar {
   --f2f-hero-block-accent: #c8f560;
   --f2f-hero-block-secondary: #3d4b33;
 
+  /* 默认态主标题 DEV MANUAL 文字色：浅色沿用墨绿主文字色（深色覆盖为品牌色） */
+  --f2f-hero-title-color: var(--vp-c-text-1);
+
   /* DEV MANUAL 主标题投影（drop-shadow 函数列表，挂在 .f2f-hero-letters 的 filter 上）：
      近距紧贴暗影 + 远距柔化暗影两层叠加，给墨字压出厚度，与背景方块拉开层级 */
   --f2f-hero-title-shadow:
     drop-shadow(0 0.025em 0.02em rgba(23, 33, 13, 0.28))
     drop-shadow(0 0.08em 0.18em rgba(23, 33, 13, 0.16));
+
+  /* 默认态 tagline 文字阴影（text-shadow，直接挂在 <p> 上由各词继承，无遮罩裁剪问题）：
+     近距暗影 + 远距柔化暗影，与主标题同向，让标语从背景方块上方浮起 */
+  --f2f-hero-tagline-shadow:
+    0 0.04em 0.03em rgba(23, 33, 13, 0.26),
+    0 0.12em 0.4em rgba(23, 33, 13, 0.16);
 
   /* 首屏 3D 立方体玻璃线框：浅色下用墨绿半透明描边与不同受光面的浅填充 */
   --f2f-cube-occlude: transparent;
@@ -218,10 +227,18 @@ body::-webkit-scrollbar {
   --f2f-hero-block-accent: #e8ff9e;
   --f2f-hero-block-secondary: #ffffff;
 
-  /* 深色下主标题投影：纯黑背景上暗影只压在亮方块上显形，加深一档保证白字浮在方块之上 */
+  /* 深色下主标题改用品牌色（亮青柠 #c8f560），与 LOGO / tagline 首字母 / 版本号同色系 */
+  --f2f-hero-title-color: var(--vp-c-brand-1);
+
+  /* 深色下主标题投影：纯黑背景上暗影只压在亮方块上显形，加深一档保证文字浮在方块之上 */
   --f2f-hero-title-shadow:
     drop-shadow(0 0.025em 0.02em rgba(0, 0, 0, 0.55))
     drop-shadow(0 0.09em 0.22em rgba(0, 0, 0, 0.45));
+
+  /* 深色下 tagline 文字阴影：纯黑底上暗影只压在亮方块上显形，加深一档保证标语浮在方块之上 */
+  --f2f-hero-tagline-shadow:
+    0 0.04em 0.03em rgba(0, 0, 0, 0.55),
+    0 0.14em 0.5em rgba(0, 0, 0, 0.45);
 
   /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃
      深色背景是纯黑，白色半透明面压在白字上等于没压（白+白）；叠一层黑色遮光，
@@ -266,7 +283,7 @@ body::-webkit-scrollbar {
    结构由 config.mts renderVersionNumber 构建期生成，挂在 .hero-info__default-text 内：
    - 外层 .f2f-hero-version 继承 .text 的 1em 字号与 1.08 行高，绝对定位到 .text 右侧、
      bottom:0，与末位 L 处在同一行盒里，因此天然基线 / 底部对齐；
-   - 内层 .f2f-ver 缩到 0.22em（≤480px 0.19em）：字号再收小一档，配合负字距更紧凑；
+   - 内层 .f2f-ver 为 0.2em（≤480px 0.19em）：空心描边数字放大一档，配合负字距更紧凑；
    - 版本号沿用导航 LOGO 文字的字形处理：--vp-font-family-base、600 字重 + 0.05em 描边；
      描边必须写在 .f2f-ver 上（其 em 为版本号字号），挂在外部会按主标题字号放大；
    - 版本号只展示纯数字（点号在构建期省略）；数字窗口 1ch 保持不变（竖排 0..9 需等宽窗口），用负 margin 收紧数字间距；
@@ -304,9 +321,9 @@ body::-webkit-scrollbar {
 }
 
 /* heroVersion.ts 在数字滚动开始时加 is-rolling、滚动结束后移除：
-   滚动期间颜色与末位 L 一致，结束后带过渡恢复默认品牌色 */
+   滚动期间颜色与末位 L 一致（跟随主标题文字色变量），结束后带过渡恢复默认品牌色 */
 #VPContent .VPHero .hero-info .f2f-hero-version.is-rolling {
-  color: var(--vp-c-text-1);
+  color: var(--f2f-hero-title-color);
 }
 
 /* 末位 L 是显示触发区，悬停切手型指针提示可交互；滑出的版本号保持同一指针样式 */
@@ -326,7 +343,7 @@ body::-webkit-scrollbar {
   }
 
   /* 非播放态：版本号自身右移淡入（与音柱出现 / 消失同一条曲线）；播放态由下方规则回退淡出。
-     滑移量按主标题字号 0.16em 折算到版本号自身字号（0.16em）：0.16 / 0.16 = 1em */
+     滑移量按主标题字号 0.16em 折算到版本号自身字号（0.2em）：0.16 / 0.2 = 0.8em */
   #VPContent .VPHero .hero-info--default
     .hero-info__default-text:has(.f2f-letter:last-of-type:hover)
     .f2f-hero-version:not(.is-music)
@@ -334,7 +351,7 @@ body::-webkit-scrollbar {
   #VPContent .VPHero .hero-info--default .f2f-hero-version:not(.is-music):hover .f2f-ver {
     opacity: 1;
     pointer-events: auto;
-    transform: translateX(1em);
+    transform: translateX(0.8em);
   }
 }
 
@@ -404,7 +421,7 @@ body::-webkit-scrollbar {
   box-shadow: 0 0 0 1px var(--vp-c-brand-1);
 }
 
-/* 音柱画布：默认色与末位 L 字体颜色一致（读取 L 计算色 / --vp-c-text-1）；
+/* 音柱画布：默认色固定取主题文字色 --vp-c-text-1（不跟主标题品牌色走，音柱样式保持不变）；
    单次长度变化中变主题色 --vp-c-brand-1，完成后恢复默认色 */
 #VPContent .VPHero .hero-info .hero-music-bars__canvas {
   display: block;
@@ -420,11 +437,15 @@ body::-webkit-scrollbar {
   display: inline-flex;
   align-items: center;
   font-family: var(--vp-font-family-base);
-  /* 版本号字号：0.16em（≤480px 0.15em）；音柱最大高度跟随该字号下的实测文字高度 */
-  font-size: 0.16em;
+  /* 版本号字号：0.2em（≤480px 0.19em）；音柱最大高度跟随该字号下的实测文字高度 */
+  font-size: 0.2em;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.04em;
+  /* 原字形不再绘制：透明填充让字形文本不可见，真实数字由下方像素方块伪元素画；
+     -webkit-text-stroke 宽度保留在这里（span 上已置 0 不绘制），仅供 HeroMusicBars
+     的 measureLayout 读取 verStroke 维持音柱高度计算口径不变 */
+  -webkit-text-fill-color: transparent;
   -webkit-text-stroke: 0.05em currentColor;
   font-variant-numeric: tabular-nums;
   /* 版本号自身参与「切换为音柱」的过渡：始终占位（保持外层盒子宽度 / 基线），只切换 opacity + transform */
@@ -450,16 +471,192 @@ body::-webkit-scrollbar {
   will-change: transform;
 }
 
+/* ---- 版本号数字改为像素方块字 ----
+   每个数字由 3×5 网格里的小正方形拼成（0..9 图案见下方 nth-child 规则，第 11 位是
+   滚动回卷用的补位 0）：
+   - span 文本字形用透明填充 + 取消描边彻底隐藏，盒子仍保留 1ch × 1em 供滚动条定位；
+   - 方块由单个 ::before + 多层 box-shadow 绘制：边长 0.12em、步距 0.15em（缝隙 0.03em），
+     网格整体 0.42em × 0.72em 在窗口内居中，随 .f2f-ver 字号等比缩放；
+   - 网格左上角 (0,0) 方块由 ::before 自身的 background 画，其余方块用 box-shadow 偏移画：
+     outer box-shadow 在元素 border box 内会被裁掉，写 `0 0 0` 阴影等于画不出来
+     （曾漏掉 (0,0)，0/2/3/4/5/6/7/8/9 的左上角都缺一块）；
+   - 背景与阴影颜色都取 currentColor：自动跟随版本号颜色（品牌色 / .is-rolling 切主标题色），
+     不需要额外 DOM；
+   - 阴影全部静态，数字滚动只移动 .f2f-ver-digit__strip 合成层的 transform，不重排不重绘 */
 #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span {
+  position: relative;
   display: block;
   height: 1em;
   line-height: 1;
   text-align: center;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 0;
+}
+
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span::before {
+  content: '';
+  position: absolute;
+  /* 100% 分别是 span 的宽（1ch）与高（1em），减网格尺寸后居中 */
+  top: calc((100% - 0.72em) / 2);
+  left: calc((100% - 0.42em) / 2);
+  width: 0.12em;
+  height: 0.12em;
+  /* (0,0) 方块由背景填充（不能用 0 0 0 的 box-shadow：会被元素自身 border box 裁掉） */
+  background: currentColor;
+  box-shadow: var(--f2f-ver-px);
+}
+
+/* 像素字 0（同时用于第 11 位补位 0）：
+   111 / 101 / 101 / 101 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(1)::before,
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(11)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0 0.15em 0,
+    0.3em 0.15em 0,
+    0 0.3em 0,
+    0.3em 0.3em 0,
+    0 0.45em 0,
+    0.3em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 1：110 / 010 / 010 / 010 / 111（顶部补上左上角方块，与其它数字同样占满 3 列） */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(2)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.15em 0.15em 0,
+    0.15em 0.3em 0,
+    0.15em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 2：111 / 001 / 111 / 100 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(3)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0.3em 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 3：111 / 001 / 111 / 001 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(4)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0.3em 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0.3em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 4：101 / 101 / 111 / 001 / 001 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(5)::before {
+  --f2f-ver-px:
+    0.3em 0 0,
+    0 0.15em 0,
+    0.3em 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0.3em 0.45em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 5：111 / 100 / 111 / 001 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(6)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0.3em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 6：111 / 100 / 111 / 101 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(7)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0 0.45em 0,
+    0.3em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 7：111 / 001 / 001 / 001 / 001 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(8)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0.3em 0.15em 0,
+    0.3em 0.3em 0,
+    0.3em 0.45em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 8：111 / 101 / 111 / 101 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(9)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0 0.15em 0,
+    0.3em 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0 0.45em 0,
+    0.3em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
+}
+
+/* 像素字 9：111 / 101 / 111 / 001 / 111 */
+#VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span:nth-child(10)::before {
+  --f2f-ver-px:
+    0.15em 0 0,
+    0.3em 0 0,
+    0 0.15em 0,
+    0.3em 0.15em 0,
+    0 0.3em 0,
+    0.15em 0.3em 0,
+    0.3em 0.3em 0,
+    0.3em 0.45em 0,
+    0 0.6em 0,
+    0.15em 0.6em 0,
+    0.3em 0.6em 0;
 }
 
 @media (max-width: 480px) {
   #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver {
-    font-size: 0.15em;
+    font-size: 0.19em;
   }
 
   @media (hover: hover) {
@@ -468,8 +665,8 @@ body::-webkit-scrollbar {
       .f2f-hero-version:not(.is-music)
       .f2f-ver,
     #VPContent .VPHero .hero-info--default .f2f-hero-version:not(.is-music):hover .f2f-ver {
-      /* 主标题字号 0.12em 折算到 0.15em 版本号字号：0.12 / 0.15 = 0.8em */
-      transform: translateX(0.8em);
+      /* 主标题字号 0.12em 折算到 0.19em 版本号字号：0.12 / 0.19 ≈ 0.63em */
+      transform: translateX(0.63em);
     }
   }
 
@@ -2069,6 +2266,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
    LOGO 文字是 20px 字号 + 1px 描边（≈0.05em），这里用 0.05em 随字号等比放大，
    大字号下才和 LOGO 一样明显加粗（固定 1px 在 60/112px 下几乎看不出来）。 */
 #VPContent .VPHero .hero-info--default .text {
+  color: var(--f2f-hero-title-color);
   -webkit-text-stroke: 0.05em currentColor;
 }
 
@@ -2473,6 +2671,8 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 #VPContent .VPHero .hero-info .hero-info__default-tagline {
   position: relative;
   will-change: transform, opacity;
+  /* 文字阴影由各词继承；.f2f-tagline-echo 边缘受光副本内的词已各自覆盖为青柠辉光，不受影响 */
+  text-shadow: var(--f2f-hero-tagline-shadow);
   animation: f2f-tagline-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
 }
 
