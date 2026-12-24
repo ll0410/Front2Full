@@ -9,6 +9,8 @@
  */
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
+import { markScrollActivity, resetScrollActivity } from '../composables/useScrollActivity'
+import { heroScanDone } from '../composables/useHeroScan'
 
 /** 第二屏顶部向上累计滚动超过该距离（px）才滚回第一屏，防止误触 */
 const UP_THRESHOLD = 60
@@ -233,6 +235,9 @@ const stopAnimation = () => {
 }
 
 const snapTo = (target: number, fromWheel = false) => {
+  markScrollActivity()
+  // 扫描传导结束前不允许落到第二屏：任何外部滚动兜底都退回第一屏
+  if (target > 0 && !heroScanDone.value) target = 0
   stopAnimation()
   clearUpAccum()
   clearSettleTimer()
@@ -289,13 +294,24 @@ function onWheel(event: WheelEvent) {
   if (event.ctrlKey || !isHome()) return
   if (isOverlayTarget(event.target) || isEditableTarget(event.target)) return
   const delta = normalizeWheelDeltaY(event)
+  const dir: 1 | -1 | 0 = delta > 0 ? 1 : delta < 0 ? -1 : 0
   if (animating) {
+    const motionDir: 1 | -1 = snapTarget >= window.scrollY ? 1 : -1
+    if (dir !== 0 && dir !== motionDir && Math.abs(event.deltaX) <= Math.abs(delta)) {
+      // 动画中途反向输入：立即取消当前动画并反向吸附，避免落地前最后一帧的反向滚动被吞掉
+      const points = getSnapPoints()
+      if (points) {
+        event.preventDefault()
+        clearWheelLock()
+        snapTo(dir > 0 ? points.second : points.first, true)
+        return
+      }
+    }
     lockWheel()
     event.preventDefault()
     return
   }
   if (wheelLocked) {
-    const dir: 1 | -1 | 0 = delta > 0 ? 1 : delta < 0 ? -1 : 0
     if (dir !== 0 && dir !== wheelLockDir) {
       // 反方向滚动：立即解除锁定并继续处理本次事件，避免刚落地就反向滚时像卡住
       clearWheelLock()
@@ -314,6 +330,8 @@ function onWheel(event: WheelEvent) {
   if (zone === 'first') {
     if (delta > 0) {
       event.preventDefault()
+      // 首屏扫描传导动画结束前禁止切到第二屏
+      if (!heroScanDone.value) return
       snapTo(points.second, true)
     } else {
       clearUpAccum()
@@ -375,6 +393,7 @@ function onKeydown(event: KeyboardEvent) {
   if (direction > 0) {
     if (zone === 'first' || zone === 'between') {
       event.preventDefault()
+      if (!heroScanDone.value) return
       snapTo(points.second)
     }
     return
@@ -420,6 +439,7 @@ function onTouchMove(event: TouchEvent) {
   if (zone === 'first') {
     if (dy > TOUCH_TRIGGER) {
       event.preventDefault()
+      if (!heroScanDone.value) return
       snapTo(points.second)
     }
     return
@@ -452,6 +472,7 @@ function onTouchEnd() {
 // 兜底：触摸惯性 / 其他外部滚动停在两屏之间时，等滚动停稳后再按方向补齐到整屏；
 // 用防抖而非逐帧抢占，避免与平滑滚动收尾的 scroll 事件互相打架造成抖动
 function onScroll() {
+  markScrollActivity()
   const y = window.scrollY
   if (y !== lastScrollY) scrollDirection = y > lastScrollY ? 1 : -1
   lastScrollY = y
@@ -504,6 +525,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  resetScrollActivity()
   stopAnimation()
   clearUpAccum()
   clearSettleTimer()

@@ -63,9 +63,19 @@ const pickCentered = () => {
   centeredSlug.value = best?.dataset.slug ?? null
 }
 
+// 滚动过程中不逐帧读取布局与切换高亮：等滚动停稳 120ms 后再判定一次居中专栏，
+// 避免滚动期间每帧 getBoundingClientRect 强制同步布局
+let pickTimer = 0
 const onScroll = () => {
-  if (frame) return
-  frame = requestAnimationFrame(pickCentered)
+  if (pickTimer) window.clearTimeout(pickTimer)
+  pickTimer = window.setTimeout(() => {
+    pickTimer = 0
+    if (frame) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+    pickCentered()
+  }, 120)
 }
 
 const clearManual = (slug: string) => {
@@ -116,6 +126,10 @@ onBeforeUnmount(() => {
   cancelIdleMount()
   mountObserver?.disconnect()
   mountObserver = null
+  if (pickTimer) {
+    window.clearTimeout(pickTimer)
+    pickTimer = 0
+  }
   if (frame) cancelAnimationFrame(frame)
 })
 

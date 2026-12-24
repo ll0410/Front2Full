@@ -13,11 +13,13 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
+import { isScrolling } from '../composables/useScrollActivity'
 import {
   HERO_REVEAL_DOWN_WEIGHT,
   HERO_REVEAL_SPEED,
   HERO_REVEAL_UP_WEIGHT,
   HERO_REVEAL_X_WEIGHT,
+  extendHeroScanDone,
   getHeroScanHandoffAt,
   heroRevealDistance
 } from '../composables/useHeroScan'
@@ -424,6 +426,21 @@ function revealNav() {
 }
 
 // 计算波前扫到导航下沿中点的时刻：与片元着色器同一套距离 / 速度公式
+// 背景波前铺满整屏并淡出亮带的时刻：取四个屏幕角点到波前原点的最大距离，
+// 再加亮带完全消失所需的 reveal 0.18（见片元着色器 flash 的 smoothstep 区间）
+function revealEndAt(handoffAt: number) {
+  const host = canvasEl.value?.parentElement
+  const width = host?.clientWidth || window.innerWidth
+  const height = host?.clientHeight || window.innerHeight
+  if (!width || !height) return 0
+  const aspect = width / height
+  let maxDist = 0
+  for (const [ux, uy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    maxDist = Math.max(maxDist, heroRevealDistance(revealOrigin, ux, uy, aspect))
+  }
+  return handoffAt + ((maxDist + 0.18) / HERO_REVEAL_SPEED) * 1000
+}
+
 function navRevealAt(handoffAt: number) {
   const host = canvasEl.value?.parentElement
   if (!host) return 0
@@ -542,6 +559,10 @@ function render() {
   // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白
   const handoffAt = getHeroScanHandoffAt()
   const now = performance.now()
+  if (handoffAt > 0) {
+    const endAt = revealEndAt(handoffAt)
+    if (endAt > 0) extendHeroScanDone(endAt)
+  }
   const revealTime = handoffAt > 0 ? (now - handoffAt) / 1000 : now - mountedAt > 150 ? 60 : -1
   gl.uniform1f(uniforms.revealTime, revealTime)
 
@@ -589,6 +610,13 @@ function onPointerMove(event: MouseEvent) {
 function onVisibilityChange() {
   syncAnimation()
 }
+
+// 滚动期间暂停 WebGL 背景的逐帧绘制：FBM 噪声片元着色器每帧开销高，
+// 滚动时整屏冻结（几乎不可见），把 GPU 与主线程留给滚动动画，停稳后继续绘制
+watch(isScrolling, (scrolling) => {
+  if (scrolling) stop()
+  else syncAnimation()
+})
 
 onMounted(() => {
   if (!setupGL()) {

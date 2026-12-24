@@ -572,6 +572,13 @@ html.nav-revealed #app .VPNavBar.home {
   backdrop-filter: saturate(160%) blur(12px);
 }
 
+/* 滚动期间临时关闭导航毛玻璃：backdrop-filter 模糊每帧重采样背后内容，
+   在 Safari / 低端机上会明显拖慢滚动帧率；停稳后由 JS 移除类恢复 */
+html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 #app .VPNavBar:not(.top):not(.screen-open) .content-body,
 #app .VPNavBar:not(.top):not(.screen-open) .title {
   background-color: transparent;
@@ -1302,6 +1309,8 @@ html.nav-revealed #app .VPNavBar.home {
   /* 网格几何中心落在根节点 (0.5w, 0.5w, -0.5w)，绕这个点旋转才是在原地自转 */
   transform-origin: 50% 50% calc(var(--w) * -0.5);
   pointer-events: none;
+  /* 自转每帧写 transform，提前提示提升为合成层，避免滚动时临时分层 */
+  will-change: transform;
 }
 
 /* 每个网格位置的外壳：只做网格平移，不再承载自转动画。
@@ -1543,6 +1552,8 @@ html.nav-revealed #app .VPNavBar.home {
   overflow: hidden;
   pointer-events: none;
   background: var(--hero-bg-color, var(--vp-c-bg));
+  /* 布局与绘制与外部隔离，避免滚动时首屏背景重排波及其他区域 */
+  contain: layout paint style;
 }
 
 .hero-bg__canvas {

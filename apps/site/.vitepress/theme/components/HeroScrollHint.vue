@@ -6,8 +6,9 @@
  * - 停留期间发生滚动离开第一屏、离开首页或初始加载页不是首页时，本次加载直接放弃展示；
  * - 鼠标轮廓常驻，滚轮使用主题色缓慢向下移动 + 明暗缩放脉动，提示可向下滚动进入第二屏。
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
+import { heroScanDone } from '../composables/useHeroScan'
 
 /** 第一屏连续停留多久后显示（ms） */
 const SHOW_DELAY = 10000
@@ -49,6 +50,8 @@ const visible = ref(false)
 
 let showDelayTimer = 0
 let hideTimer = 0
+let stopScanWatch: (() => void) | null = null
+let dwellStarted = false
 
 const clearTimers = () => {
   if (showDelayTimer) {
@@ -59,6 +62,11 @@ const clearTimers = () => {
     window.clearTimeout(hideTimer)
     hideTimer = 0
   }
+  if (stopScanWatch) {
+    stopScanWatch()
+    stopScanWatch = null
+  }
+  dwellStarted = false
 }
 
 const isFirstScreen = () => window.scrollY <= FIRST_SCREEN_TOLERANCE
@@ -76,12 +84,10 @@ function onScroll() {
   if (!isFirstScreen()) abort()
 }
 
-onMounted(() => {
-  if (pageState.consumed || !loadedOnHome || frontmatter.value.layout !== 'home' || !isFirstScreen()) {
-    pageState.consumed = true
-    return
-  }
-  window.addEventListener('scroll', onScroll, { passive: true })
+// 10s 停留计时只在首屏扫描传导动画完全结束后才开始；扫描期间不进入任何显示判定
+const startDwellTimer = () => {
+  if (dwellStarted) return
+  dwellStarted = true
   showDelayTimer = window.setTimeout(() => {
     showDelayTimer = 0
     if (!isFirstScreen()) {
@@ -96,6 +102,28 @@ onMounted(() => {
       window.removeEventListener('scroll', onScroll)
     }, SHOW_DURATION)
   }, SHOW_DELAY)
+}
+
+onMounted(() => {
+  if (pageState.consumed || !loadedOnHome || frontmatter.value.layout !== 'home' || !isFirstScreen()) {
+    pageState.consumed = true
+    return
+  }
+  window.addEventListener('scroll', onScroll, { passive: true })
+  if (heroScanDone.value) {
+    startDwellTimer()
+  } else {
+    stopScanWatch = watch(heroScanDone, (done) => {
+      if (!done) return
+      stopScanWatch?.()
+      stopScanWatch = null
+      if (!isFirstScreen()) {
+        abort()
+        return
+      }
+      startDwellTimer()
+    })
+  }
 })
 
 onBeforeUnmount(() => {

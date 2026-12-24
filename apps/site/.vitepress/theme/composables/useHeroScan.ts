@@ -3,6 +3,8 @@
  * 避免两处各写一份时间导致「扫描结束」与「背景开始作色」错位。
  * 时间单位均为 ms，从 HeroCube 挂载（扫描动画启动）起算。
  */
+import { ref } from 'vue'
+
 export const HERO_SCAN_FIRST_DELAY_MS = 280
 export const HERO_SCAN_STEP_MS = 105
 export const HERO_SCAN_PULSE_MS = 300
@@ -38,12 +40,50 @@ export function heroRevealDistance(
 // 背景开始作色的时刻（performance.now 时间轴）；0 表示当前页面没有立方体扫描信号
 let handoffAt = 0
 
+// 立方体扫描 + 背景方块传导全部结束的时刻：
+// 先用立方体扫描结束（HERO_SCAN_CLEANUP_MS）兜底，HeroBackground 拿到真实波前几何后会延长到
+// 背景方块铺满整屏并淡出亮带的时刻；结束前首页禁止滚到第二屏，滚动提示也不开始计时
+let scanDoneAt = 0
+let scanDoneTimer = 0
+
+/** 扫描传导动画是否已结束（响应式，供滚动拦截与滚动提示判断） */
+export const heroScanDone = ref(false)
+
+function scheduleScanDone(at: number) {
+  scanDoneAt = at
+  if (scanDoneTimer) window.clearTimeout(scanDoneTimer)
+  scanDoneTimer = 0
+  const remain = at - performance.now()
+  if (remain <= 0) {
+    heroScanDone.value = true
+    return
+  }
+  heroScanDone.value = false
+  scanDoneTimer = window.setTimeout(() => {
+    scanDoneTimer = 0
+    heroScanDone.value = true
+  }, remain)
+}
+
 export function markHeroScanHandoff(now = performance.now()) {
   handoffAt = now + HERO_SCAN_HANDOFF_MS
+  scheduleScanDone(now + HERO_SCAN_CLEANUP_MS)
+}
+
+/** HeroBackground 按真实波前距离算出的结束时刻，晚于兜底时刻时顺延 */
+export function extendHeroScanDone(at: number) {
+  if (!handoffAt) return
+  if (at > scanDoneAt) scheduleScanDone(at)
 }
 
 export function clearHeroScanHandoff() {
   handoffAt = 0
+  scanDoneAt = 0
+  if (scanDoneTimer) {
+    window.clearTimeout(scanDoneTimer)
+    scanDoneTimer = 0
+  }
+  heroScanDone.value = false
 }
 
 export function getHeroScanHandoffAt() {

@@ -6,6 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { resolveHeroCellTopic } from '../../data/heroCubeMap'
 import { useHeroPreview } from '../composables/useHeroPreview'
+import { isScrolling } from '../composables/useScrollActivity'
 import { useReadTopics } from '../composables/useReadTopics'
 import {
   HERO_SCAN_CLEANUP_MS,
@@ -277,6 +278,21 @@ function stopSpin() {
   if (spinFrame) cancelAnimationFrame(spinFrame)
   spinFrame = 0
 }
+
+// 滚动期间暂停自转 / 磁吸倾斜的逐帧写入：避免 3D 立方体与滚动动画抢主线程，
+// 滚动静默后从当前角度继续（startSpin 会把 spinLastNow 重置为当前时刻，不跳帧）
+watch(isScrolling, (scrolling) => {
+  if (scrolling) {
+    stopSpin()
+    if (tiltFrame) {
+      cancelAnimationFrame(tiltFrame)
+      tiltFrame = 0
+    }
+    return
+  }
+  startSpin()
+  if (Math.abs(targetTiltX - tiltX) > 0.01 || Math.abs(targetTiltY - tiltY) > 0.01) startTiltLoop()
+})
 
 // 初始自转角（秒，按 360° / SPIN_PERIOD_SEC 换算）。在一整圈内随机取一个角度，保证默认就能看到立体棱角，
 // 而不是正对相机的平面。SSR 与客户端先统一用 1.7（≈90°），挂载后再随机，避免水合不一致。
