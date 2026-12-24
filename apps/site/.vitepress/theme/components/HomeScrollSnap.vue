@@ -24,6 +24,17 @@ const WHEEL_IDLE = 140
 const SCROLL_GRACE = 160
 /** 外部滚动停稳多久后检查是否卡在两屏之间（ms） */
 const SETTLE_DELAY = 150
+/** Safari 自定义 rAF 滚动动画时长范围（ms） */
+const RAF_MIN_DURATION = 420
+const RAF_MAX_DURATION = 680
+
+// Safari（含 iOS WebKit）的原生 smooth scrollTo 会被后续用户滚轮 / 触摸输入打断并停在半路，
+// 且不支持 scrollend，容易卡在两屏之间直到兜底计时器才瞬间跳屏；因此 Safari 改用 rAF 驱动
+// 的缓动动画，全程由 JS 控制落点。Chromium / Firefox 继续使用原生 smooth（compositor 更顺滑）。
+const isSafari =
+  typeof navigator !== 'undefined' &&
+  /safari/i.test(navigator.userAgent) &&
+  !/chrome|chromium|crios|fxios|edg|android/i.test(navigator.userAgent)
 
 const { frontmatter, page } = useData()
 
@@ -38,6 +49,9 @@ let safetyTimer = 0
 let snapWatcherFrame = 0
 let snapStableFrames = 0
 let snapLastY = 0
+let rafAnimFrame = 0
+/** 当前动画驱动方式：原生 smooth 还是 Safari 的 rAF 动画；rAF 动画期间必须忽略 scrollend */
+let animKind: 'native' | 'raf' = 'native'
 let wheelLocked = false
 let wheelLockDir: 1 | -1 = 1
 let wheelUnlockTimer = 0
@@ -89,8 +103,9 @@ const zoneOf = (y: number, points: SnapPoints): ScrollZone => {
   return 'between'
 }
 
+// 两参数形式即时定位，兼容所有浏览器（包括不支持 behavior: 'instant' 的旧版 Safari）
 const scrollInstant = (top: number) => {
-  window.scrollTo({ top, behavior: 'instant' as ScrollBehavior })
+  window.scrollTo(window.scrollX, top)
 }
 
 const clearUpAccum = () => {
@@ -145,12 +160,41 @@ const clearSnapWatcher = () => {
   snapStableFrames = 0
 }
 
-// 收尾：只在滚动位置确实到达目标时调用（由 scrollend / rAF 稳定检测 / 安全计时器触发）
+const clearRafAnim = () => {
+  if (rafAnimFrame) {
+    cancelAnimationFrame(rafAnimFrame)
+    rafAnimFrame = 0
+  }
+}
+
+// Safari 专用：rAF 驱动的 easeInOutCubic 整屏滚动，落点完全由 JS 控制，不会被外部输入打断后卡在半路
+const startRafSnap = (from: number, to: number) => {
+  const distance = to - from
+  const duration = Math.max(RAF_MIN_DURATION, Math.min(RAF_MAX_DURATION, 240 + Math.abs(distance) * 0.34))
+  const startTime = performance.now()
+  const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+  const step = (now: number) => {
+    rafAnimFrame = 0
+    if (!animating) return
+    const progress = Math.min(1, Math.max(0, (now - startTime) / duration))
+    if (progress >= 1) {
+      scrollInstant(to)
+      completeSnap()
+      return
+    }
+    window.scrollTo(window.scrollX, from + distance * easeInOutCubic(progress))
+    rafAnimFrame = requestAnimationFrame(step)
+  }
+  rafAnimFrame = requestAnimationFrame(step)
+}
+
+// 收尾：只在滚动位置确实到达目标时调用（由 scrollend / rAF 稳定检测 / 安全计时器 / Safari rAF 动画触发）
 const completeSnap = () => {
   if (!animating) return
   animating = false
   clearSafetyTimer()
   clearSnapWatcher()
+  clearRafAnim()
   ignoreScrollUntil = performance.now() + SCROLL_GRACE
   lastScrollY = window.scrollY
   if (wheelLocked) lockWheel()
@@ -178,10 +222,11 @@ const watchSnap = () => {
   snapWatcherFrame = requestAnimationFrame(watchSnap)
 }
 
-// 取消进行中的平滑滚动：用即时滚动到当前位置来终止原生 smooth
+// 取消进行中的平滑滚动：Safari 直接取消 rAF；其他浏览器用即时滚动到当前位置终止原生 smooth
 const stopAnimation = () => {
   clearSafetyTimer()
   clearSnapWatcher()
+  clearRafAnim()
   if (!animating) return
   animating = false
   scrollInstant(window.scrollY)
@@ -202,6 +247,12 @@ const snapTo = (target: number, fromWheel = false) => {
   snapTarget = target
   animating = true
   ignoreScrollUntil = 0
+  if (isSafari) {
+    animKind = 'raf'
+    startRafSnap(startY, target)
+    return
+  }
+  animKind = 'native'
   snapLastY = startY
   snapStableFrames = 0
   window.scrollTo({ top: target, behavior: 'smooth' })
@@ -419,7 +470,7 @@ function onScroll() {
 }
 
 function onScrollEnd() {
-  if (!animating) return
+  if (!animating || animKind !== 'native') return
   // 只有确实到达目标才算本次平滑滚动结束；忽略旧滚动 / 被打断产生的 scrollend，
   // 否则会被提前收尾并瞬间跳到目标屏（表现为「没有动画直接切换」）
   if (Math.abs(window.scrollY - snapTarget) <= 1.5) completeSnap()
