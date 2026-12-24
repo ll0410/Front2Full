@@ -4,8 +4,7 @@
  * 画布 #111214、浮层 #1b1d20、高浮层 #25282d，主文字米白 #f5f6f2、次要文字 #b5b9c1，
  * 分割线 #3d424a，荧光青柠 #c8f560（hover #d5f87f）、淡紫 #b9a6ff、
  * 青柠块上的墨绿文字 #17210d，错误色 #ff9e9e。
- * 浅色模式由同一套色板反相派生：米白画布 + 墨绿文字，青柠压深成橄榄青柠用于文字，
- * 实心青柠块仍配墨绿文字，保留参考站「亮青柠 + 深墨字」的强调关系。
+ * 全站固定深色主题（appearance: 'force-dark'），不再提供浅色主题与主题切换。
  */
 
 /* 全局隐藏页面滚动条（仅视觉隐藏，滚轮 / 触摸 / 键盘滚动能力保留，覆盖所有页面） */
@@ -22,144 +21,9 @@ body::-webkit-scrollbar {
 }
 
 :root {
-  /* 浅色：米白画布（参考站主文字色）+ 墨绿文字（参考站 ink） */
-  --vp-c-bg: #f5f6f2;
-  --vp-c-bg-alt: #eef0e9;
-  --vp-c-bg-soft: #e9ebe3;
-  --vp-c-bg-elv: #ffffff;
-  --vp-c-text-1: #17210d;
-  --vp-c-text-2: #49503f;
-  --vp-c-text-3: #6b7266;
-  --vp-c-border: #d6d9cd;
-  --vp-c-divider: #e1e3da;
-  --vp-c-gutter: #e1e3da;
-  --vp-code-block-bg: #eceee6;
+  /* 全站固定深色主题（已移除浅色主题与主题切换）：参考站原色阶，画布 → 浮层 → 高浮层逐级提亮 */
 
-  /* 中性灰阶：把参考站的中性深色阶反向映射到浅色 */
-  --vp-c-gray-1: #cfd3c7;
-  --vp-c-gray-2: #dde0d5;
-  --vp-c-gray-3: #e9ebe3;
-  --vp-c-gray-soft: rgba(23, 33, 13, 0.06);
-
-  /* 品牌青柠：文字用的青柠压深到 #54720c，保证米白底上对比度 ≥ 4.5:1；
-     solid 色块（按钮/命中高亮）仍用参考站的亮青柠 #c8f560 + 墨绿文字 */
-  --vp-c-brand-1: #54720c;
-  --vp-c-brand-2: #5a7a0e;
-  --vp-c-brand-3: #c8f560;
-  --vp-c-brand-soft: rgba(200, 245, 96, 0.32);
-
-  /* 非文字元素（图标描边、hover 边框、聚焦环）用未压深的亮青柠，
-     避免跟着文字色一起发暗 */
-  --f2f-brand-vivid: #a3d600;
-
-  /* 语义色同样落到这套色板上：成功=青柠、重要=淡紫、危险=参考站的错误色 */
-  --vp-c-green-1: #4c6a10;
-  --vp-c-green-2: #5a7a0e;
-  --vp-c-green-3: #c8f560;
-  --vp-c-green-soft: rgba(200, 245, 96, 0.32);
-
-  --vp-c-purple-1: #5b4fb0;
-  --vp-c-purple-2: #6a5cc4;
-  --vp-c-purple-3: #b9a6ff;
-  --vp-c-purple-soft: rgba(185, 166, 255, 0.24);
-
-  --vp-c-yellow-1: #7a5a00;
-  --vp-c-yellow-2: #8a6600;
-  --vp-c-yellow-3: #f2c14e;
-  --vp-c-yellow-soft: rgba(242, 193, 78, 0.2);
-
-  --vp-c-red-1: #b0342f;
-  --vp-c-red-2: #c24540;
-  --vp-c-red-3: #ff9e9e;
-  --vp-c-red-soft: rgba(255, 158, 158, 0.28);
-
-  /* 搜索命中：亮青柠底 + 墨绿文字（参考站的青柠标签） */
-  --vp-local-search-highlight-bg: #c8f560;
-  --vp-local-search-highlight-text: #17210d;
-
-  /* 主按钮：亮青柠底 + 墨绿文字，hover 用参考站的 #d5f87f */
-  --vp-button-brand-border: transparent;
-  --vp-button-brand-text: #17210d;
-  --vp-button-brand-bg: #c8f560;
-  --vp-button-brand-hover-border: transparent;
-  --vp-button-brand-hover-text: #17210d;
-  --vp-button-brand-hover-bg: #d5f87f;
-  --vp-button-brand-active-border: transparent;
-  --vp-button-brand-active-text: #17210d;
-  --vp-button-brand-active-bg: #b6e94a;
-
-  /* 浅色下 hero 标题：橄榄青柠 → 深淡紫，避免亮色在米白底上失去对比度 */
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(30deg, #54720c, #5b4fb0);
-
-  --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
-    'Microsoft YaHei', sans-serif;
-  --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --f2f-card-radius: 12px;
-  --f2f-card-border: var(--vp-c-border);
-  --f2f-card-bg: var(--vp-c-bg-soft);
-  /* 专题卡片标题色：浅色下保持墨绿主文字色 */
-  --f2f-card-title: #17210d;
-  /* 浅色模式下 hover 反转为参考站的深色画布卡片 */
-  --f2f-card-bg-hover: #111214;
-  --f2f-card-hover-title: #f5f6f2;
-  --f2f-card-hover-desc: #b5b9c1;
-  --f2f-card-hover-meta: #8a909a;
-
-  /* 专题卡片 hover 过渡：统一使用缓入缓出的曲线，避免颜色切换时的跳变闪烁 */
-  --f2f-hover-duration: 0.36s;
-  --f2f-hover-ease: cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* 导航栏滚动毛玻璃：画布色 72% 不透明，配合 backdrop-filter 模糊背后内容 */
-  --f2f-nav-glass-bg: rgba(245, 246, 242, 0.72);
-
-  /* 首页首屏背景动画层上下渐隐的中段底色（画布色 60% 不透明） */
-  --f2f-hero-fade: rgba(245, 246, 242, 0.6);
-
-  /* 首屏背景方块配色：独立于正文强调色，提高明度 */
-  --f2f-hero-block-accent: #c8f560;
-  --f2f-hero-block-secondary: #3d4b33;
-
-  /* 默认态主标题 DEV MANUAL 文字色：浅色沿用墨绿主文字色（深色覆盖为品牌色） */
-  --f2f-hero-title-color: var(--vp-c-text-1);
-
-  /* DEV MANUAL 主标题投影（text-shadow 列表，挂在 .f2f-letter__inner 上）：
-     近距紧贴暗影 + 远距柔化暗影两层叠加，给墨字压出厚度，与背景方块拉开层级。
-     不再用父级 filter: drop-shadow —— 大字号双层 drop-shadow 在 Safari 会建立独立栅格层，
-     与逐帧更新的 WebGL 背景叠加时成本明显；text-shadow 由字形直接绘制、无滤镜层 */
-  --f2f-hero-title-shadow:
-    0 0.025em 0.02em rgba(23, 33, 13, 0.28),
-    0 0.08em 0.18em rgba(23, 33, 13, 0.16);
-
-  /* 默认态 tagline 文字阴影（text-shadow，直接挂在 <p> 上由各词继承）：
-     近距暗影 + 远距柔化暗影（模糊半径从 0.4em 收到 0.22em，降低大面积模糊绘制成本） */
-  --f2f-hero-tagline-shadow:
-    0 0.04em 0.03em rgba(23, 33, 13, 0.26),
-    0 0.1em 0.22em rgba(23, 33, 13, 0.14);
-
-  /* 首屏 3D 立方体玻璃线框：浅色下用墨绿半透明描边与不同受光面的浅填充 */
-  --f2f-cube-occlude: transparent;
-  --f2f-cube-line: rgba(23, 33, 13, 0.2);
-  --f2f-cube-face-hi: rgba(23, 33, 13, 0.05);
-  --f2f-cube-face-lo: rgba(23, 33, 13, 0.015);
-  --f2f-cube-face-side-hi: rgba(23, 33, 13, 0.075);
-  --f2f-cube-face-side-lo: rgba(23, 33, 13, 0.025);
-  --f2f-cube-face-top-hi: rgba(23, 33, 13, 0.11);
-  --f2f-cube-face-top-lo: rgba(23, 33, 13, 0.04);
-  --f2f-cube-hot-line: rgba(139, 180, 0, 0.92);
-  --f2f-cube-hot-face-hi: rgba(163, 214, 0, 0.16);
-  --f2f-cube-hot-face-lo: rgba(163, 214, 0, 0.04);
-  --f2f-cube-hot-glow: rgba(163, 214, 0, 0.28);
-  /* 初始扫描点亮：同色系但填充更淡，斜切面同时点亮 7 个格子叠在一起也不会发黄发闷 */
-  --f2f-cube-scan-line: rgba(128, 172, 0, 0.9);
-  --f2f-cube-scan-face-hi: rgba(163, 214, 0, 0.07);
-  --f2f-cube-scan-face-lo: rgba(163, 214, 0, 0.018);
-  --f2f-cube-scan-glow: rgba(163, 214, 0, 0.22);
-}
-
-.dark {
-  /* 深色：直接采用参考站原色阶，画布 → 浮层 → 高浮层逐级提亮 */
+  /* 直接采用参考站原色阶，画布 → 浮层 → 高浮层逐级提亮 */
   --vp-c-bg: #111214;
   --vp-c-bg-alt: #111214;
   --vp-c-bg-soft: #1b1d20;
@@ -178,13 +42,13 @@ body::-webkit-scrollbar {
   --vp-c-gray-3: #25282d;
   --vp-c-gray-soft: rgba(181, 185, 193, 0.14);
 
-  /* 品牌青柠：深色下直接用参考站的亮青柠 */
+  /* 品牌青柠：直接用参考站的亮青柠 */
   --vp-c-brand-1: #c8f560;
   --vp-c-brand-2: #d5f87f;
   --vp-c-brand-3: #c8f560;
   --vp-c-brand-soft: rgba(200, 245, 96, 0.14);
 
-  /* 深色下非文字元素本就可用亮青柠 */
+  /* 非文字元素本就可用亮青柠 */
   --f2f-brand-vivid: #c8f560;
 
   --vp-c-green-1: #c8f560;
@@ -207,43 +71,43 @@ body::-webkit-scrollbar {
   --vp-c-red-3: #ff9e9e;
   --vp-c-red-soft: rgba(255, 158, 158, 0.14);
 
-  /* 深色下 hero 标题直接用亮青柠 → 淡紫 */
+  /*  hero 标题直接用亮青柠 → 淡紫 */
   --vp-home-hero-name-background: linear-gradient(30deg, #c8f560, #b9a6ff);
 
-  /* 深色下卡片标题提亮到纯白，与次级色的描述拉开对比度 */
+  /* 卡片标题提亮到纯白，与次级色的描述拉开对比度 */
   --f2f-card-title: #ffffff;
 
-  /* 深色模式下 hover 反转为亮青柠卡片，文字改用墨绿 */
+  /* 下 hover 反转为亮青柠卡片，文字改用墨绿 */
   --f2f-card-bg-hover: #c8f560;
   --f2f-card-hover-title: #17210d;
   --f2f-card-hover-desc: rgba(23, 33, 13, 0.78);
   --f2f-card-hover-meta: rgba(23, 33, 13, 0.6);
 
-  /* 深色画布 72% 不透明，滚动时毛玻璃 */
+  /* 画布 72% 不透明，滚动时毛玻璃 */
   --f2f-nav-glass-bg: rgba(17, 18, 20, 0.72);
 
-  /* 深色下首屏背景渐隐中段底色 */
+  /* 首屏背景渐隐中段底色 */
   --f2f-hero-fade: rgba(17, 18, 20, 0.6);
 
-  /* 深色下首屏背景方块配色：亮青柠提亮、次要色提到纯白 */
+  /* 首屏背景方块配色：亮青柠提亮、次要色提到纯白 */
   --f2f-hero-block-accent: #e8ff9e;
   --f2f-hero-block-secondary: #ffffff;
 
-  /* 深色下主标题改用品牌色（亮青柠 #c8f560），与 LOGO / tagline 首字母 / 版本号同色系 */
+  /* 主标题改用品牌色（亮青柠 #c8f560），与 LOGO / tagline 首字母 / 版本号同色系 */
   --f2f-hero-title-color: var(--vp-c-brand-1);
 
-  /* 深色下主标题投影：纯黑背景上暗影只压在亮方块上显形，加深一档保证文字浮在方块之上 */
+  /* 主标题投影：纯黑背景上暗影只压在亮方块上显形，加深一档保证文字浮在方块之上 */
   --f2f-hero-title-shadow:
     0 0.025em 0.02em rgba(0, 0, 0, 0.55),
     0 0.09em 0.22em rgba(0, 0, 0, 0.45);
 
-  /* 深色下 tagline 文字阴影：纯黑底上暗影只压在亮方块上显形，加深一档保证标语浮在方块之上 */
+  /*  tagline 文字阴影：纯黑底上暗影只压在亮方块上显形，加深一档保证标语浮在方块之上 */
   --f2f-hero-tagline-shadow:
     0 0.04em 0.03em rgba(0, 0, 0, 0.55),
     0 0.12em 0.3em rgba(0, 0, 0, 0.4);
 
-  /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃
-     深色背景是纯黑，白色半透明面压在白字上等于没压（白+白）；叠一层黑色遮光，
+  /*  3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃
+     背景是纯黑，白色半透明面压在白字上等于没压（白+白）；叠一层黑色遮光，
      对黑底不可见，但压在 DEV MANUAL 白字上会按真实立方体轮廓把字压暗 */
   --f2f-cube-occlude: rgba(2, 4, 2, 0.34);
   --f2f-cube-line: rgba(230, 236, 230, 0.15);
@@ -262,6 +126,30 @@ body::-webkit-scrollbar {
   --f2f-cube-scan-face-hi: rgba(200, 245, 96, 0.06);
   --f2f-cube-scan-face-lo: rgba(200, 245, 96, 0.016);
   --f2f-cube-scan-glow: rgba(200, 245, 96, 0.2);
+
+  /* 共享变量：搜索命中、主按钮、hero 标题渐变、字体与卡片尺寸 */
+  --vp-local-search-highlight-bg: #c8f560;
+  --vp-local-search-highlight-text: #17210d;
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #17210d;
+  --vp-button-brand-bg: #c8f560;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #17210d;
+  --vp-button-brand-hover-bg: #d5f87f;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #17210d;
+  --vp-button-brand-active-bg: #b6e94a;
+  --vp-home-hero-name-color: transparent;
+
+  --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC',
+    'Microsoft YaHei', sans-serif;
+  --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --f2f-card-radius: 12px;
+  --f2f-card-border: var(--vp-c-border);
+  --f2f-card-bg: var(--vp-c-bg-soft);
+  --f2f-hover-duration: 0.36s;
+  --f2f-hover-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* 文本选中：参考站的亮青柠标签效果 */
@@ -862,8 +750,8 @@ html.nav-revealed #app .VPNavBar.home {
   display: block;
 }
 
-/* 导航栏主题切换按钮已移除：首页点击站点标题切换明暗（见 NavTitleLink.vue）。
-   768–1279px 时主题切换收在「更多」浮层里，该浮层当前只有主题项，一并隐藏 */
+/* 全站固定深色主题（appearance: 'force-dark'），VitePress 不再渲染主题开关；
+   force-dark 下仍会出现空的「更多」浮层容器，一并隐藏避免占位 */
 .VPNavBar .appearance,
 .VPNavBar .extra {
   display: none;
@@ -1313,7 +1201,7 @@ html.nav-revealed #app .VPNavBar.home {
   transform: translateY(calc(var(--mode-row-h) + var(--mode-row-gap)));
 }
 
-/* 箭头是装饰图形而非文字：颜色走 --f2f-brand-vivid（浅色 #a3d600 / 深色 #c8f560） */
+/* 箭头是装饰图形而非文字：颜色走 --f2f-brand-vivid（固定深色主题下为 #c8f560） */
 .hero-game-start__cursor-arrow {
   flex: none;
   color: var(--f2f-brand-vivid);
@@ -1358,9 +1246,7 @@ html.nav-revealed #app .VPNavBar.home {
   outline-offset: 2px;
 }
 
-/* 选中项：去掉旧版实心胶囊，只把模式名高亮为青柠文字。
-   青柠是文字色，必须走 --vp-c-brand-1（深色 #c8f560；浅色按全站对比度约定压深为
-   #54720c），不能直接写 #c8f560——浅色半透明毛玻璃底上对比度不足。 */
+/* 选中项：去掉旧版实心胶囊，只把模式名高亮为青柠文字（固定深色主题下 --vp-c-brand-1 为 #c8f560） */
 .hero-game-start__mode.is-active,
 .hero-game-start__mode.is-active:hover {
   background: transparent;
@@ -1368,8 +1254,8 @@ html.nav-revealed #app .VPNavBar.home {
   font-weight: 700;
 }
 
-/* 深色模式给选中文字加一缕同色辉光，强化街机感的「高亮」 */
-.dark .hero-game-start__mode.is-active {
+/* 选中文字加一缕同色辉光，强化街机感的「高亮」 */
+.hero-game-start__mode.is-active {
   text-shadow: 0 0 14px color-mix(in srgb, var(--vp-c-brand-1) 45%, transparent);
 }
 
@@ -1734,7 +1620,7 @@ html.nav-revealed #app .VPNavBar.home {
   --fy: 0;
   position: absolute;
   inset: 0;
-  /* 玻璃线框：透明面用纵向渐变制造轻微受光感，描边走主题变量（浅色墨绿 / 深色浅灰）。
+  /* 玻璃线框：透明面用纵向渐变制造轻微受光感，描边走主题变量（固定深色主题下为浅灰）。
      162 个 3D 面使用 backdrop-filter 会让桌面 Chrome 在自转时反复采样背景，造成明显掉帧。
      边框默认 1px（1x 屏整数像素不闪缩）；2x 屏在下方媒体查询里改为 0.5px = 1 物理像素的细线 */
   background:
@@ -2403,7 +2289,7 @@ html.nav-revealed #app .VPNavBar.home {
 /* 默认态 tagline 四个单词的首字母：初始与其余文字同色，按从左到右顺序以故障风
    左右抖动 / 闪缩 + 颜色闪烁过渡到主题色；首字母向右弹时，单词其余字母被整体往右
    推动相同距离再复位。动画结束后只有首字母保留主题色并加粗
-   （品牌青柠，浅色自动压深保证可读），整词其余文字始终为默认色与常规字重。
+   （品牌青柠，固定深色主题下为 #c8f560），整词其余文字始终为默认色与常规字重。
    动画用 both 让延迟前（backwards）停在 0% 的默认色，结束后（forwards）停在终态。
    动画默认暂停在 0% 初始态，等背景小方块波前传导到 tagline 下沿时由 HeroTopicInfo
    给 <p> 加 .is-wave-play 切到 running，首词立刻开播，后续词按 --i 每 0.2s 依次错峰。 */

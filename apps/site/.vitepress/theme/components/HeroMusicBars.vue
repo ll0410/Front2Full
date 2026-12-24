@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useData } from 'vitepress'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   MUSIC_TRACK_TITLE,
   navMusicBandCount,
@@ -20,7 +19,7 @@ import { scheduleIdleTask } from '../composables/scheduleIdleTask'
  * 尺寸：音柱由与版本号数字方块完全相同的小方块自下而上堆叠（边长 = 版本号字号 × 0.12em，
  * 步距 = 字号 × 0.15em），每列最多 BAR_BLOCKS = 5 个，5 行正好与数字网格等高；
  * 画布底边对齐末位 L 的墨迹底边；窄屏（≤480px）随版本号字号自动缩放。
- * 颜色：默认色固定取主题文字色 --vp-c-text-1（浅色墨绿 / 深色米白，不随主标题改品牌色而变）；
+ * 颜色：默认色固定取主题文字色 --vp-c-text-1（固定深色主题下为米白），不随主标题改品牌色而变；
  * 播放时逐帧按 AnalyserNode 真实频谱推进目标方块个数（1..5）：每当某列方块个数变化，
  * 该次变化过程中用主题强调色（--vp-c-brand-1），变化完成后立即恢复默认色。
  *
@@ -28,7 +27,6 @@ import { scheduleIdleTask } from '../composables/scheduleIdleTask'
  * rAF 仅在播放时运行、暂停即停并画一帧静态图案。
  */
 
-const { isDark } = useData()
 const canvasEl = ref<HTMLCanvasElement | null>(null)
 const barsEl = ref<HTMLButtonElement | null>(null)
 
@@ -81,8 +79,8 @@ const motionQuery =
   typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
 
 function readPalette() {
-  // 默认色固定取主题文字色变量 --vp-c-text-1（浅色墨绿 / 深色米白），
-  // 不读取末位 L 的计算色：深色下主标题已改品牌色，音柱默认色必须保持原样式不变
+  // 默认色固定取主题文字色变量 --vp-c-text-1（固定深色主题下为米白），
+  // 不读取末位 L 的计算色：主标题已改品牌色，音柱默认色必须保持原样式不变
   const root = getComputedStyle(document.documentElement)
   const base = root.getPropertyValue('--vp-c-text-1').trim()
   const accent = root.getPropertyValue('--vp-c-brand-1').trim()
@@ -274,14 +272,6 @@ watch(navMusicPlaying, (playing) => {
   } else {
     stopVisualizer()
   }
-})
-
-// 主题切换后 CSS 变量变化：等 DOM 的 html.dark 类更新完再重读配色并重绘，避免仍读到旧主题颜色
-watch(isDark, () => {
-  void nextTick(() => {
-    readPalette()
-    drawBars()
-  })
 })
 
 function onStopClick() {

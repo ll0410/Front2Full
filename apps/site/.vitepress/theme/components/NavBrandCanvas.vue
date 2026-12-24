@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useData, withBase } from 'vitepress'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { withBase } from 'vitepress'
 
 interface LetterMetric {
   char: string
@@ -11,7 +11,6 @@ interface LetterMetric {
 const ANIMATION_DURATION = 560
 const LETTER_STAGGER = 0.07
 
-const { isDark } = useData()
 const canvasRef = ref<HTMLCanvasElement>()
 
 let title: HTMLAnchorElement | null = null
@@ -222,8 +221,6 @@ onMounted(() => {
     if (!disposed) setupCanvas()
   })
 })
-
-watch(isDark, () => nextTick(setupCanvas))
 
 onBeforeUnmount(() => {
   disposed = true

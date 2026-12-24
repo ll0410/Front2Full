@@ -30,7 +30,8 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   const cssHref = cssMatch[1]
   html = html.replace(cssMatch[0], `<link rel="stylesheet" href="${cssHref}">`)
 
-  // 静态 HTML 的 <html> 没有 .dark；临时加上让 Beasties 同时保留 :root 与 .dark 两套关键变量
+  // 静态 HTML 的 <html> 没有 .dark；临时加上让 Beasties 一并保留 .dark 作用域规则
+  //（VitePress 默认主题的深色样式；自定义主题变量已全部合并到 :root）
   html = html.replace(/<html(\s[^>]*)?>/, (tag) => {
     return tag.includes('class=') ? tag : tag.replace('<html', '<html class="dark"')
   })

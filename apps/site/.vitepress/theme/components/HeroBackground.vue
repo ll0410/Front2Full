@@ -10,10 +10,9 @@
  *    边框按状态纹理的不透明度向背景色混合；只有鼠标 hover 的格子整格填充背景色，扫描波前仍只描边。
  *
  * 鼠标靠近时，方块颜色在强调色与次要色之间按距离混合（参考站的颜色反转高亮）。
- * 配色全部在运行时从站点 CSS 变量读取，明暗主题切换时仅更新 uniform，不重建画布。
+ * 配色在初始化时从站点 CSS 变量读取一次（全站固定深色主题，不再响应主题切换）。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useData } from 'vitepress'
 import { isScrolling } from '../composables/useScrollActivity'
 import { scheduleIdleTask } from '../composables/scheduleIdleTask'
 import {
@@ -27,8 +26,6 @@ import {
   heroScanDone,
   setHeroRevealOrigin
 } from '../composables/useHeroScan'
-
-const { isDark } = useData()
 
 const canvasEl = ref<HTMLCanvasElement | null>(null)
 
@@ -172,7 +169,7 @@ vec4 blockTarget(vec2 blockId) {
 
   // 参考站用「流体颜色混合后的 RGB 均值」与阈值比较（pixelation 直接采样流体渲染结果，
   // 亮度后处理并不参与判定）。参考色板 #32F08C / #FFFFFF 的均值分别为 0.562 / 1.0；
-  // 这里保留同一亮度映射，只把最终显色换成主题色，保证明暗主题下密度一致。
+  // 这里保留同一亮度映射，只把最终显色换成主题色，保证固定深色主题下密度一致。
   float brightness = mix(0.562, 1.0, n);
 
   float dynamicThreshold = ${THRESHOLD.toFixed(2)} - 0.08 * rand;
@@ -321,10 +318,11 @@ void main() {
 
 type RGB = [number, number, number]
 
-// 兜底色：与 custom.css 的两套主题变量保持一致，仅在变量解析失败时使用
-const FALLBACK_COLORS: Record<'light' | 'dark', { bg: RGB; accent: RGB; secondary: RGB }> = {
-  light: { bg: [0.961, 0.965, 0.949], accent: [0.784, 0.961, 0.376], secondary: [0.239, 0.294, 0.2] },
-  dark: { bg: [0.067, 0.071, 0.078], accent: [0.91, 1, 0.62], secondary: [1, 1, 1] }
+// 兜底色：与 custom.css 的固定深色主题变量保持一致，仅在变量解析失败时使用
+const FALLBACK_COLORS: { bg: RGB; accent: RGB; secondary: RGB } = {
+  bg: [0.067, 0.071, 0.078],
+  accent: [0.91, 1, 0.62],
+  secondary: [1, 1, 1]
 }
 
 function parseColor(value: string, fallback: RGB): RGB {
@@ -408,7 +406,6 @@ let navRevealTarget = 0
 let navRevealTimer = 0
 
 let raf = 0
-let themeRaf = 0
 let maskRaf = 0
 let elapsed = 0
 let lastTs = 0
@@ -581,20 +578,18 @@ function setupGL() {
 
 function applyThemeColors() {
   if (!gl || !stateProgram || !renderProgram || !stateUniforms || !renderUniforms) return
-  const theme = isDark.value ? 'dark' : 'light'
-  const fallback = FALLBACK_COLORS[theme]
   const styles = getComputedStyle(document.documentElement)
-  const bg = parseColor(styles.getPropertyValue('--vp-c-bg'), fallback.bg)
+  const bg = parseColor(styles.getPropertyValue('--vp-c-bg'), FALLBACK_COLORS.bg)
   const accent = parseColor(
     styles.getPropertyValue('--f2f-hero-block-accent') || styles.getPropertyValue('--f2f-brand-vivid'),
-    fallback.accent
+    FALLBACK_COLORS.accent
   )
   const secondary = parseColor(
     styles.getPropertyValue('--f2f-hero-block-secondary') || styles.getPropertyValue('--vp-c-text-1'),
-    fallback.secondary
+    FALLBACK_COLORS.secondary
   )
 
-  // 状态纹理只存方块自身颜色与不透明度，背景色只在合成时用，换主题无需重置状态
+  // 状态纹理只存方块自身颜色与不透明度，背景色只在合成时使用
   gl.useProgram(stateProgram)
   gl.uniform3fv(stateUniforms.accent, accent)
   gl.uniform3fv(stateUniforms.secondary, secondary)
@@ -810,7 +805,7 @@ function render(frameDt?: number) {
   mouse.x += (mouseTarget.x - mouse.x) * MOUSE_EASE
   mouse.y += (mouseTarget.y - mouse.y) * MOUSE_EASE
 
-  // 淡入淡出：按真实帧间隔做指数平滑；非 rAF 触发（resize / 主题切换）时取距上次渲染的间隔
+  // 淡入淡出：按真实帧间隔做指数平滑；非 rAF 触发（resize）时取距上次渲染的间隔
   const now = performance.now()
   const dt =
     frameDt ?? (lastRenderAt ? Math.min(Math.max((now - lastRenderAt) / 1000, 0), 0.1) : 1 / 60)
@@ -1006,20 +1001,6 @@ onMounted(() => {
   })
 })
 
-// 主题切换时 CSS 变量在同一次样式计算内更新，rAF 后读取可拿到新值
-watch(
-  isDark,
-  () => {
-    if (themeRaf) cancelAnimationFrame(themeRaf)
-    themeRaf = requestAnimationFrame(() => {
-      themeRaf = 0
-      applyThemeColors()
-      if (!raf) render()
-    })
-  },
-  { flush: 'post' }
-)
-
 onBeforeUnmount(() => {
   if (cancelIdleInit) {
     cancelIdleInit()
@@ -1033,7 +1014,6 @@ onBeforeUnmount(() => {
   navRevealed = false
   navRevealTarget = 0
   document.documentElement.classList.remove('nav-revealed')
-  if (themeRaf) cancelAnimationFrame(themeRaf)
   if (maskRaf) cancelAnimationFrame(maskRaf)
   resizeObserver?.disconnect()
   intersectionObserver?.disconnect()

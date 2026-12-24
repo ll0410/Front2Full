@@ -41,9 +41,9 @@
    - 删除 `window` scroll 监听与 rAF 回调（导航栏是 fixed，按钮位置不随滚动变化）。
    - `syncPosition` 在 `left/top/height` 未变化时不赋值，避免无意义响应式更新和样式 patch。
 
-4. **滚动降级类与主题观察器降噪**（[useScrollActivity.ts](../apps/site/.vitepress/theme/composables/useScrollActivity.ts)、[theme-color.ts](../apps/site/.vitepress/theme/theme-color.ts)、[custom.css](../apps/site/.vitepress/theme/custom.css)）
+4. **滚动降级类与主题观察器降噪**（[useScrollActivity.ts](../apps/site/.vitepress/theme/composables/useScrollActivity.ts)、[custom.css](../apps/site/.vitepress/theme/custom.css)）
    - `is-f2f-scrolling` 改挂 `.VPNavBar`（不再写 `<html>`），CSS 选择器改为 `#app .VPNavBar.is-f2f-scrolling:not(.top):not(.screen-open)`；`SCROLL_IDLE` 由 120ms 调为 200ms。
-   - `theme-color.ts` 的 `MutationObserver` 按 `lastDark` 去重，非主题 class 变化直接跳过 `getComputedStyle`。
+   - 当时保留的 `theme-color.ts` 观察器先按 `lastDark` 去重；后续「固定深色主题」改动已将该文件整体删除（`theme-color` 改为 `config.mts` 静态 meta `#111214`），见 [dark-theme-report.md](./dark-theme-report.md)。
 
 5. **WebGL 背景减负**（[HeroBackground.vue](../apps/site/.vitepress/theme/components/HeroBackground.vue)）
    - 合成 DPR 上限 2 → 1.5。

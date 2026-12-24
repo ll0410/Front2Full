@@ -363,17 +363,11 @@ type Prop = {
 }
 
 // 背景装饰：随机大小与高度的长方形城市写字楼，黑色剪影 + 白色窗户镂空
-// o 楼体/描边，l 亮窗，d 暗窗（熄灯）
-// 颜色随深浅主题切换，取站点主题的两套中性色：深色用画布/米白/分割线，浅色用暖灰 + 墨绿
+// o 楼体/描边，l 亮窗，d 暗窗（熄灯）；全站固定深色主题，取画布 / 米白 / 分割线三色
 const BUILDING_COLORS: Record<string, string> = {
   o: '#1b1d20',
   l: '#f5f6f2',
   d: '#3d424a'
-}
-
-const BUILDING_PALETTES = {
-  dark: { o: '#1b1d20', l: '#f5f6f2', d: '#3d424a' },
-  light: { o: '#c9cdc2', l: '#3a4034', d: '#9aa093' }
 }
 
 // 生成一栋写字楼：参考城市剪影风格，黑色楼体上开出规则的白色窗户
@@ -870,8 +864,8 @@ const palette = {
   bullet: '#c8f560',
   // 渣古子弹用固定的警示红，和玩家子弹（取机体主色）区分开
   foe: '#ff5a4d',
-  label: '#6b7266',
-  bg: '#f5f6f2'
+  label: '#8a909a',
+  bg: '#111214'
 }
 
 let ctx: CanvasRenderingContext2D | null = null
@@ -886,7 +880,6 @@ let last = 0
 let inView = true
 let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
-let themeObserver: MutationObserver | null = null
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
@@ -917,20 +910,11 @@ const fireInterval = () => FIRE_INTERVAL / (1 + fireRateBonus())
 
 const readPalette = () => {
   const styles = getComputedStyle(document.documentElement)
-  const accent = styles.getPropertyValue('--vp-c-brand-1').trim() || '#c8f560'
-  palette.accent = accent
-  palette.label = styles.getPropertyValue('--vp-c-text-3').trim() || '#6b7266'
-  // 站点主题背景色，全屏时用它填充画布，保持与页面一致
-  palette.bg = styles.getPropertyValue('--vp-c-bg').trim() || '#f5f6f2'
-  // 根据当前深浅主题切换写字楼配色；清空缓存让楼体按新颜色重绘
-  const isDark = document.documentElement.classList.contains('dark')
-  const bp = isDark ? BUILDING_PALETTES.dark : BUILDING_PALETTES.light
-  BUILDING_COLORS.o = bp.o
-  BUILDING_COLORS.l = bp.l
-  BUILDING_COLORS.d = bp.d
-  propImages.clear()
+  palette.accent = styles.getPropertyValue('--vp-c-brand-1').trim() || '#c8f560'
+  palette.label = styles.getPropertyValue('--vp-c-text-3').trim() || '#8a909a'
+  // 站点背景色，全屏时用它填充画布，保持与页面一致
+  palette.bg = styles.getPropertyValue('--vp-c-bg').trim() || '#111214'
   syncBulletColor()
-  tintLogo()
 }
 
 const hexToRgb = (hex: string) => {
@@ -980,7 +964,7 @@ const syncBulletColor = () => {
   palette.bullet = dominantColor(player) || palette.accent
 }
 
-// 把加载好的 logo 染成主题色并缓存；主题切换时 readPalette 会重新调用
+// 把加载好的 logo 染成主题色并缓存
 const tintLogo = () => {
   if (!logoSource || !logoSource.complete || !logoSource.naturalWidth) return
   const image = document.createElement('canvas')
@@ -3061,12 +3045,6 @@ onMounted(() => {
   )
   if (canvasRef.value) intersectionObserver.observe(canvasRef.value)
 
-  themeObserver = new MutationObserver(readPalette)
-  themeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['class']
-  })
-
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('keydown', onKeydown)
   document.addEventListener('fullscreenchange', onFullscreenChange)
@@ -3080,7 +3058,6 @@ onBeforeUnmount(() => {
   gameBgm.stop()
   resizeObserver?.disconnect()
   intersectionObserver?.disconnect()
-  themeObserver?.disconnect()
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('fullscreenchange', onFullscreenChange)
@@ -3092,7 +3069,6 @@ onBeforeUnmount(() => {
   logoTinted = null
   resizeObserver = null
   intersectionObserver = null
-  themeObserver = null
 })
 </script>
 
