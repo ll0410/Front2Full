@@ -4,7 +4,8 @@
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { resolveHeroCellTopic } from '../../data/heroCubeMap'
+import { useRouter, withBase } from 'vitepress'
+import { resolveHeroCellTopic, resolveHeroFaceTopic } from '../../data/heroCubeMap'
 import { useHeroPreview } from '../composables/useHeroPreview'
 import { isScrolling } from '../composables/useScrollActivity'
 import { useReadTopics } from '../composables/useReadTopics'
@@ -23,7 +24,7 @@ import {
  * 面只做局部朝向与推入位移，这样面的 transform 不被动画占用，才能用 transition 做推入/回位。
  *
  * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进 `.hero-cube__intro` 的整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 4 倍峰值速度 0.6s、再用 0.6s 线性减速回到常速（总时长 1.2s）；上下浮动 1.5s 一个周期、振幅 ±12px；
- * 点击魔方播放/暂停音乐（Enter / Space 也可触发），同时离线分析整首音频的起音（onset）时间，按播放进度调度方块自动推入与回弹，推入点精确踩在鼓点上。
+ * 点击小方块：推入的小方块回位，同时重播初始化时的扫描效果，扫描结束后跳转到该面映射的专题文章。
  */
 
 // 立方体的 6 个面：上下两片用 --fz 区分，四个侧面用 --rx/--ry 旋转后平移补齐
@@ -48,32 +49,6 @@ const PUSH: Array<[number, number, number]> = [
   [-1, 0, 0],
   [1, 0, 0]
 ]
-
-// 曲目信息，用于根节点的 aria-label：Boombap Type Beat "Straight" - 房间里的大象
-// （https://music.163.com/song?id=1456500419）
-const TRACK_TITLE = 'Boombap Type Beat “Straight” · 房间里的大象'
-// 音频随 public/ 一起部署，由站点同源（Cloudflare Pages）分发——国内走同一 CDN 源最快；
-// jsDelivr 历史 commit 链接作兜底（自带 CORS，允许跨域 fetch 解码），按顺序尝试，单个源 20s 超时即换源。
-// 同源路径用 import.meta.env.BASE_URL 前缀，兼容 '/' 与 '/Front2Full/'。
-const BASE = import.meta.env.BASE_URL
-const MUSIC_SOURCES = [
-  `${BASE}straight.mp3`,
-  'https://testingcf.jsdelivr.net/gh/ll0410/Front2Full@171973e/apps/site/public/straight.mp3',
-  'https://cdn.jsdelivr.net/gh/ll0410/Front2Full@171973e/apps/site/public/straight.mp3'
-]
-
-async function fetchAudioFile() {
-  for (const url of MUSIC_SOURCES) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
-      if (!response.ok) continue
-      return await response.arrayBuffer()
-    } catch {
-      // 当前源超时或失败，换下一个
-    }
-  }
-  throw new Error('audio sources unavailable')
-}
 
 const cells = computed(() => {
   const list: Array<{
@@ -147,7 +122,7 @@ const active = ref<{ cell: string; face: number } | null>(null)
 const activeKey = computed(() => (active.value ? `${active.value.cell}#${active.value.face}` : ''))
 
 // 把当前悬停面同步给左侧 Hero 文案联动总线（HeroTopicInfo 消费）。
-// 所有清空路径（移出圆区、window pointermove 兜底、stopBeat、跨断点、卸载）都只改 active，
+// 所有清空路径（移出圆区、window pointermove 兜底、点击回位、跨断点、卸载）都只改 active，
 // 这一个 watch 是唯一对外出口，避免在各个事件处理函数里分别埋点导致漏同步。
 const { setActiveFace, clearHeroPreview } = useHeroPreview()
 
@@ -157,28 +132,11 @@ watch(active, (value) => {
 
 const hoverCells = computed(() => new Set(active.value ? lineCells(active.value.cell, active.value.face) : []))
 
-// 节拍推入按 cell 独立计时：不同线可以重叠，同格重触发时由 token 让旧定时器失效
-interface CellBeat {
-  dir: [number, number, number]
-  releasing: boolean
-  token: number
-  releaseTimer: number
-  clearTimer: number
-}
-
-const beatPushes = ref(new Map<string, CellBeat>())
-let beatToken = 0
-
-const beatCells = computed(() => new Set(beatPushes.value.keys()))
-
 const cellPush = computed(() => {
   const map = new Map<string, [number, number, number]>()
   if (active.value) {
     const dir = PUSH[active.value.face]
     for (const id of hoverCells.value) map.set(id, dir)
-  }
-  for (const [id, beat] of beatPushes.value) {
-    if (!beat.releasing && !map.has(id)) map.set(id, beat.dir)
   }
   return map
 })
@@ -193,11 +151,21 @@ const rootEl = ref<HTMLElement | null>(null)
 const spinEl = ref<HTMLElement | null>(null)
 // 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
 const ready = ref(false)
-const isPlaying = ref(false)
-// 初始入场扫描点亮只播一次：类名存在期间 162 个面按 --scan-delay 依次亮起，
-// 1.5s 后移除类名释放动画层（所有点亮脉冲最晚约 1.21s 结束）
+// 初始扫描 / 点击后的重播扫描共用：类名存在期间 162 个面按 --scan-delay 依次亮起，
+// 期间立方体不可交互，1.5s 后移除类名释放动画层（所有点亮脉冲最晚约 1.21s 结束）
 const scanning = ref(true)
 let scanTimer = 0
+
+// 启动（或重播）扫描动画；after 在扫描结束、移除 is-scanning 后执行
+function startScan(after?: () => void) {
+  if (scanTimer) window.clearTimeout(scanTimer)
+  scanning.value = true
+  scanTimer = window.setTimeout(() => {
+    scanTimer = 0
+    scanning.value = false
+    after?.()
+  }, HERO_SCAN_CLEANUP_MS)
+}
 
 // 已读专题对应的方块：扫描经过后保持点亮，直到记录过期或被清理
 const { readTopics, loadReadTopics } = useReadTopics()
@@ -279,6 +247,31 @@ function stopSpin() {
   spinFrame = 0
 }
 
+// 指针停留在立方体画布（.image-container 300×300 区域）内时暂停自转与上下浮动，
+// 移出画布即从当前角度 / 相位继续（startSpin 会把 spinLastNow 重置为当前时刻，不跳帧）
+let hoverPaused = false
+let lastPointer: { x: number; y: number } | null = null
+
+function cubeCanvasRect() {
+  const el = rootEl.value?.closest<HTMLElement>('.image-container') ?? rootEl.value
+  return el?.getBoundingClientRect() ?? null
+}
+
+function isInsideCanvas(x: number, y: number) {
+  const rect = cubeCanvasRect()
+  if (!rect) return false
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+}
+
+function syncHoverPause(x: number, y: number) {
+  // 初始 / 重播扫描动画期间保持自转，不因指针位置暂停
+  const paused = !scanning.value && isInsideCanvas(x, y)
+  if (paused === hoverPaused) return
+  hoverPaused = paused
+  if (paused) stopSpin()
+  else if (!isScrolling.value) startSpin()
+}
+
 // 滚动期间暂停自转 / 磁吸倾斜的逐帧写入：避免 3D 立方体与滚动动画抢主线程，
 // 滚动静默后从当前角度继续（startSpin 会把 spinLastNow 重置为当前时刻，不跳帧）
 watch(isScrolling, (scrolling) => {
@@ -290,8 +283,14 @@ watch(isScrolling, (scrolling) => {
     }
     return
   }
-  startSpin()
+  // 指针仍停在画布内时保持暂停，不能被滚动结束误恢复
+  if (!hoverPaused) startSpin()
   if (Math.abs(targetTiltX - tiltX) > 0.01 || Math.abs(targetTiltY - tiltY) > 0.01) startTiltLoop()
+})
+
+// 扫描结束瞬间指针可能已经停在画布内（静止指针不会产生新的 pointermove），补一次判定
+watch(scanning, (value) => {
+  if (!value && lastPointer) syncHoverPause(lastPointer.x, lastPointer.y)
 })
 
 // 初始自转角（秒，按 360° / SPIN_PERIOD_SEC 换算）。在一整圈内随机取一个角度，保证默认就能看到立体棱角，
@@ -302,22 +301,9 @@ function randomSpinOffset() {
   return Math.random() * SPIN_PERIOD_SEC
 }
 
+// hover 音效「叮叮叮」仍由立方体合成：用 Web Audio 现场合成三个上行的短铃音，不额外引入音频文件
 let audioCtx: AudioContext | null = null
-let frameId = 0
 let lastDingAt = 0
-
-// 音频用 Web Audio 播放：decodeAudioData 一次拿到 PCM，既做离线起音分析，也直接喂给 BufferSource。
-// 这样调度时钟是采样级精度的 audioCtx.currentTime，避免 <audio> 的 currentTime 粗粒度更新导致推入成串慢半拍。
-let audioBuffer: AudioBuffer | null = null
-let preparePromise: Promise<boolean> | null = null
-let bufferSource: AudioBufferSourceNode | null = null
-let playStartedAt = 0
-let playOffset = 0
-let prevPosition = 0
-
-// 离线分析得到的起音时间表（秒），播放时按播放位置调度推入
-let onsetTimes: number[] = []
-let onsetIndex = 0
 
 /**
  * 立方体的 hover 范围：以根节点中心为圆心、3 倍根节点宽度为半径的圆，
@@ -398,7 +384,6 @@ function resetTilt() {
   startTiltLoop()
 }
 
-// hover 音效「叮叮叮」：用 Web Audio 现场合成三个上行的短铃音，不额外引入音频文件
 function playDing() {
   const now = performance.now()
   if (now - lastDingAt < 180) return
@@ -431,6 +416,8 @@ function playDing() {
 
 // 用 pointermove 而非 mouseover：自转与推入会让面片从静止指针下滑过，mouseover 会连环触发推入
 function onPointerMove(event: PointerEvent) {
+  // 扫描动画（初始或点击后重播）未结束前立方体不可交互：不响应悬停推入 / 高亮 / 音效 / 文案联动
+  if (scanning.value) return
   // 立方体在窄屏也会显示并自转，但触屏没有真实 hover：悬停推入与文案联动仍只在桌面视口生效
   if (!desktopMql?.matches) return
   const face = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
@@ -451,9 +438,20 @@ function onPointerLeave(event: PointerEvent) {
 
 // 面片滑走后可能不再触发根节点事件，这里兜底：指针移出立方体范围即复位
 function onWindowPointerMove(event: PointerEvent) {
-  trackTilt(event)
+  lastPointer = { x: event.clientX, y: event.clientY }
+  // 指针进入 / 离开立方体画布：暂停或恢复自转与浮动
+  syncHoverPause(event.clientX, event.clientY)
+  // 扫描动画期间不跟随鼠标做磁吸倾斜
+  if (!scanning.value) trackTilt(event)
   if (!active.value || isInsideCube(event)) return
   active.value = null
+}
+
+// 指针离开视口：复位倾斜并恢复旋转与浮动
+function onDocumentMouseLeave() {
+  resetTilt()
+  lastPointer = null
+  syncHoverPause(-1, -1)
 }
 
 // 立方体在所有视口显示并自转；跨到 <960px 时复位悬停面，
@@ -471,215 +469,27 @@ function unlockAudio() {
   if (audioCtx.state === 'suspended') void audioCtx.resume()
 }
 
-function triggerBeatPush() {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const cell = `${Math.floor(Math.random() * 3) - 1},${Math.floor(Math.random() * 3) - 1},${
-      Math.floor(Math.random() * 3) - 1
-    }`
-    const face = Math.floor(Math.random() * 6)
-    const ids = lineCells(cell, face)
-    if (!ids.length) continue
+// 点击小方块：先让推入的小方块回到原位（清空 active 走回弹过渡），重播初始化扫描效果，
+// 扫描结束后跳转到该面映射的专题文章
+const router = useRouter()
 
-    for (const id of ids) {
-      const previous = beatPushes.value.get(id)
-      if (previous) {
-        window.clearTimeout(previous.releaseTimer)
-        window.clearTimeout(previous.clearTimer)
-      }
+function onCubeClick(event: MouseEvent) {
+  if (scanning.value) return
+  const faceEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
+  const key = faceEl?.dataset.key
+  if (!key) return
 
-      const token = ++beatToken
-      const beat: CellBeat = {
-        dir: PUSH[face],
-        releasing: false,
-        token,
-        releaseTimer: 0,
-        clearTimer: 0
-      }
-      // 推入保持 120ms 后进入回弹阶段，过渡走完再清空；旧回调不能释放或清掉新周期
-      beat.releaseTimer = window.setTimeout(() => {
-        const current = beatPushes.value.get(id)
-        if (!current || current.token !== token) return
-        beatPushes.value.set(id, { ...current, releasing: true })
-      }, 120)
-      beat.clearTimer = window.setTimeout(() => {
-        if (beatPushes.value.get(id)?.token === token) beatPushes.value.delete(id)
-      }, 380)
-      beatPushes.value.set(id, beat)
-    }
-    return
-  }
-}
+  const topic = resolveHeroFaceTopic(key)
+  if (!topic) return
 
-/**
- * 离线起音（onset）检测：鼓点的特征是「起音瞬间能量突然上升」，持续音不算。
- * 对整首 PCM 计算对数短时能量包络（hop 256 / window 1024），
- * 用「当前帧 − 前 4 帧均值」得到起音强度，再做局部峰值挑选：
- * 局部最大 + 超过前后 0.5s 均值的 1.6 倍 + 最小间隔 160ms。
- * 相比实时 AnalyserNode 阈值检测，这里能拿到精确的鼓点时刻，不会落在贝斯持续音上。
- */
-function detectOnsets(audio: AudioBuffer) {
-  const sampleRate = audio.sampleRate
-  const left = audio.getChannelData(0)
-  const right = audio.numberOfChannels > 1 ? audio.getChannelData(1) : null
-
-  const hop = 256
-  const win = 1024
-  const frames = Math.floor((left.length - win) / hop)
-  if (frames <= 0) return []
-
-  const envelope = new Float32Array(frames)
-  for (let i = 0; i < frames; i += 1) {
-    const start = i * hop
-    let sum = 0
-    for (let j = 0; j < win; j += 1) {
-      const sample = left[start + j] + (right ? right[start + j] : 0)
-      sum += sample * sample
-    }
-    envelope[i] = Math.log1p((1000 * sum) / win)
-  }
-
-  const strength = new Float32Array(frames)
-  for (let i = 4; i < frames; i += 1) {
-    const past = (envelope[i - 1] + envelope[i - 2] + envelope[i - 3] + envelope[i - 4]) / 4
-    strength[i] = Math.max(0, envelope[i] - past)
-  }
-
-  const minGap = Math.round((0.16 * sampleRate) / hop)
-  const meanWindow = Math.round((0.5 * sampleRate) / hop)
-  const times: number[] = []
-  let last = -minGap
-
-  for (let i = 2; i < frames - 2; i += 1) {
-    const value = strength[i]
-    if (value <= 0) continue
-    if (
-      value < strength[i - 1] ||
-      value < strength[i + 1] ||
-      value < strength[i - 2] ||
-      value < strength[i + 2]
-    ) {
-      continue
-    }
-
-    let sum = 0
-    let count = 0
-    for (let j = Math.max(0, i - meanWindow); j < Math.min(frames, i + meanWindow); j += 1) {
-      sum += strength[j]
-      count += 1
-    }
-    if (value < (sum / count) * 1.6 || value < 0.2) continue
-    if (i - last < minGap) continue
-
-    // 用窗口起点作为起音时刻（能量在窗口内上升，起音靠近窗口前端）
-    times.push((i * hop) / sampleRate)
-    last = i
-  }
-
-  return times
-}
-
-// 拉取并解码音频 + 离线起音分析，只做一次；挂载后空闲时预取，点击时基本已就绪
-function prepareAudio() {
-  if (preparePromise) return preparePromise
-
-  preparePromise = (async () => {
-    try {
-      const buffer = await fetchAudioFile()
-      // 解码用 OfflineAudioContext：不需要用户手势，也不会触发自动播放警告
-      const decoder = new OfflineAudioContext(1, 1, 44100)
-      audioBuffer = await decoder.decodeAudioData(buffer)
-      onsetTimes = detectOnsets(audioBuffer)
-      return true
-    } catch {
-      // 失败时允许下次点击重试
-      preparePromise = null
-      return false
-    }
-  })()
-
-  return preparePromise
-}
-
-// 播放位置 = BufferSource 已渲染的位置；outputLatency 是声音到耳朵的延迟，
-// 用户当前听到的位置 = 已渲染位置 − outputLatency，推入按「听到的位置」对齐
-function audiblePosition() {
-  if (!audioCtx || !audioBuffer) return 0
-  const rendered = playOffset + audioCtx.currentTime - playStartedAt
-  const position = rendered % audioBuffer.duration
-  return position - (audioCtx.outputLatency || 0)
-}
-
-// 按起音表调度推入：提前 50ms 触发，让 0.1s 推入过渡的中段恰好落在鼓点上
-function startBeatLoop() {
-  const tick = () => {
-    const position = audiblePosition()
-    // loop 回卷时重新定位到当前位置之后的第一个起音
-    if (position < prevPosition) {
-      onsetIndex = onsetTimes.findIndex((onset) => onset >= position)
-      if (onsetIndex < 0) onsetIndex = onsetTimes.length
-    }
-    prevPosition = position
-
-    const ahead = position + 0.05
-    while (onsetIndex < onsetTimes.length && onsetTimes[onsetIndex] <= ahead) {
-      triggerBeatPush()
-      onsetIndex += 1
-    }
-
-    frameId = requestAnimationFrame(tick)
-  }
-
-  frameId = requestAnimationFrame(tick)
-}
-
-function stopBeat() {
-  if (frameId) cancelAnimationFrame(frameId)
-  frameId = 0
-  for (const beat of beatPushes.value.values()) {
-    window.clearTimeout(beat.releaseTimer)
-    window.clearTimeout(beat.clearTimer)
-  }
-  beatPushes.value.clear()
   active.value = null
-}
-
-function stopSource() {
-  if (!audioCtx || !audioBuffer) return
-  playOffset = (playOffset + audioCtx.currentTime - playStartedAt) % audioBuffer.duration
-  bufferSource?.stop()
-  bufferSource?.disconnect()
-  bufferSource = null
-}
-
-// 点击魔方切换播放：播放 → 播放音乐 + 节拍推入；暂停 → 停止音乐并收回方块
-async function toggleMusic() {
-  if (isPlaying.value) {
-    stopSource()
-    isPlaying.value = false
-    stopBeat()
-    return
-  }
-
-  audioCtx ??= new AudioContext()
-  const ctx = audioCtx
-  if (ctx.state === 'suspended') void ctx.resume()
-
-  const ready = await prepareAudio()
-  // 等待解码期间用户又点了暂停 / 组件已卸载，直接放弃这次播放
-  if (!ready || !audioBuffer || isPlaying.value) return
-
-  bufferSource = ctx.createBufferSource()
-  bufferSource.buffer = audioBuffer
-  bufferSource.loop = true
-  bufferSource.connect(ctx.destination)
-  bufferSource.start(0, playOffset)
-  playStartedAt = ctx.currentTime
-  prevPosition = playOffset
-  onsetIndex = onsetTimes.findIndex((onset) => onset >= playOffset)
-  if (onsetIndex < 0) onsetIndex = onsetTimes.length
-
-  isPlaying.value = true
-  startBeatLoop()
+  startScan(() => {
+    if (topic.externalUrl) {
+      window.open(topic.externalUrl, '_blank', 'noopener,noreferrer')
+    } else {
+      void router.go(withBase(topic.path))
+    }
+  })
 }
 
 onMounted(() => {
@@ -688,43 +498,37 @@ onMounted(() => {
   spinOffset.value = randomSpinOffset()
   // 启动扫描并登记传导时刻：波前到达底部顶点时由背景小方块接力作色
   markHeroScanHandoff()
-  scanTimer = window.setTimeout(() => {
-    scanning.value = false
-  }, HERO_SCAN_CLEANUP_MS)
+  startScan()
   window.addEventListener('pointermove', onWindowPointerMove)
-  document.addEventListener('mouseleave', resetTilt)
+  document.addEventListener('mouseleave', onDocumentMouseLeave)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
-  // 立方体全视口显示：自转一律启动；悬停文案联动与音频预取仍只在桌面视口做，
-  // 避免移动端白下载 5MB（用户点击时再按需 prepareAudio）
+  // 立方体全视口显示：自转一律启动；悬停文案联动仍只在桌面视口做
   desktopMql = window.matchMedia('(min-width: 960px)')
   desktopMql.addEventListener('change', onDesktopQueryChange)
   void nextTick(startSpin)
-  if (desktopMql.matches) {
-    window.setTimeout(() => void prepareAudio(), 1500)
-  }
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(scanTimer)
+  if (scanTimer) window.clearTimeout(scanTimer)
+  scanTimer = 0
   clearHeroScanHandoff()
   stopSpin()
   window.removeEventListener('pointermove', onWindowPointerMove)
-  document.removeEventListener('mouseleave', resetTilt)
+  document.removeEventListener('mouseleave', onDocumentMouseLeave)
   window.removeEventListener('pointerdown', unlockAudio)
   window.removeEventListener('keydown', unlockAudio)
   desktopMql?.removeEventListener('change', onDesktopQueryChange)
   desktopMql = null
   if (tiltFrame) cancelAnimationFrame(tiltFrame)
   tiltFrame = 0
-  stopBeat()
-  // stopBeat 已会把 active 置空触发 watch；这里再显式清空，保证跨页面后总线无残留
+  // 清空悬停面并显式清空总线，保证跨页面后总线上无残留
+  active.value = null
   clearHeroPreview()
-  bufferSource?.stop()
-  bufferSource?.disconnect()
-  bufferSource = null
-  void audioCtx?.close()
-  audioCtx = null
+  if (audioCtx) {
+    void audioCtx.close().catch(() => {})
+    audioCtx = null
+  }
 })
 </script>
 
@@ -734,14 +538,9 @@ onBeforeUnmount(() => {
     ref="rootEl"
     class="hero-cube"
     :class="{ 'is-scanning': scanning }"
-    role="button"
-    tabindex="0"
-    :aria-label="`${isPlaying ? '暂停' : '播放'}：${TRACK_TITLE}`"
     @pointermove="onPointerMove"
     @pointerleave="onPointerLeave"
-    @click="toggleMusic"
-    @keydown.enter.prevent="toggleMusic"
-    @keydown.space.prevent="toggleMusic"
+    @click="onCubeClick"
   >
     <div class="hero-cube__tilt">
       <div ref="spinEl" class="hero-cube__intro">
@@ -755,10 +554,7 @@ onBeforeUnmount(() => {
         >
           <div
             class="hero-cube__push"
-            :class="{
-              'is-pushed': cellPush.has(cell.id),
-              'is-beat': beatCells.has(cell.id)
-            }"
+            :class="{ 'is-pushed': cellPush.has(cell.id) }"
             :style="pushStyleOf(cell.id)"
           >
             <div
@@ -773,10 +569,10 @@ onBeforeUnmount(() => {
           </div>
           <!--
             命中层：与视觉面同朝向、同基准网格位置的 6 个透明面，但放在 .hero-cube__push 之外，
-            推入 / 节拍的 translate3d 只移动视觉层，命中几何始终停在未推入的基准位置。
+            推入 / 回位的 translate3d 只移动视觉层，命中几何始终停在未推入的基准位置。
             否则推入把被悬停的面从指针下抽走后，同一指针点会命中相邻面，active 在两个面之间
             高频交替，两条推入线反复推入 / 回弹（表现为小方块抖动）。data-key 仍由命中面承载，
-            onPointerMove 的 .hero-cube__cube 委托无需改动。
+            onPointerMove / onCubeClick 的 .hero-cube__cube 委托无需改动。
           -->
           <div
             v-for="face in cell.faces"

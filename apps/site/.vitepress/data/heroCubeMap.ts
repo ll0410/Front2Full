@@ -12,7 +12,7 @@
  * - 因映射为 index % 专题数，专题增减后后续面的循环归属会整体平移；
  *   需要把某些面稳定钉到指定专题时，在 HERO_FACE_TOPIC_OVERRIDES 显式配置。
  */
-import { columns, topicMeta } from './catalog'
+import { columns, topicMeta, topicPath } from './catalog'
 
 export interface HeroTopicPreview {
   /** 复合唯一 key：`专栏slug/专题slug`，避免不同专栏下同名 slug 冲突 */
@@ -21,6 +21,10 @@ export interface HeroTopicPreview {
   description: string
   /** 与首页 TopicCard 底部完全一致的「x 个部分 · xx 篇文章」 */
   meta: string
+  /** 站内专题路径（不含部署 base，使用时配合 VitePress withBase） */
+  path: string
+  /** 外链专题地址；存在时点击后新窗口打开而不是站内路由跳转 */
+  externalUrl?: string
 }
 
 /** 按 columns 顺序（= 顶部导航顺序 = 首页专栏区顺序）拍平全部专题 */
@@ -29,7 +33,9 @@ export const heroTopicPreviews: HeroTopicPreview[] = columns.flatMap((column) =>
     key: `${column.slug}/${topic.slug}`,
     title: topic.title,
     description: topic.description,
-    meta: topicMeta(topic)
+    meta: topicMeta(topic),
+    path: topicPath(column.slug, topic.slug),
+    externalUrl: topic.externalUrl
   }))
 )
 

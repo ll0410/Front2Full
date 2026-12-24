@@ -17,6 +17,9 @@ const ROLL_DELAY = 0
 const ROLL_DURATION = 520
 // 各位之间的递增延迟，形成从左到右依次滚定的层次
 const ROLL_STAGGER = 45
+// 滚动期间给版本号外层加 is-rolling 类（颜色切到与 L 一致的文字色），
+// 滚动结束后移除，让版本号过渡回默认的品牌色
+let rollTimer = 0
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -37,6 +40,15 @@ function prefersReducedMotion(): boolean {
 function rollVersionDigits(box: HTMLElement) {
   if (prefersReducedMotion()) return
   const digits = Array.from(box.querySelectorAll<HTMLElement>(DIGIT_SEL))
+  const versionEl = box.querySelector<HTMLElement>('.f2f-hero-version')
+  if (versionEl && digits.length) {
+    versionEl.classList.add('is-rolling')
+    if (rollTimer) window.clearTimeout(rollTimer)
+    rollTimer = window.setTimeout(() => {
+      versionEl.classList.remove('is-rolling')
+      rollTimer = 0
+    }, ROLL_DURATION + (digits.length - 1) * ROLL_STAGGER)
+  }
   digits.forEach((digit, index) => {
     const strip = digit.querySelector<HTMLElement>(STRIP_SEL)
     if (!(strip instanceof HTMLElement)) return

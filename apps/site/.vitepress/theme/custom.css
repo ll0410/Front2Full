@@ -282,18 +282,23 @@ body::-webkit-scrollbar {
   font-weight: 600;
   letter-spacing: normal;
   white-space: nowrap;
-  color: var(--vp-c-text-2);
+  /* 默认使用品牌色（青柠）；数字滚动动画期间临时过渡到与 L 一致的主文字色，动画结束回到品牌色 */
+  color: var(--vp-c-brand-1);
   -webkit-text-fill-color: currentColor;
   -webkit-text-stroke: 0;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateX(0);
-  transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1),
-    visibility 0s linear 0.22s;
+  transition: opacity 0.22s ease, color 0.22s ease, visibility 0s linear 0.22s;
 }
 
-/* 末位 L 是版本号的触发区，悬停切手型指针提示可交互；滑出的版本号保持同一指针样式 */
+/* heroVersion.ts 在数字滚动开始时加 is-rolling、滚动结束后移除：
+   滚动期间颜色与末位 L 一致，结束后带过渡恢复默认品牌色 */
+#VPContent .VPHero .hero-info .f2f-hero-version.is-rolling {
+  color: var(--vp-c-text-1);
+}
+
+/* 末位 L 是显示触发区，悬停切手型指针提示可交互；滑出的版本号保持同一指针样式 */
 #VPContent .VPHero .hero-info--default .hero-info__default-text .f2f-letter:last-of-type,
 #VPContent .VPHero .hero-info .f2f-hero-version {
   cursor: pointer;
@@ -306,9 +311,19 @@ body::-webkit-scrollbar {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transform: translateX(0.16em);
-    transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1),
-      visibility 0s;
+    transition: opacity 0.22s ease, color 0.22s ease, visibility 0s;
+  }
+
+  /* 非播放态：版本号自身右移淡入（与音柱出现 / 消失同一条曲线）；播放态由下方规则回退淡出。
+     滑移量按主标题字号 0.16em 折算到版本号自身字号（0.16em）：0.16 / 0.16 = 1em */
+  #VPContent .VPHero .hero-info--default
+    .hero-info__default-text:has(.f2f-letter:last-of-type:hover)
+    .f2f-hero-version:not(.is-music)
+    .f2f-ver,
+  #VPContent .VPHero .hero-info--default .f2f-hero-version:not(.is-music):hover .f2f-ver {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(1em);
   }
 }
 
@@ -322,6 +337,69 @@ body::-webkit-scrollbar {
   width: 0.18em;
 }
 
+/* ---- 版本号 ↔ 音柱互换 ----
+   点击版本号切换为播放组件并播放音乐；再次点击音柱停止播放并切回版本号。
+   播放态（.is-music）下外层常驻可见，不受 L hover 状态控制（也不受 (hover:hover) 媒体查询限制）；
+   两者叠放在同一位置，切换时一个回退淡出（translateX .16em → 0）、另一个右移淡入（0 → .16em），
+   过渡曲线与时长同原版本号出现 / 消失一致（opacity .22s / transform .5s cubic-bezier(.2,.7,.25,1)）。 */
+#VPContent .VPHero .hero-info .f2f-hero-version.is-music,
+#VPContent .VPHero .hero-info .f2f-hero-version.is-music:hover {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.22s ease, color 0.22s ease, visibility 0s;
+}
+
+/* 音柱按钮：绝对定位叠在版本号同一位置（left:0 / bottom 对齐版本号文字底边），
+   默认回退态 opacity:0 + translateX(0)，播放态右移 .16em 淡入；
+   画布底边对齐按钮底边（align-items:flex-end），保证音柱底边与版本号底边一致 */
+#VPContent .VPHero .hero-info .hero-music-bars {
+  position: absolute;
+  left: 0;
+  bottom: 0.134em;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 72px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  /* 按钮默认 font-size 为浏览器 UA 的 13.333px，会破坏 .16em / .134em 与主标题字号的比例；
+     显式继承外层（主标题）字号，让滑移量与版本号 / L 对齐完全一致 */
+  font-size: 1em;
+  color: var(--vp-c-text-1);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(0);
+  transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1),
+    visibility 0s linear 0.22s, color 0.22s ease;
+}
+
+#VPContent .VPHero .hero-info .f2f-hero-version.is-music .hero-music-bars {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0.16em);
+  transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1),
+    visibility 0s, color 0.22s ease;
+}
+
+#VPContent .VPHero .hero-info .hero-music-bars:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--vp-c-brand-1);
+}
+
+/* 音柱画布：默认色与末位 L 字体颜色一致（读取 L 计算色 / --vp-c-text-1）；
+   单次长度变化中变主题色 --vp-c-brand-1，完成后恢复默认色 */
+#VPContent .VPHero .hero-info .hero-music-bars__canvas {
+  display: block;
+  pointer-events: none;
+}
+
 /* 逐位滚动数字结构见 config.mts renderVersionNumber：
    每位数字 = 1ch × 1em 的 overflow:hidden 窗口 + 竖排 0..9（末尾再补一个 0）数字带；
    静止位置由内联 --d 经 calc 锁定，无 JS 也显示正确版本号。
@@ -331,12 +409,18 @@ body::-webkit-scrollbar {
   display: inline-flex;
   align-items: center;
   font-family: var(--vp-font-family-base);
-  font-size: 0.22em;
+  /* 版本号字号：0.16em（≤480px 0.15em）；音柱最大高度跟随该字号下的实测文字高度 */
+  font-size: 0.16em;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.04em;
   -webkit-text-stroke: 0.05em currentColor;
   font-variant-numeric: tabular-nums;
+  /* 版本号自身参与「切换为音柱」的过渡：始终占位（保持外层盒子宽度 / 基线），只切换 opacity + transform */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(0);
+  transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 
 #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit {
@@ -364,15 +448,28 @@ body::-webkit-scrollbar {
 
 @media (max-width: 480px) {
   #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver {
-    font-size: 0.19em;
+    font-size: 0.15em;
   }
 
   @media (hover: hover) {
-    #VPContent .VPHero .hero-info--default .hero-info__default-text:has(.f2f-letter:last-of-type:hover)
-      .f2f-hero-version,
-    #VPContent .VPHero .hero-info--default .f2f-hero-version:hover {
-      transform: translateX(0.12em);
+    #VPContent .VPHero .hero-info--default
+      .hero-info__default-text:has(.f2f-letter:last-of-type:hover)
+      .f2f-hero-version:not(.is-music)
+      .f2f-ver,
+    #VPContent .VPHero .hero-info--default .f2f-hero-version:not(.is-music):hover .f2f-ver {
+      /* 主标题字号 0.12em 折算到 0.15em 版本号字号：0.12 / 0.15 = 0.8em */
+      transform: translateX(0.8em);
     }
+  }
+
+  #VPContent .VPHero .hero-info .f2f-hero-version.is-music .hero-music-bars {
+    transform: translateX(0);
+  }
+
+  /* 窄屏下缩小音柱按钮点击区；画布尺寸（柱宽 / 间距 / 最大高度）由 HeroMusicBars 的 measureLayout 动态计算 */
+  #VPContent .VPHero .hero-info .hero-music-bars {
+    width: 52px;
+    height: 29px;
   }
 }
 
@@ -1202,6 +1299,15 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   cursor: pointer;
 }
 
+/* 初始扫描动画未结束前立方体不可交互：不显示可点击手型，命中面不参与 hit-test */
+.hero-cube.is-scanning {
+  cursor: default;
+}
+
+.hero-cube.is-scanning .hero-cube__cube--hit {
+  pointer-events: none;
+}
+
 /* 等待立方体挂载（SSR 占位 → hydration 前）的进度条：纯 CSS 动画，SSR 首帧即可渲染，
    不依赖 JS / 字体。延迟淡入避免快网 hydration 时一闪而过；立方体挂载后占位随 v-else 移除 */
 .hero-cube-placeholder {
@@ -1348,15 +1454,6 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 /* 推入中：0.3s 缓动推入 */
 .hero-cube__push.is-pushed {
   transition: transform 0.3s ease;
-}
-
-/* 节拍推入：鼓点起音时快速推入（0.1s），松开后用带回弹的 0.24s 复位，比 hover 推入更干脆 */
-.hero-cube__push.is-beat {
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.hero-cube__push.is-beat.is-pushed {
-  transition: transform 0.1s ease-out;
 }
 
 /* 单个面：只写静态朝向；推入位移已上提到 .hero-cube__push */
@@ -1591,6 +1688,8 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   height: 100svh;
   padding-top: calc(var(--vp-nav-height) + 16px);
   padding-bottom: clamp(16px, 4vh, 40px);
+  /* 音柱脉冲环放大 / 立方体倾斜等视觉溢出不得撑出横向滚动；clip 不创建滚动容器 */
+  overflow-x: clip;
 }
 
 #VPContent .VPHome .VPHero .container {

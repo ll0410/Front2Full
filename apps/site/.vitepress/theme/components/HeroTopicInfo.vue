@@ -21,9 +21,23 @@
 import { computed } from 'vue'
 import { useData } from 'vitepress'
 import { useHeroPreview } from '../composables/useHeroPreview'
+import {
+  navMusicPlaying,
+  navMusicStarting,
+  toggleNavMusic
+} from '../composables/useNavMusic'
+import HeroMusicBars from './HeroMusicBars.vue'
 
 const { frontmatter } = useData()
 const { activeTopic } = useHeroPreview()
+
+// 播放中（含解码启动阶段）把版本号替换为音柱；点击版本号开始播放
+const musicActive = computed(() => navMusicPlaying.value || navMusicStarting.value)
+
+function onVersionClick() {
+  if (musicActive.value) return
+  void toggleNavMusic()
+}
 
 interface HeroLetter {
   ch: string
@@ -81,7 +95,7 @@ const topicKey = computed(() => activeTopic.value?.key ?? '')
       <div class="hero-info hero-info--default">
         <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.word" class="f2f-tagline-word" :style="{ '--i': part.wordIndex }"><span class="f2f-tagline-initial" :data-char="part.initial"><span class="f2f-tagline-initial-reserve" aria-hidden="true">{{ part.initial }}</span>{{ part.initial }}</span><span class="f2f-tagline-rest">{{ part.rest }}</span></span><template v-else>{{ part.text }}</template></template></p>
         <h1 class="heading">
-          <span class="text hero-info__default-text"><span v-if="heroLetters.length" class="f2f-hero-letters"><template v-for="(letter, i) in heroLetters" :key="i"><span v-if="letter.index >= 0" class="f2f-letter" :style="{ '--i': letter.index }"><span class="f2f-letter__inner">{{ letter.ch }}</span></span><template v-else>{{ letter.ch }}</template></template></span><span v-if="heroVersion" class="f2f-hero-version"><span class="f2f-ver" role="img" :aria-label="`版本号 ${heroVersion.label}`"><span v-for="(digit, i) in heroVersionDigits" :key="i" class="f2f-ver-digit" :data-digit="digit" :style="{ '--d': digit }"><span class="f2f-ver-digit__strip"><span v-for="n in VER_DIGITS" :key="n">{{ n }}</span><span>0</span></span></span></span></span></span>
+          <span class="text hero-info__default-text"><span v-if="heroLetters.length" class="f2f-hero-letters"><template v-for="(letter, i) in heroLetters" :key="i"><span v-if="letter.index >= 0" class="f2f-letter" :style="{ '--i': letter.index }"><span class="f2f-letter__inner">{{ letter.ch }}</span></span><template v-else>{{ letter.ch }}</template></template></span><span v-if="heroVersion" class="f2f-hero-version" :class="{ 'is-music': musicActive }"><span class="f2f-ver" role="img" :aria-label="`版本号 ${heroVersion.label}`" :aria-hidden="musicActive ? 'true' : 'false'" @click="onVersionClick"><span v-for="(digit, i) in heroVersionDigits" :key="i" class="f2f-ver-digit" :data-digit="digit" :style="{ '--d': digit }"><span class="f2f-ver-digit__strip"><span v-for="n in VER_DIGITS" :key="n">{{ n }}</span><span>0</span></span></span></span><HeroMusicBars /></span></span>
         </h1>
       </div>
 
