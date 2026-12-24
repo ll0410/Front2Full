@@ -14,8 +14,10 @@ import {
   HERO_SCAN_FIRST_DELAY_MS,
   HERO_SCAN_STEP_MS,
   clearHeroScanHandoff,
+  heroScanReplayMs,
   markHeroScanHandoff
 } from '../composables/useHeroScan'
+import { prefetchRoute } from '../../utils/prefetch'
 
 /**
  * 首页 hero 右侧的 3D 立方体（Uiverse polite-dingo-53）。
@@ -148,7 +150,11 @@ const { setActiveFace, clearHeroPreview } = useHeroPreview()
 
 watch(active, (value) => {
   if (!value) pressed.value = false
-  setActiveFace(value ? `${value.cell}#${value.face}` : null)
+  const key = value ? `${value.cell}#${value.face}` : null
+  setActiveFace(key)
+  // 立方体面不是 <a>，不会触发站内链接的悬停预取：悬停命中时就提前取回目标页面 chunk
+  const topic = resolveHeroFaceTopic(key)
+  if (topic && !topic.externalUrl) prefetchRoute(withBase(topic.path))
 })
 
 const hoverCells = computed(() => new Set(active.value ? lineCells(active.value.cell, active.value.face) : []))
@@ -173,19 +179,20 @@ const spinEl = ref<HTMLElement | null>(null)
 // 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
 const ready = ref(false)
 // 初始扫描 / 点击后的重播扫描共用：类名存在期间 162 个面按 --scan-delay 依次亮起，
-// 期间立方体不可交互，1.5s 后移除类名释放动画层（所有点亮脉冲最晚约 1.21s 结束）
+// 期间立方体不可交互；初始扫描用 HERO_SCAN_CLEANUP_MS（所有点亮脉冲最晚约 1.21s 结束，
+// 剩余时间留给背景传导兜底），点击重播按点击格算出的实际结束时刻移除类名并立即跳转
 const scanning = ref(true)
 let scanTimer = 0
 
-// 启动（或重播）扫描动画；after 在扫描结束、移除 is-scanning 后执行
-function startScan(after?: () => void) {
+// 启动（或重播）扫描动画；duration 为最后一格脉冲结束的时刻，after 在扫描结束、移除 is-scanning 后执行
+function startScan(duration = HERO_SCAN_CLEANUP_MS, after?: () => void) {
   if (scanTimer) window.clearTimeout(scanTimer)
   scanning.value = true
   scanTimer = window.setTimeout(() => {
     scanTimer = 0
     scanning.value = false
     after?.()
-  }, HERO_SCAN_CLEANUP_MS)
+  }, duration)
 }
 
 // 已读专题对应的方块：扫描经过后保持点亮，直到记录过期或被清理
@@ -533,7 +540,8 @@ function onCubeClick(event: MouseEvent) {
   const [cx, cy, cz] = key.split('#')[0].split(',').map(Number)
   scanOrigin.value = [cx, cy, cz]
   scanFirstDelay.value = 0
-  startScan(() => {
+  if (!topic.externalUrl) prefetchRoute(withBase(topic.path))
+  startScan(heroScanReplayMs(cx, cy, cz), () => {
     if (topic.externalUrl) {
       window.open(topic.externalUrl, '_blank', 'noopener,noreferrer')
     } else {

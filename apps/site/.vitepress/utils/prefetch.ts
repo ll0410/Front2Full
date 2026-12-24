@@ -14,6 +14,14 @@ const IDLE_DELAY = 800
 
 const prefetched = new Set<string>()
 
+// 非链接入口（如首页立方体点击跳转）不能靠 a[href] 的悬停 / 按下预取，由组件显式调用
+let routePrefetchEnabled = false
+
+export function prefetchRoute(href: string | null | undefined) {
+  if (!routePrefetchEnabled || !href) return
+  prefetchChunk(href)
+}
+
 function sanitizeFileName(name: string) {
   const match = /^[a-z]:/i.exec(name)
   const driveLetter = match ? match[0] : ''
@@ -160,6 +168,8 @@ export function setupRoutePrefetch(router: RouteChangeHook) {
   if (connection && (connection.saveData || /^(slow-)?2g$/.test(connection.effectiveType || ''))) {
     return
   }
+
+  routePrefetchEnabled = true
 
   // 触屏设备没有 hover 阶段，上一页只能在页面加载后就预热
   prefetchPrevPager = window.matchMedia?.('(hover: none)').matches ?? false

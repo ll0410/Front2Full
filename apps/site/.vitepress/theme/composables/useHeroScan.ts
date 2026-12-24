@@ -12,8 +12,15 @@ export const HERO_SCAN_PULSE_MS = 300
 export const HERO_SCAN_MAX_DELAY_MS = HERO_SCAN_FIRST_DELAY_MS + 6 * HERO_SCAN_STEP_MS
 // 波前到达立方体底部时把手洗传导给背景小方块：下方区域开始作色并向外扩散
 export const HERO_SCAN_HANDOFF_MS = HERO_SCAN_MAX_DELAY_MS
-// 移除 is-scanning 类名的时刻（需大于 最大延迟 + 单格脉冲时长）
+// 初始扫描移除 is-scanning 类名的时刻（需大于 最大延迟 + 单格脉冲时长）
 export const HERO_SCAN_CLEANUP_MS = 1500
+
+// 点击重播扫描的结束时刻：以被点击格为原点、前置延迟归零，3×3×3 网格内最远格的
+// 曼哈顿距离为 3 + |x| + |y| + |z|（0~6），最后一格脉冲结束即扫描实际结束，
+// 不能用初始扫描的 HERO_SCAN_CLEANUP_MS 兜底，否则中间会空等一段再跳转
+export function heroScanReplayMs(x: number, y: number, z: number) {
+  return (3 + Math.abs(x) + Math.abs(y) + Math.abs(z)) * HERO_SCAN_STEP_MS + HERO_SCAN_PULSE_MS
+}
 
 // 背景作色波前的几何与速度参数：着色器与导航出现时机共用，改一处两边保持同步
 export const HERO_REVEAL_SPEED = 0.9
