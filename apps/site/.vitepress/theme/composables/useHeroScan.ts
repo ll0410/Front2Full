@@ -37,6 +37,23 @@ export function heroRevealDistance(
   return Math.hypot(dx * HERO_REVEAL_X_WEIGHT, ry)
 }
 
+// 背景作色波前原点（UV，y 轴向上）：默认取第一屏底部中点，
+// HeroBackground 按立方体真实位置测得后经 setHeroRevealOrigin 写入，
+// 供需要与波前到达时刻对齐的动画（tagline 首字母故障作色）共用同一套几何
+const revealOrigin = { x: 0.5, y: 0.22 }
+let revealOriginReady = false
+
+export function setHeroRevealOrigin(x: number, y: number) {
+  revealOrigin.x = x
+  revealOrigin.y = y
+  revealOriginReady = true
+}
+
+/** 波前几何是否已由 HeroBackground 按真实立方体位置测量过 */
+export function isHeroRevealOriginReady() {
+  return revealOriginReady
+}
+
 // 背景开始作色的时刻（performance.now 时间轴）；0 表示当前页面没有立方体扫描信号
 let handoffAt = 0
 
@@ -76,9 +93,22 @@ export function extendHeroScanDone(at: number) {
   if (at > scanDoneAt) scheduleScanDone(at)
 }
 
+/**
+ * 背景波前到达屏幕某个 UV 点的绝对时刻（performance.now 时间轴）。
+ * 与片元着色器共用 heroRevealDistance（忽略每格随机抖动）；没有扫描信号时返回 0。
+ */
+export function getHeroRevealArrivalAt(targetUvX: number, targetUvY: number, aspect: number) {
+  if (!handoffAt) return 0
+  const distance = heroRevealDistance(revealOrigin, targetUvX, targetUvY, aspect)
+  return handoffAt + (distance / HERO_REVEAL_SPEED) * 1000
+}
+
 export function clearHeroScanHandoff() {
   handoffAt = 0
   scanDoneAt = 0
+  revealOrigin.x = 0.5
+  revealOrigin.y = 0.22
+  revealOriginReady = false
   if (scanDoneTimer) {
     window.clearTimeout(scanDoneTimer)
     scanDoneTimer = 0

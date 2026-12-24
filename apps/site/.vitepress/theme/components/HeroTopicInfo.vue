@@ -18,9 +18,14 @@
  *
  * 状态来源是 useHeroPreview 单例总线，本组件不关心立方体与映射规则，只负责渲染。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useData } from 'vitepress'
 import { useHeroPreview } from '../composables/useHeroPreview'
+import {
+  getHeroRevealArrivalAt,
+  getHeroScanHandoffAt,
+  isHeroRevealOriginReady
+} from '../composables/useHeroScan'
 import {
   navMusicPlaying,
   navMusicStarting,
@@ -86,6 +91,77 @@ const taglineParts = computed(() => {
 
 // 同一个专题的不同面之间移动时 key 不变，不会重播内部淡入淡出
 const topicKey = computed(() => activeTopic.value?.key ?? '')
+
+// tagline 首字母故障作色与背景波前对齐：CSS 默认把动画锁在 paused（0% 初始态），
+// 等波前按真实几何传导到 tagline 下沿中点时才给 tagline 加 .is-wave-play 切到 running。
+// 动画用 setTimeout 落到绝对到达时刻，不依赖异步全量 CSS 的加载时机或写死的 0.34s 延迟。
+const taglineEl = ref<HTMLElement | null>(null)
+const wavePlay = ref(false)
+let wavePlayed = false
+let waveMountedAt = 0
+let waveRaf = 0
+let waveTimer = 0
+
+function startWavePlay(delayMs: number) {
+  if (wavePlayed) return
+  wavePlayed = true
+  if (delayMs <= 0) {
+    wavePlay.value = true
+    return
+  }
+  waveTimer = window.setTimeout(() => {
+    waveTimer = 0
+    wavePlay.value = true
+  }, delayMs)
+}
+
+function scheduleWavePlay() {
+  if (wavePlayed) return
+  const now = performance.now()
+  const el = taglineEl.value
+  const host = document.querySelector<HTMLElement>('.hero-bg')
+  const handoffAt = getHeroScanHandoffAt()
+
+  if (el && host && handoffAt > 0 && isHeroRevealOriginReady()) {
+    const rect = el.getBoundingClientRect()
+    const hostRect = host.getBoundingClientRect()
+    if (rect.width > 0 && hostRect.width > 0 && hostRect.height > 0) {
+      // 目标点取文字下沿中点；UV 的 y 轴向上（与着色器 uRevealOrigin 一致）
+      const ux = (rect.left + rect.width / 2 - hostRect.left) / hostRect.width
+      const uy = 1 - (rect.bottom - hostRect.top) / hostRect.height
+      const arrivalAt = getHeroRevealArrivalAt(ux, uy, hostRect.width / hostRect.height)
+      if (arrivalAt > 0) {
+        startWavePlay(arrivalAt - now)
+        return
+      }
+    }
+  }
+
+  const elapsed = now - waveMountedAt
+  // 没有立方体扫描信号（兜底场景）时沿用原来的 0.34s 起步
+  if (handoffAt <= 0 && elapsed >= 150) {
+    startWavePlay(Math.max(0, 340 - elapsed))
+    return
+  }
+  // 有扫描信号但 1s 内仍取不到完整几何（异常布局）时直接开播，避免永远停在初始态
+  if (elapsed >= 1000) {
+    startWavePlay(0)
+    return
+  }
+  waveRaf = requestAnimationFrame(scheduleWavePlay)
+}
+
+onMounted(() => {
+  waveMountedAt = performance.now()
+  waveRaf = requestAnimationFrame(scheduleWavePlay)
+})
+
+onBeforeUnmount(() => {
+  if (waveRaf) cancelAnimationFrame(waveRaf)
+  waveRaf = 0
+  if (waveTimer) window.clearTimeout(waveTimer)
+  waveTimer = 0
+})
 </script>
 
 <template>
@@ -93,7 +169,7 @@ const topicKey = computed(() => activeTopic.value?.key ?? '')
     <div class="hero-info-layers">
       <!-- 默认态层：常驻挂载；tagline 在 DEV MANUAL 上方 -->
       <div class="hero-info hero-info--default">
-        <p class="tagline hero-info__default-tagline"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.word" class="f2f-tagline-word" :style="{ '--i': part.wordIndex }"><span class="f2f-tagline-initial" :data-char="part.initial"><span class="f2f-tagline-initial-reserve" aria-hidden="true">{{ part.initial }}</span>{{ part.initial }}</span><span class="f2f-tagline-rest">{{ part.rest }}</span></span><template v-else>{{ part.text }}</template></template></p>
+        <p ref="taglineEl" class="tagline hero-info__default-tagline" :class="{ 'is-wave-play': wavePlay }"><template v-for="(part, i) in taglineParts" :key="i"><span v-if="part.word" class="f2f-tagline-word" :style="{ '--i': part.wordIndex }"><span class="f2f-tagline-initial" :data-char="part.initial"><span class="f2f-tagline-initial-reserve" aria-hidden="true">{{ part.initial }}</span>{{ part.initial }}</span><span class="f2f-tagline-rest">{{ part.rest }}</span></span><template v-else>{{ part.text }}</template></template></p>
         <h1 class="heading">
           <span class="text hero-info__default-text"><span v-if="heroLetters.length" class="f2f-hero-letters"><template v-for="(letter, i) in heroLetters" :key="i"><span v-if="letter.index >= 0" class="f2f-letter" :style="{ '--i': letter.index }"><span class="f2f-letter__inner">{{ letter.ch }}</span></span><template v-else>{{ letter.ch }}</template></template></span><span v-if="heroVersion" class="f2f-hero-version" :class="{ 'is-music': musicActive }"><span class="f2f-ver" role="img" :aria-label="`版本号 ${heroVersion.label}`" :aria-hidden="musicActive ? 'true' : 'false'" @click="onVersionClick"><span v-for="(digit, i) in heroVersionDigits" :key="i" class="f2f-ver-digit" :data-digit="digit" :style="{ '--d': digit }"><span class="f2f-ver-digit__strip"><span v-for="n in VER_DIGITS" :key="n">{{ n }}</span><span>0</span></span></span></span><HeroMusicBars /></span></span>
         </h1>

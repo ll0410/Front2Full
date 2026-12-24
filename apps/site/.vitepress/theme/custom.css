@@ -1419,6 +1419,31 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   will-change: transform;
 }
 
+/* 整体轻推层：按下小方块时承载整块大立方体的轻微平移，方向和 cell 推入同为立方体本地坐标系，
+   所以与对应小方块的推入方向一致（--nx/--ny/--nz 由组件内联写入单位向量，位移 0.25w）。
+   必须独立于 .hero-cube__intro：intro 的 transform 被自转 rAF 每帧覆盖，过渡无法在它上面生效 */
+.hero-cube__nudge {
+  --nx: 0;
+  --ny: 0;
+  --nz: 0;
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  transform: translate3d(
+    calc(var(--nx) * var(--w) * 0.25),
+    calc(var(--ny) * var(--w) * 0.25),
+    calc(var(--nz) * var(--w) * 0.25)
+  );
+  /* 复位：0.3s 带回弹，与 .hero-cube__push 一致 */
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 按压中：0.3s 缓动轻推 */
+.hero-cube__nudge.is-nudged {
+  transition: transform 0.3s ease;
+}
+
 /* 每个网格位置的外壳：只做网格平移，不再承载自转动画。
    自身是平整盒子，不能拦截面的 hover */
 .hero-cube__cell {
@@ -1453,6 +1478,16 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 
 /* 推入中：0.3s 缓动推入 */
 .hero-cube__push.is-pushed {
+  transition: transform 0.3s ease;
+}
+
+/* 按压中：在 hover 推入 1 个身位的基础上再推入半个身位（共 1.5w）；释放后回落到 hover 态或回弹归位 */
+.hero-cube.is-pressed .hero-cube__push {
+  transform: translate3d(
+    calc(var(--px) * var(--w) * 1.5),
+    calc(var(--py) * var(--w) * 1.5),
+    calc(var(--pz) * var(--w) * 1.5)
+  );
   transition: transform 0.3s ease;
 }
 
@@ -1666,13 +1701,29 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* 仅负责上下边缘融进底色；中段底色拆到 ::after 一层，便于透明度平滑过渡 */
   background: linear-gradient(
     to bottom,
     var(--vp-c-bg) 0%,
-    var(--f2f-hero-fade) 30%,
-    var(--f2f-hero-fade) 78%,
+    transparent 30%,
+    transparent 78%,
     var(--vp-c-bg) 100%
   );
+}
+
+/* 中段底色：默认 60% 不透明，扫描过程中隐藏（让方块与亮带保持最高亮度），
+   扫描结束后用 opacity 过渡恢复，避免直接切换渐变颜色导致饱和度瞬间跳变 */
+.hero-bg__fade::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--f2f-hero-fade);
+  opacity: 1;
+  transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hero-bg.is-scanning .hero-bg__fade::after {
+  opacity: 0;
 }
 
 /* 第一屏改为上下布局：文案居中在上、3D 立方体居中在下，整体在首屏内垂直居中。
@@ -2116,9 +2167,12 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
    左右抖动 / 闪缩 + 颜色闪烁过渡到主题色；首字母向右弹时，单词其余字母被整体往右
    推动相同距离再复位。动画结束后只有首字母保留主题色并加粗
    （品牌青柠，浅色自动压深保证可读），整词其余文字始终为默认色与常规字重。
-   动画用 both 让延迟前（backwards）停在 0% 的默认色，结束后（forwards）停在终态。 */
+   动画用 both 让延迟前（backwards）停在 0% 的默认色，结束后（forwards）停在终态。
+   动画默认暂停在 0% 初始态，等背景小方块波前传导到 tagline 下沿时由 HeroTopicInfo
+   给 <p> 加 .is-wave-play 切到 running，首词立刻开播，后续词按 --i 每 0.2s 依次错峰。 */
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word {
-  --f2f-tagline-initial-delay: calc(0.34s + var(--i, 0) * 0.2s);
+  --f2f-tagline-initial-delay: calc(var(--i, 0) * 0.2s);
+  --f2f-tagline-play: paused;
   /* 配色只保留两种：主题青柠 + 文字默认色（偏位主色层 / 默认色重影层）；
      故障期把默认色向白色提亮一档，让重影更清晰（不做发光，只保留硬边错位） */
   --f2f-tagline-default-bright: color-mix(in srgb, var(--vp-c-text-2) 60%, #ffffff);
@@ -2127,6 +2181,10 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
     0.1em 0 0 var(--f2f-tagline-default-bright);
   /* 首字母为 inline-block，整词不折行，避免窄屏断成「F / rontend」 */
   white-space: nowrap;
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline.is-wave-play .f2f-tagline-word {
+  --f2f-tagline-play: running;
 }
 
 /* 首字母：故障作色动画直接作用其上；基态即终态（主题色 + 700 字重）。
@@ -2141,6 +2199,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   transform-origin: center;
   will-change: transform;
   animation: f2f-tagline-initial-glitch 0.3s linear var(--f2f-tagline-initial-delay) both;
+  animation-play-state: var(--f2f-tagline-play, paused);
 }
 
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial-reserve {
@@ -2159,6 +2218,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   transform-origin: left center;
   will-change: transform;
   animation: f2f-tagline-rest-push 0.3s linear var(--f2f-tagline-initial-delay) both;
+  animation-play-state: var(--f2f-tagline-play, paused);
 }
 
 @keyframes f2f-tagline-rest-push {
@@ -2199,6 +2259,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
    82% → 100% 回摆复位到 0。时长单独拉长到 0.72s 让回弹与撞 T 看得清 */
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word:last-of-type .f2f-tagline-rest {
   animation: f2f-tagline-rest-push-last 0.72s linear var(--f2f-tagline-initial-delay) both;
+  animation-play-state: var(--f2f-tagline-play, paused);
 }
 
 @keyframes f2f-tagline-rest-push-last {
@@ -2239,6 +2300,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   text-shadow: none;
   will-change: transform, clip-path, opacity;
   animation: f2f-tagline-initial-rgb 0.3s linear var(--f2f-tagline-initial-delay) both;
+  animation-play-state: var(--f2f-tagline-play, paused);
 }
 
 #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial::before {
@@ -2389,8 +2451,107 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
    结束后（forwards）停在 to 的可见终态，prefers-reduced-motion 关闭动画时直接显示终态。
    起始透明度必须是可见值（原 0 会让 LCP 推迟，原因见 from 内注释） */
 #VPContent .VPHero .hero-info .hero-info__default-tagline {
+  position: relative;
   will-change: transform, opacity;
   animation: f2f-tagline-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+/* 背景小方块波前到达文字下沿时，下方扫描光从文字底部反射到字的边沿上：
+   HeroTopicInfo 在波前到达 tagline 下沿中点时给 <p> 加 .is-wave-play，同时触发
+   .f2f-tagline-echo（与实际文字完全同构的 aria-hidden 副本，共享字体 / 行盒 / 首字母故障与
+   推弹动画，因此逐字位移、斜切、字重变化完全同步）作为边缘受光层：
+   - 外层 .f2f-tagline-echo 用 to top 的垂直渐变遮罩只保留字的下半截，颜色换成青柠 + 柔光，
+     形成光从文字底部打到字边沿的受光感；
+   - 内层 .f2f-tagline-echo__inner 用左右渐隐的水平遮罩，mask-size 从中心 4% 向两侧
+     铺开到 100% 再淡出，跟随底部扫描光从中心向两侧扩散的移动；
+   两层都不占布局、不拦截指针与选区，减弱动态时隐藏。 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo {
+  position: absolute;
+  inset: 0;
+  color: var(--f2f-brand-vivid);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 8%,
+    #000 18%,
+    #000 26%,
+    rgba(0, 0, 0, 0.5) 38%,
+    transparent 54%
+  );
+  mask-image: linear-gradient(
+    to top,
+    transparent 0%,
+    rgba(0, 0, 0, 0.45) 8%,
+    #000 18%,
+    #000 26%,
+    rgba(0, 0, 0, 0.5) 38%,
+    transparent 54%
+  );
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-word {
+  text-shadow: 0 0.04em 0.32em color-mix(in srgb, var(--f2f-brand-vivid) 55%, transparent);
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-initial {
+  color: var(--f2f-brand-vivid) !important;
+  text-shadow: 0 0.04em 0.32em color-mix(in srgb, var(--f2f-brand-vivid) 65%, transparent) !important;
+}
+
+/* 副本只负责边缘受光，不重复绘制首字母的两个故障重影伪元素 */
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-initial::before,
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-initial::after {
+  content: none;
+  animation: none;
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo__inner {
+  display: block;
+  white-space: pre-wrap;
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 4% 100%;
+  mask-size: 4% 100%;
+}
+
+#VPContent .VPHero .hero-info .hero-info__default-tagline.is-wave-play .f2f-tagline-echo__inner {
+  animation: f2f-tagline-edge-sweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes f2f-tagline-edge-sweep {
+  0% {
+    opacity: 0;
+    -webkit-mask-size: 4% 100%;
+    mask-size: 4% 100%;
+  }
+  12% {
+    opacity: 1;
+    -webkit-mask-size: 36% 100%;
+    mask-size: 36% 100%;
+  }
+  46% {
+    opacity: 1;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+  70% {
+    opacity: 0.55;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+  100% {
+    opacity: 0;
+    -webkit-mask-size: 104% 100%;
+    mask-size: 104% 100%;
+  }
 }
 
 @keyframes f2f-tagline-rise {
@@ -2415,6 +2576,15 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
     transform: none;
     opacity: 1;
     will-change: auto;
+  }
+
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo {
+    display: none;
+  }
+
+  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo__inner {
+    animation: none;
+    opacity: 0;
   }
 
   #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial {

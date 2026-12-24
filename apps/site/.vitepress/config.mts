@@ -14,6 +14,20 @@ import { optimizeHomeShell } from './utils/optimizeHomeShell'
 // - GitHub Pages（项目页镜像，ll0410.github.io/Front2Full/）在 workflow 注入 SITE_BASE=/Front2Full/
 const base = process.env.SITE_BASE ?? '/'
 
+// 深色主题首帧保护：在主题 CSS / VitePress 自带脚本生效前同步深色类并给 <html> 上底色，
+// 避免深色主题刷新时浏览器先用默认白色画布绘制一帧（FOUC 白闪）。
+// 判定逻辑与 VitePress 的 check-dark-mode 一致：读 localStorage，默认 dark，auto 时看系统偏好。
+const EARLY_THEME_SCRIPT = `(() => {
+  let dark = true
+  try {
+    const preference = localStorage.getItem('vitepress-theme-appearance') || 'dark'
+    dark = preference === 'dark' || (preference === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  } catch (_) {}
+  if (dark) document.documentElement.classList.add('dark')
+})()`
+const EARLY_THEME_STYLE =
+  'html{background:#f5f6f2;color-scheme:light}html.dark{background:#111214;color-scheme:dark}'
+
 // 组件库实践项目的源码入口，供 Markdown 中的 <Button /> 等示例直接渲染。
 const componentsEntry = fileURLToPath(
   new URL('../../../practices/vue-component-library/packages/components/src/index.ts', import.meta.url)
@@ -114,7 +128,35 @@ export default defineConfig({
         '@vcl/components': componentsEntry
       }
     },
-    plugins: [localSearchAsyncPlugin()]
+    plugins: [
+      localSearchAsyncPlugin(),
+      // dev 下 VitePress 返回的是只含 #app 的空壳 HTML，head 配置不会写进去；
+      // 通过 serve 阶段的 transformIndexHtml 把主题脚本/底色提前注入空壳的 <head> 开头，
+      // 保证开发模式深色主题刷新也不白闪（生产走下方 head 配置，不会重复注入）
+      {
+        name: 'f2f-early-theme-bg',
+        apply: 'serve',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html) {
+            return {
+              html,
+              // 必须先 script 后 style：先把 html.dark / html.light 定下来再应用底色样式，
+              // 否则 style 里的浅色规则会先出现一帧（Safari 增量绘制时会闪白）
+              tags: [
+                {
+                  tag: 'meta',
+                  attrs: { name: 'color-scheme', content: 'dark' },
+                  injectTo: 'head-prepend'
+                },
+                { tag: 'script', attrs: {}, children: EARLY_THEME_SCRIPT, injectTo: 'head-prepend' },
+                { tag: 'style', attrs: {}, children: EARLY_THEME_STYLE, injectTo: 'head-prepend' }
+              ]
+            }
+          }
+        }
+      }
+    ]
   },
   cleanUrls: true,
   // Vite 专题教程里的示例地址指向本地 demo 服务（http://localhost:xxxx），构建时无需校验
@@ -169,6 +211,11 @@ export default defineConfig({
   // 默认深色主题；用户手动切换后由 VitePress 写入 localStorage，之后以用户偏好为准
   appearance: 'dark',
   head: [
+    // 首帧底色保护（生产）：见文件顶部的 EARLY_THEME_SCRIPT / EARLY_THEME_STYLE；
+    // meta color-scheme 让浏览器在解析 CSS/脚本之前就把根画布默认底色设为深色
+    ['meta', { name: 'color-scheme', content: 'dark' }],
+    ['script', {}, EARLY_THEME_SCRIPT],
+    ['style', {}, EARLY_THEME_STYLE],
     // 首屏（JS 未执行前）按系统偏好给一版正确颜色，避免独立窗口标题栏闪一下
     ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f5f6f2' }],
     ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#111214' }],

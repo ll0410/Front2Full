@@ -104,10 +104,11 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   )
 }
 
-// tagline 首字母的故障 / 推弹动画最早 0.34s 后启动，首帧完全不依赖；留在内联关键 CSS
-// 只会增加关键路径字节，因此规则声明与 @keyframes 一并从内联 CSS 中剔除，等异步全量
-// CSS 应用后再按原延迟播放。注意不能剔除 f2f-letter-rise / f2f-tagline-rise：字母基态
-// 是隐藏位移，缺动画定义会一直不可见；tagline 起始态参与首帧 LCP 候选。
+// tagline 首字母的故障 / 推弹动画要等背景波前传导到 tagline 下沿才由 JS 切为 running
+// （远晚于首帧），首帧完全不依赖；留在内联关键 CSS 只会增加关键路径字节，因此规则声明与
+// @keyframes 一并从内联 CSS 中剔除，等异步全量 CSS 应用后再按波前到达时序播放。注意不能
+// 剔除 f2f-letter-rise / f2f-tagline-rise：字母基态是隐藏位移，缺动画定义会一直不可见；
+// tagline 起始态参与首帧 LCP 候选。
 const DEFERRED_TAGLINE_ANIMATIONS = [
   'f2f-tagline-initial-glitch',
   'f2f-tagline-initial-rgb',

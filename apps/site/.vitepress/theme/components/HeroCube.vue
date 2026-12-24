@@ -24,7 +24,8 @@ import {
  * 面只做局部朝向与推入位移，这样面的 transform 不被动画占用，才能用 transition 做推入/回位。
  *
  * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进 `.hero-cube__intro` 的整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 4 倍峰值速度 0.6s、再用 0.6s 线性减速回到常速（总时长 1.2s）；上下浮动 1.5s 一个周期、振幅 ±12px；
- * 点击小方块：推入的小方块回位，同时重播初始化时的扫描效果，扫描结束后跳转到该面映射的专题文章。
+ * 悬停命中后按下小方块：已推入的线再向推入方向多推半个身位（共 1.5w），整块大立方体同步朝该方向轻推（.hero-cube__nudge，0.25w）；
+ * 点击释放：小方块与大立方体回弹归位，重播扫描改为从被点击的方块出发向四周扩散，扫描结束后跳转到该面映射的专题文章。
  */
 
 // 立方体的 6 个面：上下两片用 --fz 区分，四个侧面用 --rx/--ry 旋转后平移补齐
@@ -56,7 +57,6 @@ const cells = computed(() => {
     x: string
     y: string
     z: string
-    scanDelay: string
     faces: Array<{ key: string; orient: string; style: Record<string, string> }>
   }> = []
 
@@ -69,10 +69,6 @@ const cells = computed(() => {
           x: String(x),
           y: String(y),
           z: String(z),
-          // 初始扫描点亮：斜切波前沿 (1,1,1) 扫过网格，按 s=x+y+z（-3..3）错峰，
-          // 经过网格中心（s=0）约 595ms，两端各约 280 / 910ms；
-          // 时间参数与背景小方块传导共用 useHeroScan 常量，改节奏要两处一起生效
-          scanDelay: `${HERO_SCAN_FIRST_DELAY_MS + (x + y + z + 3) * HERO_SCAN_STEP_MS}ms`,
           faces: FACES.map((face, index) => ({
             key: `${id}#${index}`,
             orient: face.orient,
@@ -91,6 +87,19 @@ const cells = computed(() => {
 
   return list
 })
+
+// 扫描波前原点（网格坐标）与前置延迟：
+// 初始扫描从 (-1,-1,-1) 出发，按曼哈顿距离错峰，等价于沿 (1,1,1) 斜切波前扫过网格
+// （延迟 = 前置延迟 + 距离 × 步长，两端 280 / 910ms，经过中心约 595ms；常量与背景传导共用）；
+// 点击重播时原点改为被点击的方块、前置延迟归零，波前从该格立即亮起并向四周扩散
+const scanOrigin = ref<[number, number, number]>([-1, -1, -1])
+const scanFirstDelay = ref(HERO_SCAN_FIRST_DELAY_MS)
+
+function scanDelayOf(x: string, y: string, z: string) {
+  const [ox, oy, oz] = scanOrigin.value
+  const distance = Math.abs(Number(x) - ox) + Math.abs(Number(y) - oy) + Math.abs(Number(z) - oz)
+  return `${scanFirstDelay.value + distance * HERO_SCAN_STEP_MS}ms`
+}
 
 /**
  * 推入是「整条线一起走」：悬停方块沿推入方向若有相邻方块，相邻方块也要一起推，
@@ -121,12 +130,24 @@ const active = ref<{ cell: string; face: number } | null>(null)
 
 const activeKey = computed(() => (active.value ? `${active.value.cell}#${active.value.face}` : ''))
 
+// 按压态：hover 命中方块后按下鼠标，已推入的线再多推半个身位，整块大立方体也朝推入方向轻推；
+// 松开、指针离开立方体范围或窗口失焦时撤销，按过渡平滑回到 hover 态 / 归位
+const pressed = ref(false)
+
+// 大立方体轻推方向：与当前悬停面的推入方向一致（立方体本地坐标系）
+const nudgeStyle = computed(() => {
+  if (!pressed.value || !active.value) return null
+  const [nx, ny, nz] = PUSH[active.value.face]
+  return { '--nx': String(nx), '--ny': String(ny), '--nz': String(nz) }
+})
+
 // 把当前悬停面同步给左侧 Hero 文案联动总线（HeroTopicInfo 消费）。
 // 所有清空路径（移出圆区、window pointermove 兜底、点击回位、跨断点、卸载）都只改 active，
 // 这一个 watch 是唯一对外出口，避免在各个事件处理函数里分别埋点导致漏同步。
 const { setActiveFace, clearHeroPreview } = useHeroPreview()
 
 watch(active, (value) => {
+  if (!value) pressed.value = false
   setActiveFace(value ? `${value.cell}#${value.face}` : null)
 })
 
@@ -414,10 +435,31 @@ function playDing() {
   })
 }
 
+// 按下时记录的命中面 key：按压会让整块立方体轻推、命中几何跟着偏移，释放时 click 的 target
+// 可能已不是按下的那个面（或退化为公共祖先），跳转与扫描原点必须以按下时的面为准
+let pressedKey = ''
+
+// 按下命中面（仅桌面 hover 态）：进入按压态，额外推入半个身位并轻推整块大立方体
+function onPointerDown(event: PointerEvent) {
+  if (event.button !== 0) return
+  const faceEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
+  pressedKey = faceEl?.dataset.key ?? ''
+  if (scanning.value || !desktopMql?.matches) return
+  if (!active.value) return
+  pressed.value = true
+}
+
+// 松开 / 取消按压：大小方块开始回弹归位（点击的扫描与跳转仍由 click 处理）
+function releasePress() {
+  pressed.value = false
+}
+
 // 用 pointermove 而非 mouseover：自转与推入会让面片从静止指针下滑过，mouseover 会连环触发推入
 function onPointerMove(event: PointerEvent) {
   // 扫描动画（初始或点击后重播）未结束前立方体不可交互：不响应悬停推入 / 高亮 / 音效 / 文案联动
   if (scanning.value) return
+  // 按压期间锁定悬停面：推入与整块轻推会移动面片，不能让 active 在按压中途切到相邻面
+  if (pressed.value) return
   // 立方体在窄屏也会显示并自转，但触屏没有真实 hover：悬停推入与文案联动仍只在桌面视口生效
   if (!desktopMql?.matches) return
   const face = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
@@ -450,6 +492,7 @@ function onWindowPointerMove(event: PointerEvent) {
 // 指针离开视口：复位倾斜并恢复旋转与浮动
 function onDocumentMouseLeave() {
   resetTilt()
+  releasePress()
   lastPointer = null
   syncHoverPause(-1, -1)
 }
@@ -469,20 +512,27 @@ function unlockAudio() {
   if (audioCtx.state === 'suspended') void audioCtx.resume()
 }
 
-// 点击小方块：先让推入的小方块回到原位（清空 active 走回弹过渡），重播初始化扫描效果，
-// 扫描结束后跳转到该面映射的专题文章
+// 点击释放小方块：小方块与大立方体回弹归位（清空 pressed / active 走回弹过渡），
+// 重播扫描改为从被点击的方块出发向四周扩散，扫描结束后跳转到该面映射的专题文章
 const router = useRouter()
 
 function onCubeClick(event: MouseEvent) {
   if (scanning.value) return
   const faceEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
-  const key = faceEl?.dataset.key
+  // 优先取按下时记录的面：整块轻推后 click 的 target 可能已经换面或落到公共祖先
+  const key = pressedKey || faceEl?.dataset.key
+  pressedKey = ''
   if (!key) return
 
   const topic = resolveHeroFaceTopic(key)
   if (!topic) return
 
+  pressed.value = false
   active.value = null
+  // 扫描波前原点改为被点击的方块（key 形如 "x,y,z#面索引"），前置延迟归零立即点亮该格
+  const [cx, cy, cz] = key.split('#')[0].split(',').map(Number)
+  scanOrigin.value = [cx, cy, cz]
+  scanFirstDelay.value = 0
   startScan(() => {
     if (topic.externalUrl) {
       window.open(topic.externalUrl, '_blank', 'noopener,noreferrer')
@@ -500,6 +550,9 @@ onMounted(() => {
   markHeroScanHandoff()
   startScan()
   window.addEventListener('pointermove', onWindowPointerMove)
+  window.addEventListener('pointerup', releasePress)
+  window.addEventListener('pointercancel', releasePress)
+  window.addEventListener('blur', releasePress)
   document.addEventListener('mouseleave', onDocumentMouseLeave)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
@@ -515,6 +568,9 @@ onBeforeUnmount(() => {
   clearHeroScanHandoff()
   stopSpin()
   window.removeEventListener('pointermove', onWindowPointerMove)
+  window.removeEventListener('pointerup', releasePress)
+  window.removeEventListener('pointercancel', releasePress)
+  window.removeEventListener('blur', releasePress)
   document.removeEventListener('mouseleave', onDocumentMouseLeave)
   window.removeEventListener('pointerdown', unlockAudio)
   window.removeEventListener('keydown', unlockAudio)
@@ -537,50 +593,60 @@ onBeforeUnmount(() => {
     v-if="ready"
     ref="rootEl"
     class="hero-cube"
-    :class="{ 'is-scanning': scanning }"
+    :class="{ 'is-scanning': scanning, 'is-pressed': pressed }"
+    @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerleave="onPointerLeave"
     @click="onCubeClick"
   >
     <div class="hero-cube__tilt">
       <div ref="spinEl" class="hero-cube__intro">
-        <div
-          v-for="cell in cells"
-          :key="cell.id"
-          class="hero-cube__cell"
-          :class="{ 'is-read': readCellIds.has(cell.id) }"
-          aria-hidden="true"
-          :style="{ '--x': cell.x, '--y': cell.y, '--z': cell.z, '--scan-delay': cell.scanDelay }"
-        >
+        <!-- 整体轻推层：按下小方块时整块大立方体朝推入方向轻推；独立于 intro 才能用 CSS 过渡，
+             不与应用每帧写入的 intro transform 互相覆盖 -->
+        <div class="hero-cube__nudge" :class="{ 'is-nudged': pressed }" :style="nudgeStyle">
           <div
-            class="hero-cube__push"
-            :class="{ 'is-pushed': cellPush.has(cell.id) }"
-            :style="pushStyleOf(cell.id)"
+            v-for="cell in cells"
+            :key="cell.id"
+            class="hero-cube__cell"
+            :class="{ 'is-read': readCellIds.has(cell.id) }"
+            aria-hidden="true"
+            :style="{
+              '--x': cell.x,
+              '--y': cell.y,
+              '--z': cell.z,
+              '--scan-delay': scanDelayOf(cell.x, cell.y, cell.z)
+            }"
           >
             <div
+              class="hero-cube__push"
+              :class="{ 'is-pushed': cellPush.has(cell.id) }"
+              :style="pushStyleOf(cell.id)"
+            >
+              <div
+                v-for="face in cell.faces"
+                :key="`visual-${face.key}`"
+                class="hero-cube__cube hero-cube__cube--visual"
+                :class="[`hero-cube__cube--${face.orient}`, { 'is-hot': active?.cell === cell.id }]"
+                :style="face.style"
+                :data-key="face.key"
+                aria-hidden="true"
+              />
+            </div>
+            <!--
+              命中层：与视觉面同朝向、同基准网格位置的 6 个透明面，但放在 .hero-cube__push 之外，
+              推入 / 回位的 translate3d 只移动视觉层，命中几何始终停在未推入的基准位置。
+              否则推入把被悬停的面从指针下抽走后，同一指针点会命中相邻面，active 在两个面之间
+              高频交替，两条推入线反复推入 / 回弹（表现为小方块抖动）。data-key 仍由命中面承载，
+              onPointerMove / onCubeClick 的 .hero-cube__cube 委托无需改动。
+            -->
+            <div
               v-for="face in cell.faces"
-              :key="`visual-${face.key}`"
-              class="hero-cube__cube hero-cube__cube--visual"
-              :class="[`hero-cube__cube--${face.orient}`, { 'is-hot': active?.cell === cell.id }]"
+              :key="`hit-${face.key}`"
+              class="hero-cube__cube hero-cube__cube--hit"
               :style="face.style"
               :data-key="face.key"
-              aria-hidden="true"
             />
           </div>
-          <!--
-            命中层：与视觉面同朝向、同基准网格位置的 6 个透明面，但放在 .hero-cube__push 之外，
-            推入 / 回位的 translate3d 只移动视觉层，命中几何始终停在未推入的基准位置。
-            否则推入把被悬停的面从指针下抽走后，同一指针点会命中相邻面，active 在两个面之间
-            高频交替，两条推入线反复推入 / 回弹（表现为小方块抖动）。data-key 仍由命中面承载，
-            onPointerMove / onCubeClick 的 .hero-cube__cube 委托无需改动。
-          -->
-          <div
-            v-for="face in cell.faces"
-            :key="`hit-${face.key}`"
-            class="hero-cube__cube hero-cube__cube--hit"
-            :style="face.style"
-            :data-key="face.key"
-          />
         </div>
       </div>
     </div>

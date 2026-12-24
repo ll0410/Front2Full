@@ -21,7 +21,9 @@ import {
   HERO_REVEAL_X_WEIGHT,
   extendHeroScanDone,
   getHeroScanHandoffAt,
-  heroRevealDistance
+  heroRevealDistance,
+  heroScanDone,
+  setHeroRevealOrigin
 } from '../composables/useHeroScan'
 
 const { isDark } = useData()
@@ -61,6 +63,7 @@ uniform vec2 uMouse;
 uniform vec2 uClearCenter;
 uniform vec2 uClearScale;
 uniform float uClearSeed;
+// 遮罩淡入进度：0 = 不遮罩（默认 / 扫描过程中），1 = 完整遮罩（扫描结束后淡入）
 uniform float uClearActive;
 
 // 初始扫描传导：波前原点（UV，y 轴向上）与已开始时间（秒；<0 未开始，取很大值表示已全部完成）
@@ -187,8 +190,9 @@ void main() {
   }
 
   // 3D 立方体周围挖空：按方向取多层噪声调制边界半径，形成每次刷新都不同的不规则轮廓；
-  // 轮廓内完全隐藏方块，边缘过渡带按 blockId 随机取舍，呈现自然的稀疏过渡而非硬边
-  if (uClearActive > 0.5) {
+  // 轮廓内完全隐藏方块，边缘过渡带按 blockId 随机取舍，呈现自然的稀疏过渡而非硬边。
+  // uClearActive 作为淡入进度：0 时完全不清除，1 时恢复完整遮罩，中间按随机阈值逐格消失
+  if (uClearActive > 0.001) {
     vec2 cp = (blockCenter - uClearCenter) / max(uClearScale, vec2(0.0001));
     float cd = length(cp);
     vec2 cd3 = cp / max(cd, 0.0001);
@@ -200,11 +204,21 @@ void main() {
     float cEdge = clamp(0.98 + 0.32 * cn1 + 0.13 * cn2 + 0.05 * cn3, 0.82, 1.34);
     float cReveal = smoothstep(cEdge - 0.07, cEdge + 0.10, cd);
     float cSpot = random(blockId + vec2(91.7, 37.3));
-    if (cSpot > cReveal) {
+    float clearThreshold = mix(1.0, cReveal, uClearActive);
+    if (cSpot > clearThreshold) {
       gl_FragColor = vec4(uBg, 1.0);
       return;
     }
   }
+
+  // 波前亮带配色：保持青柠色相不变——先把最亮通道拉到 1 提亮（不整体加白，避免去饱和发灰），
+  // 再围绕亮度把饱和度放大 1.25 倍（提高彩度，避免乘系数后红绿同时顶满偏黄/发白），
+  // 最后向白场小幅提亮 0.18，模拟 3D 立方体格子被 hover 点亮时的发光感（幅度过大会再次发灰）
+  float accentMax = max(uAccent.r, max(uAccent.g, uAccent.b));
+  vec3 sweepBase = uAccent / max(accentMax, 0.0001);
+  float sweepLuma = dot(sweepBase, vec3(0.2126, 0.7152, 0.0722));
+  vec3 sweepColor = clamp(mix(vec3(sweepLuma), sweepBase, 1.25), 0.0, 1.0);
+  sweepColor = mix(sweepColor, vec3(1.0), 0.18);
 
   vec3 color;
   if (lit) {
@@ -218,12 +232,12 @@ void main() {
       color = mix(color, other, mouseFactor);
     }
 
-    // 波前刚扫过的格子先淡入并亮成强调色（高亮前沿），随后回落为正常流体配色
-    color = mix(color, uAccent, flash * 0.85);
+    // 波前刚扫过的格子先淡入并亮成提亮后的强调色（高亮前沿），随后回落为正常流体配色
+    color = mix(color, sweepColor, flash);
     color = mix(uBg, color, appear);
   } else {
-    // 波前强制作色的格子统一用强调色，随前沿离去淡出
-    color = mix(uBg, uAccent, appear * flash);
+    // 波前强制作色的格子统一用提亮后的强调色，随前沿离去淡出
+    color = mix(uBg, sweepColor, appear * flash);
   }
 
   gl_FragColor = vec4(color, 1.0);
@@ -283,7 +297,10 @@ let uniforms: {
 const clearCenter = { x: 0.5, y: 0.5 }
 const clearScale = { x: 0, y: 0 }
 const clearSeed = Math.random() * 40 + 3
+// clearActive 表示遮罩几何是否有效（立方体可见）；遮罩本身的淡入进度由 clearFadeAt 单独计时
 let clearActive = 0
+const CLEAR_FADE_MS = 700
+let clearFadeAt = 0
 
 // 背景作色波前原点：默认取第一屏底部中点，取到立方体后改为立方体底部视觉边缘下方
 const revealOrigin = { x: 0.5, y: 0.22 }
@@ -516,6 +533,8 @@ function updateCubeMask() {
   const originPxY = cubeRect.top + cubeRect.height / 2 - hostRect.top + unit * 2.5
   revealOrigin.x = cx / hostRect.width
   revealOrigin.y = 1 - originPxY / hostRect.height
+  // 同步给消费方（tagline 首字母动画按同一原点计算波前到达时刻）
+  setHeroRevealOrigin(revealOrigin.x, revealOrigin.y)
 }
 
 function resize() {
@@ -549,7 +568,17 @@ function render() {
   gl.useProgram(program)
   gl.uniform1f(uniforms.time, elapsed)
   gl.uniform2f(uniforms.mouse, mouse.x, mouse.y)
-  gl.uniform1f(uniforms.clearActive, clearActive)
+
+  // 立方体周围遮罩默认不显示，等背景小方块扫描动画结束（heroScanDone）后再淡入
+  const now = performance.now()
+  if (!heroScanDone.value) {
+    clearFadeAt = 0
+  } else if (!clearFadeAt) {
+    clearFadeAt = now
+  }
+  const clearRaw = clearFadeAt ? Math.min((now - clearFadeAt) / CLEAR_FADE_MS, 1) : 0
+  const clearFade = clearRaw * clearRaw * (3 - 2 * clearRaw)
+  gl.uniform1f(uniforms.clearActive, clearActive * clearFade)
   gl.uniform2f(uniforms.clearCenter, clearCenter.x, clearCenter.y)
   gl.uniform2f(uniforms.clearScale, clearScale.x, clearScale.y)
   gl.uniform1f(uniforms.clearSeed, clearSeed)
@@ -558,7 +587,6 @@ function render() {
   // 传导计时：立方体扫描波前到达底部时（handoffAt）背景开始作色；
   // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白
   const handoffAt = getHeroScanHandoffAt()
-  const now = performance.now()
   if (handoffAt > 0) {
     const endAt = revealEndAt(handoffAt)
     if (endAt > 0) extendHeroScanDone(endAt)
@@ -626,6 +654,7 @@ onMounted(() => {
   }
 
   mountedAt = performance.now()
+  clearFadeAt = 0
   resize()
   applyThemeColors()
   render()
@@ -701,7 +730,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="hero-bg" aria-hidden="true">
+  <div class="hero-bg" :class="{ 'is-scanning': !heroScanDone }" aria-hidden="true">
     <canvas ref="canvasEl" class="hero-bg__canvas" />
     <div class="hero-bg__fade" />
   </div>
