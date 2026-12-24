@@ -99,15 +99,17 @@ float noise(vec2 p) {
 }
 
 float fbm(vec2 p) {
+  // 2 阶 FBM：保留流体云团的大轮廓与主要层次，噪声采样量比 3 阶减少 1/3，
+  // 状态 pass 每格约 12 次 noise（原 18 次），降低每帧 GPU 开销
   float value = 0.0;
-  float amplitude = 0.5;
+  float amplitude = 0.55;
   float frequency = 1.0;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 2; i++) {
     value += amplitude * noise(p * frequency);
     frequency *= 2.0;
     amplitude *= 0.5;
   }
-  return value * 0.5 + 0.5;
+  return value * 0.6 + 0.5;
 }
 
 float random(vec2 st) {
@@ -193,10 +195,10 @@ vec4 blockTarget(vec2 blockId) {
     vec2 cd3 = cp / max(cd, 0.0001);
     float cn1 = noise(vec2(cd3.x * 1.7 + uClearSeed, cd3.y * 1.7 - uClearSeed));
     float cn2 = noise(vec2(cd3.y * 3.6 - uClearSeed * 1.3, cd3.x * 3.6 + uClearSeed * 0.7));
-    float cn3 = noise(vec2(cd3.x * 7.5 + uClearSeed * 2.1, cd3.y * 7.5 + uClearSeed * 1.6));
     // 基础半径 0.98、下限 0.82：大于立方体最大磁吸倾斜时的包围盒归一化半径约 0.80
-    //（基准半径 4.4 / 4.5 格宽），保证主体区域被完整包住，同时给立方体下方留出作色区域
-    float cEdge = clamp(0.98 + 0.32 * cn1 + 0.13 * cn2 + 0.05 * cn3, 0.82, 1.34);
+    //（基准半径 4.4 / 4.5 格宽），保证主体区域被完整包住，同时给立方体下方留出作色区域。
+    // 只叠两层噪声调制轮廓，省掉第三层高频噪声
+    float cEdge = clamp(0.98 + 0.34 * cn1 + 0.14 * cn2, 0.82, 1.34);
     float cReveal = smoothstep(cEdge - 0.07, cEdge + 0.10, cd);
     float cSpot = random(blockId + vec2(91.7, 37.3));
     float clearThreshold = mix(1.0, cReveal, uClearActive);
@@ -428,17 +430,19 @@ let navRevealCache = { handoffAt: 0, width: 0, height: 0, navHeight: 0, value: 0
 const mouse = { x: 0.5, y: 0.5 }
 const mouseTarget = { x: 0.5, y: 0.5 }
 
+type ParallelCompileExt = { COMPLETION_STATUS_KHR: number }
+let parallelCompile: ParallelCompileExt | null = null
+let pendingPrograms: { state: WebGLProgram; render: WebGLProgram } | null = null
+let programsStatus: 'pending' | 'ready' | 'failed' = 'pending'
+let needsFirstRender = false
+
+// 只发起编译不做同步查询：状态查询改到 pollPrograms（支持 KHR_parallel_shader_compile 时非阻塞）
 function compile(type: number, source: string) {
   if (!gl) return null
   const shader = gl.createShader(type)
   if (!shader) return null
   gl.shaderSource(shader, source)
   gl.compileShader(shader)
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error('[HeroBackground] shader compile failed:', gl.getShaderInfoLog(shader))
-    gl.deleteShader(shader)
-    return null
-  }
   return shader
 }
 
@@ -464,11 +468,75 @@ function compileProgram(fsSource: string) {
   gl.linkProgram(prog)
   gl.deleteShader(vs)
   gl.deleteShader(fs)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    gl.deleteProgram(prog)
-    return null
-  }
   return prog
+}
+
+function programState(prog: WebGLProgram): 'pending' | 'ok' | 'failed' {
+  if (!gl) return 'failed'
+  if (parallelCompile && !gl.getProgramParameter(prog, parallelCompile.COMPLETION_STATUS_KHR)) {
+    return 'pending'
+  }
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.error('[HeroBackground] program link failed:', gl.getProgramInfoLog(prog))
+    return 'failed'
+  }
+  return 'ok'
+}
+
+function finalizePrograms() {
+  if (!gl || !pendingPrograms) return
+  stateProgram = pendingPrograms.state
+  renderProgram = pendingPrograms.render
+  pendingPrograms = null
+
+  stateUniforms = {
+    resolution: gl.getUniformLocation(stateProgram, 'uResolution'),
+    time: gl.getUniformLocation(stateProgram, 'uTime'),
+    dpr: gl.getUniformLocation(stateProgram, 'uDpr'),
+    accent: gl.getUniformLocation(stateProgram, 'uAccent'),
+    secondary: gl.getUniformLocation(stateProgram, 'uSecondary'),
+    mouse: gl.getUniformLocation(stateProgram, 'uMouse'),
+    clearCenter: gl.getUniformLocation(stateProgram, 'uClearCenter'),
+    clearScale: gl.getUniformLocation(stateProgram, 'uClearScale'),
+    clearSeed: gl.getUniformLocation(stateProgram, 'uClearSeed'),
+    clearActive: gl.getUniformLocation(stateProgram, 'uClearActive'),
+    revealOrigin: gl.getUniformLocation(stateProgram, 'uRevealOrigin'),
+    revealTime: gl.getUniformLocation(stateProgram, 'uRevealTime'),
+    state: gl.getUniformLocation(stateProgram, 'uState'),
+    gridSize: gl.getUniformLocation(stateProgram, 'uGridSize'),
+    fade: gl.getUniformLocation(stateProgram, 'uFade')
+  }
+  renderUniforms = {
+    dpr: gl.getUniformLocation(renderProgram, 'uDpr'),
+    bg: gl.getUniformLocation(renderProgram, 'uBg'),
+    state: gl.getUniformLocation(renderProgram, 'uState'),
+    gridSize: gl.getUniformLocation(renderProgram, 'uGridSize'),
+    resolution: gl.getUniformLocation(renderProgram, 'uResolution'),
+    mouse: gl.getUniformLocation(renderProgram, 'uMouse')
+  }
+
+  quadBuffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer)
+  // 覆盖整个裁剪空间的大三角形（比两个三角形少一次 draw 拼接）
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  statePosLoc = gl.getAttribLocation(stateProgram, 'aPos')
+  renderPosLoc = gl.getAttribLocation(renderProgram, 'aPos')
+  programsStatus = 'ready'
+}
+
+function pollPrograms() {
+  if (programsStatus !== 'pending' || !pendingPrograms || !gl) return
+  const state = programState(pendingPrograms.state)
+  const render = programState(pendingPrograms.render)
+  if (state === 'pending' || render === 'pending') return
+  if (state === 'failed' || render === 'failed') {
+    gl.deleteProgram(pendingPrograms.state)
+    gl.deleteProgram(pendingPrograms.render)
+    pendingPrograms = null
+    programsStatus = 'failed'
+    return
+  }
+  finalizePrograms()
 }
 
 function drawFullScreen(prog: WebGLProgram, posLoc: number) {
@@ -495,6 +563,8 @@ function setupGL() {
 
   if (!context) return false
   gl = context
+  // 支持并行编译时，shader 编译 / program 链接不再阻塞当前帧，由 tick 轮询完成后再开始渲染
+  parallelCompile = gl.getExtension('KHR_parallel_shader_compile') as ParallelCompileExt | null
 
   const stateProg = compileProgram(STATE_FRAGMENT_SHADER)
   const renderProg = compileProgram(RENDER_FRAGMENT_SHADER)
@@ -503,43 +573,10 @@ function setupGL() {
     if (renderProg) gl.deleteProgram(renderProg)
     return false
   }
-  stateProgram = stateProg
-  renderProgram = renderProg
-
-  stateUniforms = {
-    resolution: gl.getUniformLocation(stateProg, 'uResolution'),
-    time: gl.getUniformLocation(stateProg, 'uTime'),
-    dpr: gl.getUniformLocation(stateProg, 'uDpr'),
-    accent: gl.getUniformLocation(stateProg, 'uAccent'),
-    secondary: gl.getUniformLocation(stateProg, 'uSecondary'),
-    mouse: gl.getUniformLocation(stateProg, 'uMouse'),
-    clearCenter: gl.getUniformLocation(stateProg, 'uClearCenter'),
-    clearScale: gl.getUniformLocation(stateProg, 'uClearScale'),
-    clearSeed: gl.getUniformLocation(stateProg, 'uClearSeed'),
-    clearActive: gl.getUniformLocation(stateProg, 'uClearActive'),
-    revealOrigin: gl.getUniformLocation(stateProg, 'uRevealOrigin'),
-    revealTime: gl.getUniformLocation(stateProg, 'uRevealTime'),
-    state: gl.getUniformLocation(stateProg, 'uState'),
-    gridSize: gl.getUniformLocation(stateProg, 'uGridSize'),
-    fade: gl.getUniformLocation(stateProg, 'uFade')
-  }
-  renderUniforms = {
-    dpr: gl.getUniformLocation(renderProg, 'uDpr'),
-    bg: gl.getUniformLocation(renderProg, 'uBg'),
-    state: gl.getUniformLocation(renderProg, 'uState'),
-    gridSize: gl.getUniformLocation(renderProg, 'uGridSize'),
-    resolution: gl.getUniformLocation(renderProg, 'uResolution'),
-    mouse: gl.getUniformLocation(renderProg, 'uMouse')
-  }
-
-  quadBuffer = gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer)
-  // 覆盖整个裁剪空间的大三角形（比两个三角形少一次 draw 拼接）
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-  statePosLoc = gl.getAttribLocation(stateProg, 'aPos')
-  renderPosLoc = gl.getAttribLocation(renderProg, 'aPos')
-
-  return true
+  pendingPrograms = { state: stateProg, render: renderProg }
+  programsStatus = 'pending'
+  pollPrograms()
+  return programsStatus !== 'failed'
 }
 
 function applyThemeColors() {
@@ -663,6 +700,7 @@ function updateCubeMask() {
   const visible =
     cube && image && getComputedStyle(image).display !== 'none' && cubeRect && cubeRect.width > 0
 
+
   if (!visible || !cubeRect) {
     clearActive = 0
     return
@@ -736,7 +774,9 @@ function resize() {
   hostWidth = rect.width
   hostHeight = rect.height
   navHeight = document.querySelector<HTMLElement>('.VPNavBar')?.offsetHeight || 64
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  // 合成 pass 逐屏片元着色，DPR 上限收到 1.5（1440×900@2x 下片元数从 518 万降到 292 万）；
+  // 方块是 20px 网格 + 细描边，1.5 与 2 的观感差异很小但 GPU 压力显著下降
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
   const width = Math.max(1, Math.round(rect.width * dpr))
   const height = Math.max(1, Math.round(rect.height * dpr))
   if (canvas.width !== width || canvas.height !== height) {
@@ -789,7 +829,7 @@ function render(frameDt?: number) {
   // 传导计时：立方体扫描波前到达底部时（handoffAt）背景开始作色；
   // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白
   const handoffAt = getHeroScanHandoffAt()
-  if (handoffAt > 0) {
+  if (handoffAt > 0 && !heroScanDone.value) {
     const endAt = revealEndAt(handoffAt)
     if (endAt > 0) extendHeroScanDone(endAt)
   }
@@ -836,19 +876,49 @@ function shouldAnimate() {
   return intersecting && !document.hidden && Boolean(gl)
 }
 
+// 扫描 / 传导结束后的流体变化很慢，降到 30fps 渲染省 GPU；扫描期间保持 60fps
+let pendingDt = 0
+let lastRenderTs = 0
+
 function tick(ts: number) {
   raf = 0
   if (!gl) return
+  // 并行编译尚未完成：每帧轮询一次，完成前不渲染（不阻塞主线程）
+  if (programsStatus === 'pending') {
+    pollPrograms()
+    if (programsStatus === 'pending') {
+      if (shouldAnimate()) raf = requestAnimationFrame(tick)
+      return
+    }
+  }
+  if (programsStatus !== 'ready') {
+    revealNav()
+    return
+  }
+  if (needsFirstRender) {
+    needsFirstRender = false
+    resize()
+    applyThemeColors()
+  }
+  if (!lastTs) lastTs = ts
   const dt = Math.min(Math.max((ts - lastTs) / 1000, 0), 0.1)
   lastTs = ts
-  elapsed += dt
-  render(dt)
+  pendingDt += dt
+  const minInterval = heroScanDone.value ? 1000 / 30 : 0
+  if (ts - lastRenderTs >= minInterval - 1) {
+    lastRenderTs = ts
+    elapsed += pendingDt
+    render(pendingDt)
+    pendingDt = 0
+  }
   if (shouldAnimate()) raf = requestAnimationFrame(tick)
 }
 
 function start() {
   if (raf || !gl) return
   lastTs = performance.now()
+  lastRenderTs = 0
+  pendingDt = 0
   raf = requestAnimationFrame(tick)
 }
 
@@ -890,8 +960,13 @@ function initGLScene() {
   lastRenderAt = 0
   clearFadeAt = 0
   resize()
-  applyThemeColors()
-  render()
+  if (programsStatus === 'ready') {
+    applyThemeColors()
+    render()
+  } else if (programsStatus === 'pending') {
+    // 并行编译完成后由 tick 补首帧渲染
+    needsFirstRender = true
+  }
 
   // HeroBackground 先于 VPHero 挂载，等一帧让立方体完成布局后再补一次透明区定位
   maskRaf = requestAnimationFrame(() => {
@@ -967,6 +1042,10 @@ onBeforeUnmount(() => {
   if (gl) {
     if (stateProgram) gl.deleteProgram(stateProgram)
     if (renderProgram) gl.deleteProgram(renderProgram)
+    if (pendingPrograms) {
+      gl.deleteProgram(pendingPrograms.state)
+      gl.deleteProgram(pendingPrograms.render)
+    }
     if (quadBuffer) gl.deleteBuffer(quadBuffer)
     if (stateTextures) stateTextures.forEach((tex) => gl!.deleteTexture(tex))
     if (stateFbos) stateFbos.forEach((fbo) => gl!.deleteFramebuffer(fbo))
@@ -975,6 +1054,10 @@ onBeforeUnmount(() => {
   gl = null
   stateProgram = null
   renderProgram = null
+  pendingPrograms = null
+  parallelCompile = null
+  programsStatus = 'pending'
+  needsFirstRender = false
   quadBuffer = null
   stateUniforms = null
   renderUniforms = null

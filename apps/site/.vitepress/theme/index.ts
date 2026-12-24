@@ -41,6 +41,10 @@ function setupHeroAnimLayerCleanup() {
   const release = (el: HTMLElement) => {
     el.style.willChange = 'auto'
     el.classList.add('f2f-anim-done')
+    // 字母入场遮罩：动画结束后外层放开 overflow，让 text-shadow 投影正常溢出（替代旧 drop-shadow 滤镜）
+    if (el.matches('#VPContent .VPHero .hero-info .text .f2f-letter__inner')) {
+      el.parentElement?.classList.add('f2f-anim-done')
+    }
   }
   const releaseWhenIdle = (el: HTMLElement) => {
     const animations = typeof el.getAnimations === 'function' ? el.getAnimations() : []

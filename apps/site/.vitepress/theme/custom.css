@@ -124,17 +124,19 @@ body::-webkit-scrollbar {
   /* 默认态主标题 DEV MANUAL 文字色：浅色沿用墨绿主文字色（深色覆盖为品牌色） */
   --f2f-hero-title-color: var(--vp-c-text-1);
 
-  /* DEV MANUAL 主标题投影（drop-shadow 函数列表，挂在 .f2f-hero-letters 的 filter 上）：
-     近距紧贴暗影 + 远距柔化暗影两层叠加，给墨字压出厚度，与背景方块拉开层级 */
+  /* DEV MANUAL 主标题投影（text-shadow 列表，挂在 .f2f-letter__inner 上）：
+     近距紧贴暗影 + 远距柔化暗影两层叠加，给墨字压出厚度，与背景方块拉开层级。
+     不再用父级 filter: drop-shadow —— 大字号双层 drop-shadow 在 Safari 会建立独立栅格层，
+     与逐帧更新的 WebGL 背景叠加时成本明显；text-shadow 由字形直接绘制、无滤镜层 */
   --f2f-hero-title-shadow:
-    drop-shadow(0 0.025em 0.02em rgba(23, 33, 13, 0.28))
-    drop-shadow(0 0.08em 0.18em rgba(23, 33, 13, 0.16));
+    0 0.025em 0.02em rgba(23, 33, 13, 0.28),
+    0 0.08em 0.18em rgba(23, 33, 13, 0.16);
 
-  /* 默认态 tagline 文字阴影（text-shadow，直接挂在 <p> 上由各词继承，无遮罩裁剪问题）：
-     近距暗影 + 远距柔化暗影，与主标题同向，让标语从背景方块上方浮起 */
+  /* 默认态 tagline 文字阴影（text-shadow，直接挂在 <p> 上由各词继承）：
+     近距暗影 + 远距柔化暗影（模糊半径从 0.4em 收到 0.22em，降低大面积模糊绘制成本） */
   --f2f-hero-tagline-shadow:
     0 0.04em 0.03em rgba(23, 33, 13, 0.26),
-    0 0.12em 0.4em rgba(23, 33, 13, 0.16);
+    0 0.1em 0.22em rgba(23, 33, 13, 0.14);
 
   /* 首屏 3D 立方体玻璃线框：浅色下用墨绿半透明描边与不同受光面的浅填充 */
   --f2f-cube-occlude: transparent;
@@ -232,13 +234,13 @@ body::-webkit-scrollbar {
 
   /* 深色下主标题投影：纯黑背景上暗影只压在亮方块上显形，加深一档保证文字浮在方块之上 */
   --f2f-hero-title-shadow:
-    drop-shadow(0 0.025em 0.02em rgba(0, 0, 0, 0.55))
-    drop-shadow(0 0.09em 0.22em rgba(0, 0, 0, 0.45));
+    0 0.025em 0.02em rgba(0, 0, 0, 0.55),
+    0 0.09em 0.22em rgba(0, 0, 0, 0.45);
 
   /* 深色下 tagline 文字阴影：纯黑底上暗影只压在亮方块上显形，加深一档保证标语浮在方块之上 */
   --f2f-hero-tagline-shadow:
     0 0.04em 0.03em rgba(0, 0, 0, 0.55),
-    0 0.14em 0.5em rgba(0, 0, 0, 0.45);
+    0 0.12em 0.3em rgba(0, 0, 0, 0.4);
 
   /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃
      深色背景是纯黑，白色半透明面压在白字上等于没压（白+白）；叠一层黑色遮光，
@@ -881,8 +883,9 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 /* 滚动期间临时关闭导航毛玻璃：backdrop-filter 模糊每帧重采样背后内容，
-   在 Safari / 低端机上会明显拖慢滚动帧率；停稳后由 JS 移除类恢复 */
-html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
+   在 Safari / 低端机上会明显拖慢滚动帧率；停稳后由 JS 移除类恢复。
+   类挂在导航栏自身而非 <html>，避免根节点 class 变化触发全页样式重算 */
+#app .VPNavBar.is-f2f-scrolling:not(.top):not(.screen-open) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -1515,7 +1518,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   cursor: default;
 }
 
-.hero-cube.is-scanning .hero-cube__cube--hit {
+.hero-cube.is-scanning .hero-cube__hit {
   pointer-events: none;
 }
 
@@ -1606,14 +1609,34 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 
 /* 磁吸倾斜层：只承担整体角度偏移，自转仍在 cell 上。
    倾斜原点沿用的 100% 100% 是根节点右下角（不是网格中心，网格中心在根节点盒中心）；
-   角度由组件写入根节点的 --tilt-x / --tilt-y，平滑过渡由 JS 帧插值负责，这里不加 transition */
+   角度由组件直接写入本层的 transform（不再写根节点 CSS 变量，避免整棵子树样式失效），
+   平滑过渡由 JS 帧插值负责，这里不加 transition */
 .hero-cube__tilt {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
   transform-origin: 100% 100%;
   pointer-events: none;
-  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+}
+
+/* 命中区：只接收指针事件并交给组件做数学拾取；不参与视觉绘制 */
+.hero-cube__hit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  pointer-events: auto;
+  cursor: default;
+}
+
+@media (max-width: 640px), (max-height: 620px) {
+  .hero-cube__hit {
+    width: 244px;
+    height: 244px;
+  }
 }
 
 /* 整体自转层：由组件每帧写入 translateY + rotateY + 体对角线对齐的 rotateX/rotateZ，所有 cell 共享同一角度。
@@ -1734,22 +1757,9 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 }
 
 /* 视觉面：只负责底色 / 描边 / 高亮，永不参与命中。
-   命中交给与推入位移解耦的 .hero-cube__cube--hit（见下方说明与 HeroCube.vue 模板） */
+   命中由 .hero-cube__hit 接收指针后经组件数学拾取（对未推入的基准网格做射线求交） */
 .hero-cube__cube--visual {
   pointer-events: none;
-}
-
-/* 命中面：与视觉面同朝向、同基准位置的透明面，关键是它不是 .hero-cube__push 的子节点，
-   推入 / 节拍的 translate3d 不会移动它——hover 命中几何必须独立于按压动画。
-   历史坑：命中面原先就在 push 层内，推入把面从指针下抽走后同一坐标命中相邻面，
-   active 在两个面之间高频交替（CDP 实测 ±2px 微抖 3.5s 翻转 64 次、is-pushed 来回写
-   160 次），推入 / 回弹过渡被反复打断，肉眼就是小方块狂抖。透明背景仍可命中：
-   对 HTML 元素 pointer-events:auto 时整个 border box 都参与 hit-test */
-.hero-cube__cube--hit {
-  pointer-events: auto;
-  background: transparent;
-  border: 0;
-  transition: none;
 }
 
 /* 玻璃受光差异：顶面最亮，侧面次之，前后与底面更暗，让透明网格有体积感 */
@@ -1828,6 +1838,11 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
    is-scanning 类名，卸载伪元素动画，避免常驻 162 个动画层 */
 .hero-cube.is-scanning .hero-cube__cell:not(.is-read) .hero-cube__cube--visual::after {
   animation: hero-cube-scan-light 0.3s ease-out var(--scan-delay, 0ms) both;
+}
+
+/* 非扫描态直接隐藏 162 个扫描伪元素：否则 opacity:0 的渐变 + 柔光层仍常驻 3D 树参与合成 */
+.hero-cube:not(.is-scanning) .hero-cube__cube--visual::after {
+  display: none;
 }
 
 @keyframes hero-cube-scan-light {
@@ -1990,7 +2005,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   margin: -59px 0 0;
   /* 透明容器盒比立方体大得多，且与 DEV MANUAL 底部重叠：不关掉命中会挡住文字 hover
      （窄屏整块文字都落在容器盒内，DEV MANUAL 的 hover 版本号无法触发）。
-     命中只交给立方体自身的 .hero-cube__cube--hit（它显式 pointer-events:auto） */
+     命中只交给立方体自身的 .hero-cube__hit（它显式 pointer-events:auto，由组件做数学拾取） */
   pointer-events: none;
 }
 
@@ -2299,19 +2314,19 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   white-space: pre;
 }
 
-/* 主标题投影：用父级 filter: drop-shadow 而不是 text-shadow ——
-   每个字母外层 .f2f-letter 带 overflow:hidden 作为入场遮罩，text-shadow 画在字母盒内
-   会被逐字裁出硬边；drop-shadow 作用在字母群组裁剪后的结果上，投出整词完整轮廓的暗影，
-   两层投影（紧贴暗影 + 柔化远影）让主标题从动态背景方块上方浮起，增强层级感与空间感。
-   只挂 .f2f-hero-letters：右侧版本号是兄弟节点，不继承这层影响性能的 filter */
-#VPContent .VPHero .hero-info--default .text .f2f-hero-letters {
-  filter: var(--f2f-hero-title-shadow);
-}
-
+/* 主标题投影：用 text-shadow 直接画在字母内层，不再用父级 filter: drop-shadow ——
+   drop-shadow 在 Safari 上为大标题建立独立栅格层，叠加逐帧更新的 WebGL 背景时成本高。
+   外层 .f2f-letter 在入场动画期间保留 overflow:hidden 做裁剪遮罩，动画结束后由
+   theme/index.ts 给外层补 f2f-anim-done，此时放开裁剪让 text-shadow 正常溢出显示。
+   只挂在 .f2f-letter__inner 上：右侧版本号不继承阴影 */
 #VPContent .VPHero .hero-info .text .f2f-letter {
   display: inline-block;
   overflow: hidden;
   vertical-align: bottom;
+}
+
+#VPContent .VPHero .hero-info .text .f2f-letter.f2f-anim-done {
+  overflow: visible;
 }
 
 #VPContent .VPHero .hero-info .text .f2f-letter__inner {
@@ -2319,6 +2334,7 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
   --f2f-letter-delay: calc(var(--f2f-letter-total) * var(--i, 0) / 36);
   --f2f-letter-ease: linear(0, 0.0533 5%, 0.1089 10%, 0.1669 15%, 0.2273 20%, 0.3547 30%, 0.4885 40%, 0.6237 50%, 0.7512 60%, 0.8597 70%, 0.9393 80%, 1);
   display: inline-block;
+  text-shadow: var(--f2f-hero-title-shadow);
   transform: translate3d(0, 110%, 0);
   /* 提前提升为合成层：逐帧只改合成变换、不重新栅格化文字，
      否则 inline-block 文字的亚像素行位会在每帧被重新取整，看起来像整字抖动 */
@@ -2674,107 +2690,9 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 #VPContent .VPHero .hero-info .hero-info__default-tagline {
   position: relative;
   will-change: transform, opacity;
-  /* 文字阴影由各词继承；.f2f-tagline-echo 边缘受光副本内的词已各自覆盖为青柠辉光，不受影响 */
+  /* 文字阴影由各词继承 */
   text-shadow: var(--f2f-hero-tagline-shadow);
   animation: f2f-tagline-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
-}
-
-/* 背景小方块波前到达文字下沿时，下方扫描光从文字底部反射到字的边沿上：
-   HeroTopicInfo 在波前到达 tagline 下沿中点时给 <p> 加 .is-wave-play，同时触发
-   .f2f-tagline-echo（与实际文字完全同构的 aria-hidden 副本，共享字体 / 行盒 / 首字母故障与
-   推弹动画，因此逐字位移、斜切、字重变化完全同步）作为边缘受光层：
-   - 外层 .f2f-tagline-echo 用 to top 的垂直渐变遮罩只保留字的下半截，颜色换成青柠 + 柔光，
-     形成光从文字底部打到字边沿的受光感；
-   - 内层 .f2f-tagline-echo__inner 用左右渐隐的水平遮罩，mask-size 从中心 4% 向两侧
-     铺开到 100% 再淡出，跟随底部扫描光从中心向两侧扩散的移动；
-   两层都不占布局、不拦截指针与选区，减弱动态时隐藏。 */
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo {
-  position: absolute;
-  inset: 0;
-  color: var(--f2f-brand-vivid);
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-mask-image: linear-gradient(
-    to top,
-    transparent 0%,
-    rgba(0, 0, 0, 0.45) 8%,
-    #000 18%,
-    #000 26%,
-    rgba(0, 0, 0, 0.5) 38%,
-    transparent 54%
-  );
-  mask-image: linear-gradient(
-    to top,
-    transparent 0%,
-    rgba(0, 0, 0, 0.45) 8%,
-    #000 18%,
-    #000 26%,
-    rgba(0, 0, 0, 0.5) 38%,
-    transparent 54%
-  );
-}
-
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-word {
-  text-shadow: 0 0.04em 0.32em color-mix(in srgb, var(--f2f-brand-vivid) 55%, transparent);
-}
-
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-initial {
-  color: var(--f2f-brand-vivid) !important;
-  text-shadow: 0 0.04em 0.32em color-mix(in srgb, var(--f2f-brand-vivid) 65%, transparent) !important;
-}
-
-/* 副本只负责边缘受光，不重复绘制首字母的两个故障重影伪元素 */
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-initial::before,
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo .f2f-tagline-initial::after {
-  content: none;
-  animation: none;
-}
-
-#VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo__inner {
-  display: block;
-  white-space: pre-wrap;
-  opacity: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  mask-position: center;
-  -webkit-mask-size: 4% 100%;
-  mask-size: 4% 100%;
-}
-
-#VPContent .VPHero .hero-info .hero-info__default-tagline.is-wave-play .f2f-tagline-echo__inner {
-  animation: f2f-tagline-edge-sweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes f2f-tagline-edge-sweep {
-  0% {
-    opacity: 0;
-    -webkit-mask-size: 4% 100%;
-    mask-size: 4% 100%;
-  }
-  12% {
-    opacity: 1;
-    -webkit-mask-size: 36% 100%;
-    mask-size: 36% 100%;
-  }
-  46% {
-    opacity: 1;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-  }
-  70% {
-    opacity: 0.55;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-  }
-  100% {
-    opacity: 0;
-    -webkit-mask-size: 104% 100%;
-    mask-size: 104% 100%;
-  }
 }
 
 @keyframes f2f-tagline-rise {
@@ -2799,15 +2717,6 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
     transform: none;
     opacity: 1;
     will-change: auto;
-  }
-
-  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo {
-    display: none;
-  }
-
-  #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-echo__inner {
-    animation: none;
-    opacity: 0;
   }
 
   #VPContent .VPHero .hero-info .hero-info__default-tagline .f2f-tagline-word .f2f-tagline-initial {

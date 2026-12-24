@@ -28,7 +28,11 @@ const syncPosition = () => {
   const button = searchButton()
   if (!button) return
   const rect = button.getBoundingClientRect()
-  pos.value = { left: rect.left - 40, top: rect.top, height: rect.height }
+  const left = rect.left - 40
+  // 位置未变化时不赋值，避免无意义的响应式更新与样式 patch
+  if (pos.value.left !== left || pos.value.top !== rect.top || pos.value.height !== rect.height) {
+    pos.value = { left, top: rect.top, height: rect.height }
+  }
   positioned.value = true
 }
 
@@ -36,6 +40,7 @@ let hideTimer = 0
 
 const show = () => {
   window.clearTimeout(hideTimer)
+  // 导航栏是 fixed 布局，按钮位置不随页面滚动变化，只在悬停 / resize / 首次挂载时同步
   syncPosition()
   revealed.value = true
 }
@@ -45,15 +50,6 @@ const hide = () => {
   hideTimer = window.setTimeout(() => {
     revealed.value = false
   }, HIDE_DELAY)
-}
-
-let scrollFrame = 0
-const onScroll = () => {
-  if (scrollFrame) return
-  scrollFrame = requestAnimationFrame(() => {
-    scrollFrame = 0
-    syncPosition()
-  })
 }
 
 const close = () => {
@@ -90,19 +86,16 @@ onMounted(async () => {
   button?.addEventListener('focusout', hide)
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', syncPosition)
-  window.addEventListener('scroll', onScroll, { passive: true })
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(hideTimer)
-  if (scrollFrame) cancelAnimationFrame(scrollFrame)
   button?.removeEventListener('pointerenter', show)
   button?.removeEventListener('pointerleave', hide)
   button?.removeEventListener('focusin', show)
   button?.removeEventListener('focusout', hide)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', syncPosition)
-  window.removeEventListener('scroll', onScroll)
   document.body.style.overflow = prevOverflow
 })
 </script>

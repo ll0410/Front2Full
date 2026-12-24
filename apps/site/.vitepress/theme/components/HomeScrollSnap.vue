@@ -7,7 +7,7 @@
  * - 吸附动画交给浏览器原生 smooth 滚动（compositor 驱动，比 rAF 逐帧 scrollTo 更顺滑）；
  *   动画期间以及滚轮惯性期间拦截输入，结束后释放，避免刚到目标屏又被惯性带偏。
  */
-import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useData } from 'vitepress'
 import { markScrollActivity, resetScrollActivity } from '../composables/useScrollActivity'
 import { heroScanDone } from '../composables/useHeroScan'
@@ -95,6 +95,16 @@ const getSnapPoints = (): SnapPoints | null => {
   if (second <= EDGE_TOLERANCE) return null
   return { first: 0, second }
 }
+
+// 吸附点缓存：只在挂载 / resize / 路由切换 / 文档尺寸变化时测量，
+// 滚轮、键盘、触摸与滚动回调里不再做 getBoundingClientRect / scrollHeight 布局读取
+let cachedPoints: SnapPoints | null = null
+let snapResizeObserver: ResizeObserver | null = null
+const measureSnapPoints = () => {
+  cachedPoints = getSnapPoints()
+  return cachedPoints
+}
+const takeSnapPoints = () => cachedPoints ?? measureSnapPoints()
 
 type ScrollZone = 'first' | 'second' | 'between' | 'inside'
 
@@ -199,6 +209,7 @@ const completeSnap = () => {
   clearRafAnim()
   ignoreScrollUntil = performance.now() + SCROLL_GRACE
   lastScrollY = window.scrollY
+  syncWheelListener()
   if (wheelLocked) lockWheel()
 }
 
@@ -252,6 +263,7 @@ const snapTo = (target: number, fromWheel = false) => {
   snapTarget = target
   animating = true
   ignoreScrollUntil = 0
+  syncWheelListener()
   if (isSafari) {
     animKind = 'raf'
     startRafSnap(startY, target)
@@ -299,7 +311,7 @@ function onWheel(event: WheelEvent) {
     const motionDir: 1 | -1 = snapTarget >= window.scrollY ? 1 : -1
     if (dir !== 0 && dir !== motionDir && Math.abs(event.deltaX) <= Math.abs(delta)) {
       // 动画中途反向输入：立即取消当前动画并反向吸附，避免落地前最后一帧的反向滚动被吞掉
-      const points = getSnapPoints()
+      const points = takeSnapPoints()
       if (points) {
         event.preventDefault()
         clearWheelLock()
@@ -323,7 +335,7 @@ function onWheel(event: WheelEvent) {
     }
   }
   if (delta === 0 || Math.abs(event.deltaX) > Math.abs(delta)) return
-  const points = getSnapPoints()
+  const points = takeSnapPoints()
   if (!points) return
   const zone = zoneOf(window.scrollY, points)
 
@@ -382,7 +394,7 @@ function onKeydown(event: KeyboardEvent) {
   }
   if (!direction) return
 
-  const points = getSnapPoints()
+  const points = takeSnapPoints()
   if (!points) return
   if (animating) {
     event.preventDefault()
@@ -432,7 +444,7 @@ function onTouchMove(event: TouchEvent) {
     event.preventDefault()
     return
   }
-  const points = getSnapPoints()
+  const points = takeSnapPoints()
   if (!points) return
   const zone = zoneOf(window.scrollY, points)
 
@@ -476,18 +488,41 @@ function onScroll() {
   const y = window.scrollY
   if (y !== lastScrollY) scrollDirection = y > lastScrollY ? 1 : -1
   lastScrollY = y
+  // 根据所在区域按需挂 / 摘非 passive 滚轮监听：第二屏内部交还原生滚动
+  syncWheelListener()
   if (animating || performance.now() < ignoreScrollUntil) return
   if (!isHome()) return
   clearSettleTimer()
   settleTimer = window.setTimeout(() => {
     settleTimer = 0
     if (animating || !isHome()) return
-    const points = getSnapPoints()
+    const points = measureSnapPoints()
     if (!points) return
     const cur = window.scrollY
     if (zoneOf(cur, points) !== 'between') return
     snapTo(scrollDirection < 0 ? points.first : points.second)
   }, SETTLE_DELAY)
+}
+
+// 滚轮监听按需挂载：首页且处于第一屏 / 两屏之间 / 第二屏顶部 200px 边界带 / 吸附动画期间才需要拦截，
+// 进入第二屏内部正常阅读时摘掉 window 的非 passive wheel 监听，让滚动回到浏览器原生快速路径
+const WHEEL_ZONE_MARGIN = 200
+let wheelListening = false
+function syncWheelListener() {
+  const points = cachedPoints
+  const need =
+    typeof window !== 'undefined' &&
+    isHome() &&
+    (animating || !points || window.scrollY <= points.second + WHEEL_ZONE_MARGIN)
+  if (need === wheelListening) return
+  wheelListening = need
+  if (need) window.addEventListener('wheel', onWheel, { passive: false })
+  else window.removeEventListener('wheel', onWheel)
+}
+
+function onResize() {
+  measureSnapPoints()
+  syncWheelListener()
 }
 
 function onScrollEnd() {
@@ -509,12 +544,17 @@ watch(
     ignoreScrollUntil = 0
     scrollDirection = 1
     lastScrollY = window.scrollY
+    void nextTick(() => {
+      measureSnapPoints()
+      syncWheelListener()
+    })
   }
 )
 
 onMounted(() => {
   lastScrollY = window.scrollY
-  window.addEventListener('wheel', onWheel, { passive: false })
+  measureSnapPoints()
+  syncWheelListener()
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('touchstart', onTouchStart, { passive: true })
   window.addEventListener('touchmove', onTouchMove, { passive: false })
@@ -522,6 +562,15 @@ onMounted(() => {
   window.addEventListener('touchcancel', onTouchEnd)
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('scrollend', onScrollEnd)
+  window.addEventListener('resize', onResize)
+  if ('ResizeObserver' in window) {
+    // 卡片挂载 / 字体加载等文档高度变化时刷新吸附点，避免读到过期的 maxScroll
+    snapResizeObserver = new ResizeObserver(() => {
+      measureSnapPoints()
+      syncWheelListener()
+    })
+    snapResizeObserver.observe(document.documentElement)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -530,7 +579,10 @@ onBeforeUnmount(() => {
   clearUpAccum()
   clearSettleTimer()
   clearWheelLock()
-  window.removeEventListener('wheel', onWheel)
+  if (wheelListening) {
+    window.removeEventListener('wheel', onWheel)
+    wheelListening = false
+  }
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('touchstart', onTouchStart)
   window.removeEventListener('touchmove', onTouchMove)
@@ -538,6 +590,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchcancel', onTouchEnd)
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('scrollend', onScrollEnd)
+  window.removeEventListener('resize', onResize)
+  snapResizeObserver?.disconnect()
+  snapResizeObserver = null
 })
 </script>
 

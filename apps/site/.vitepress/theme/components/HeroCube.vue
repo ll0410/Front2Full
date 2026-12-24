@@ -176,7 +176,9 @@ function pushStyleOf(cellId: string) {
 }
 
 const rootEl = ref<HTMLElement | null>(null)
+const tiltEl = ref<HTMLElement | null>(null)
 const spinEl = ref<HTMLElement | null>(null)
+const hitEl = ref<HTMLElement | null>(null)
 // 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
 const ready = ref(false)
 // 初始扫描 / 点击后的重播扫描共用：类名存在期间 162 个面按 --scan-delay 依次亮起，
@@ -232,6 +234,7 @@ let spinRunning = false
 let spinElapsed = 0
 let spinAngle = 0
 let spinLastNow = 0
+let floatY = 0
 
 function introSpinRate(elapsed: number) {
   // 第 0 帧起就保持峰值速度，没有加速段
@@ -245,14 +248,15 @@ function renderSpin() {
   const el = spinEl.value
   if (!el) return
   // 入场自转（1.2s 变速段）结束后才开始上下悬浮；期间停在最低点，之后余弦从最低点起步
+  // 减弱动态时不做上下浮动，只渲染当前静态角度
   const floatElapsed = Math.max(0, spinElapsed - INTRO_SPIN_MS)
-  const floatY = FLOAT_AMP_PX * Math.cos((floatElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
+  floatY = reducedMotion ? 0 : FLOAT_AMP_PX * Math.cos((floatElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
   // 最外层 rotateY 绕画布 Y 轴转；内层固定角把立方体的体对角线对齐到画布 Y 轴
   el.style.transform = `translate3d(0, ${floatY.toFixed(2)}px, 0) rotateY(${spinAngle}deg) rotateX(${SPIN_DIAG_X_DEG}deg) rotateZ(${SPIN_DIAG_Z_DEG}deg)`
 }
 
 function startSpin() {
-  if (spinRunning || !spinEl.value) return
+  if (spinRunning || !spinEl.value || reducedMotion) return
   spinRunning = true
   if (!spinElapsed) spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
   renderSpin()
@@ -276,18 +280,78 @@ function stopSpin() {
   spinFrame = 0
 }
 
+// 可见性 / 减弱动态 / 滚动 / 悬停暂停统一入口：只有真正需要时才跑自转 rAF
+let isVisible = true
+let reducedMotion = false
+const motionMql =
+  typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+let intersectionObserver: IntersectionObserver | null = null
+
+function syncSpinState() {
+  const shouldSpin =
+    !reducedMotion && isVisible && !document.hidden && !isScrolling.value && !hoverPaused
+  if (shouldSpin) startSpin()
+  else stopSpin()
+}
+
+function onVisibilityChange() {
+  syncSpinState()
+}
+
+function onMotionChange() {
+  reducedMotion = motionMql?.matches ?? false
+  if (reducedMotion) {
+    stopSpin()
+    if (tiltFrame) {
+      cancelAnimationFrame(tiltFrame)
+      tiltFrame = 0
+    }
+    tiltX = 0
+    tiltY = 0
+    targetTiltX = 0
+    targetTiltY = 0
+    applyTilt()
+    spinElapsed = 0
+    spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
+    renderSpin()
+  } else {
+    syncSpinState()
+  }
+}
+
 // 指针停留在立方体画布（.image-container 300×300 区域）内时暂停自转与上下浮动，
 // 移出画布即从当前角度 / 相位继续（startSpin 会把 spinLastNow 重置为当前时刻，不跳帧）
 let hoverPaused = false
 let lastPointer: { x: number; y: number } | null = null
 
-function cubeCanvasRect() {
-  const el = rootEl.value?.closest<HTMLElement>('.image-container') ?? rootEl.value
-  return el?.getBoundingClientRect() ?? null
+// 立方体与画布的视口矩形 / CSS 尺寸缓存：只在挂载、resize、滚动停稳时刷新，
+// 避免 pointermove 每次调用 getBoundingClientRect 触发布局同步
+let rootRect: DOMRect | null = null
+let canvasRect: DOMRect | null = null
+let cubeW = 56
+let cubeT = 64
+let cubeD = 560
+
+function refreshMetrics() {
+  const el = rootEl.value
+  if (!el) {
+    rootRect = null
+    canvasRect = null
+    return
+  }
+  rootRect = el.getBoundingClientRect()
+  canvasRect = el.closest<HTMLElement>('.image-container')?.getBoundingClientRect() ?? null
+  const cs = getComputedStyle(el)
+  const w = parseFloat(cs.getPropertyValue('--w'))
+  const g = parseFloat(cs.getPropertyValue('--g'))
+  const d = parseFloat(cs.perspective)
+  cubeW = Number.isFinite(w) && w > 0 ? w : 56
+  cubeT = cubeW + (Number.isFinite(g) && g > 0 ? g : 8)
+  cubeD = Number.isFinite(d) && d > 0 ? d : cubeW * 10
 }
 
 function isInsideCanvas(x: number, y: number) {
-  const rect = cubeCanvasRect()
+  const rect = canvasRect
   if (!rect) return false
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
 }
@@ -297,12 +361,11 @@ function syncHoverPause(x: number, y: number) {
   const paused = !scanning.value && isInsideCanvas(x, y)
   if (paused === hoverPaused) return
   hoverPaused = paused
-  if (paused) stopSpin()
-  else if (!isScrolling.value) startSpin()
+  syncSpinState()
 }
 
 // 滚动期间暂停自转 / 磁吸倾斜的逐帧写入：避免 3D 立方体与滚动动画抢主线程，
-// 滚动静默后从当前角度继续（startSpin 会把 spinLastNow 重置为当前时刻，不跳帧）
+// 滚动静默后刷新缓存矩形并从当前角度继续（startSpin 会把 spinLastNow 重置为当前时刻，不跳帧）
 watch(isScrolling, (scrolling) => {
   if (scrolling) {
     stopSpin()
@@ -312,9 +375,15 @@ watch(isScrolling, (scrolling) => {
     }
     return
   }
-  // 指针仍停在画布内时保持暂停，不能被滚动结束误恢复
-  if (!hoverPaused) startSpin()
-  if (Math.abs(targetTiltX - tiltX) > 0.01 || Math.abs(targetTiltY - tiltY) > 0.01) startTiltLoop()
+  refreshMetrics()
+  if (lastPointer) syncHoverPause(lastPointer.x, lastPointer.y)
+  syncSpinState()
+  if (
+    !reducedMotion &&
+    (Math.abs(targetTiltX - tiltX) > 0.01 || Math.abs(targetTiltY - tiltY) > 0.01)
+  ) {
+    startTiltLoop()
+  }
 })
 
 // 扫描结束瞬间指针可能已经停在画布内（静止指针不会产生新的 pointermove），补一次判定
@@ -339,13 +408,131 @@ let lastDingAt = 0
  * 覆盖旋转时的整块投影。推入会让面片从指针下滑走，只要指针还落在这个范围内就算仍在 hover，不复位。
  */
 function isInsideCube(event: PointerEvent) {
-  const rect = rootEl.value?.getBoundingClientRect()
+  const rect = rootRect
   if (!rect) return false
 
   const dx = event.clientX - (rect.left + rect.width / 2)
   const dy = event.clientY - (rect.top + rect.height / 2)
   const radius = rect.width * 3
   return dx * dx + dy * dy <= radius * radius
+}
+
+/**
+ * 数学拾取：不再渲染 162 个透明命中面，而是把指针反投影到立方体本地坐标系，
+ * 与 27 个轴对齐小立方体做射线求交，取最近命中盒子的入射面。
+ *
+ * 关键：拾取用的是「未推入」的基准网格（与旧命中层几何一致），所以推入动画移动视觉面
+ * 不会让指针下的命中面滑走，从结构上避免 hover 反馈环与抖动。
+ * 矩阵链与 CSS 完全对应：tilt（origin 右下角）→ intro（origin 50% 50% -w/2）→ nudge 平移
+ * → 网格中心对齐平移 (w/2, w/2, -w/2)。
+ */
+function pickAt(clientX: number, clientY: number): { cell: string; face: number } | null {
+  const rect = rootRect
+  if (!rect) return null
+  const w = cubeW
+  const t = cubeT
+  const d = cubeD
+  const px = clientX - rect.left
+  const py = clientY - rect.top
+
+  let nx = 0
+  let ny = 0
+  let nz = 0
+  if (pressed.value && active.value) {
+    const dir = PUSH[active.value.face]
+    nx = dir[0] * w * 0.25
+    ny = dir[1] * w * 0.25
+    nz = dir[2] * w * 0.25
+  }
+
+  const matrix = new DOMMatrix()
+    .translate(w, w, 0)
+    .rotateAxisAngle(1, 0, 0, tiltX)
+    .rotateAxisAngle(0, 1, 0, tiltY)
+    .translate(-w, -w, 0)
+    .translate(w / 2, w / 2, -w / 2)
+    .translate(0, floatY, 0)
+    .rotateAxisAngle(0, 1, 0, spinAngle)
+    .rotateAxisAngle(1, 0, 0, SPIN_DIAG_X_DEG)
+    .rotateAxisAngle(0, 0, 1, SPIN_DIAG_Z_DEG)
+    .translate(-w / 2, -w / 2, w / 2)
+    .translate(nx, ny, nz)
+    .translate(w / 2, w / 2, -w / 2)
+
+  const inverse = matrix.inverse()
+  // 透视相机在 (w/2, w/2, d)：指针在 z=0 平面上的点为 (px, py, 0)
+  const origin = inverse.transformPoint(new DOMPoint(w / 2, w / 2, d, 1))
+  const dir = inverse.transformPoint(new DOMPoint(px - w / 2, py - w / 2, -d, 0))
+  const ox = origin.x
+  const oy = origin.y
+  const oz = origin.z
+  const dx = dir.x
+  const dy = dir.y
+  const dz = dir.z
+  const h = w / 2
+
+  let bestT = Infinity
+  let bestCell = ''
+  let bestFace = -1
+
+  for (let x = -1; x <= 1; x += 1) {
+    for (let y = -1; y <= 1; y += 1) {
+      for (let z = -1; z <= 1; z += 1) {
+        const cx = x * t
+        const cy = y * t
+        const cz = z * t
+        let tmin = -Infinity
+        let tmax = Infinity
+        let hitAxis = -1
+        let hitSign = 0
+
+        // 轴对齐包围盒 slab 求交；记录入射轴与入射面方向
+        const axes: Array<[number, number, number, number]> = [
+          [ox, dx, cx - h, cx + h],
+          [oy, dy, cy - h, cy + h],
+          [oz, dz, cz - h, cz + h]
+        ]
+        let miss = false
+        for (let a = 0; a < 3; a += 1) {
+          const [o, v, min, max] = axes[a]
+          if (Math.abs(v) < 1e-9) {
+            if (o < min || o > max) {
+              miss = true
+              break
+            }
+            continue
+          }
+          let t1 = (min - o) / v
+          let t2 = (max - o) / v
+          if (t1 > t2) {
+            const tmp = t1
+            t1 = t2
+            t2 = tmp
+          }
+          if (t1 > tmin) {
+            tmin = t1
+            hitAxis = a
+            hitSign = v > 0 ? -1 : 1
+          }
+          if (t2 < tmax) tmax = t2
+          if (tmin > tmax) {
+            miss = true
+            break
+          }
+        }
+        if (miss || hitAxis < 0 || tmin <= 0 || tmin >= bestT) continue
+
+        bestT = tmin
+        bestCell = `${x},${y},${z}`
+        // 本地轴与 FACES 的对应：+Z 前 / -Z 后、+Y 下 / -Y 上、+X 右 / -X 左
+        if (hitAxis === 2) bestFace = hitSign > 0 ? 0 : 1
+        else if (hitAxis === 1) bestFace = hitSign > 0 ? 2 : 3
+        else bestFace = hitSign > 0 ? 4 : 5
+      }
+    }
+  }
+
+  return bestFace >= 0 ? { cell: bestCell, face: bestFace } : null
 }
 
 // 磁吸倾斜：指针一进入视口，整体角度就朝指针方向偏转
@@ -360,12 +547,18 @@ let targetTiltX = 0
 let targetTiltY = 0
 let tiltFrame = 0
 
+// 直接写 .hero-cube__tilt 的 transform，不再改根节点 CSS 变量：
+// 自定义属性会继承，写根节点会让整棵 324 节点子树样式失效
 function applyTilt() {
-  rootEl.value?.style.setProperty('--tilt-x', `${tiltX.toFixed(2)}deg`)
-  rootEl.value?.style.setProperty('--tilt-y', `${tiltY.toFixed(2)}deg`)
+  const el = tiltEl.value
+  if (el) el.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`
 }
 
 function tiltTick() {
+  if (isScrolling.value) {
+    tiltFrame = 0
+    return
+  }
   tiltX += (targetTiltX - tiltX) * TILT_EASE
   tiltY += (targetTiltY - tiltY) * TILT_EASE
   const done = Math.abs(targetTiltX - tiltX) < 0.01 && Math.abs(targetTiltY - tiltY) < 0.01
@@ -389,7 +582,8 @@ function startTiltLoop() {
 // 满幅范围取立方体中心到指针所在方向视口边缘距离的一半：指针在视口内任意位置都跟随，
 // 越过一半距离即达到 TILT_MAX，避免指针在常见区域内倾角过小而看不出跟随。
 function trackTilt(event: PointerEvent) {
-  const rect = rootEl.value?.getBoundingClientRect()
+  if (isScrolling.value || reducedMotion) return
+  const rect = rootRect
   if (!rect) return
 
   const centerX = rect.left + rect.width / 2
@@ -410,7 +604,7 @@ function trackTilt(event: PointerEvent) {
 function resetTilt() {
   targetTiltX = 0
   targetTiltY = 0
-  startTiltLoop()
+  if (!reducedMotion) startTiltLoop()
 }
 
 function playDing() {
@@ -450,8 +644,10 @@ let pressedKey = ''
 // 按下命中面（仅桌面 hover 态）：进入按压态，额外推入半个身位并轻推整块大立方体
 function onPointerDown(event: PointerEvent) {
   if (event.button !== 0) return
-  const faceEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
-  pressedKey = faceEl?.dataset.key ?? ''
+  // 按下是低频事件：刷新一次矩形缓存，保证触屏 / 刚结束滚动后点击的拾取坐标准确
+  refreshMetrics()
+  const hit = scanning.value ? null : pickAt(event.clientX, event.clientY)
+  pressedKey = hit ? `${hit.cell}#${hit.face}` : ''
   if (scanning.value || !desktopMql?.matches) return
   if (!active.value) return
   pressed.value = true
@@ -468,32 +664,38 @@ function onPointerMove(event: PointerEvent) {
   if (scanning.value) return
   // 按压期间锁定悬停面：推入与整块轻推会移动面片，不能让 active 在按压中途切到相邻面
   if (pressed.value) return
+  // 滚动期间不做拾取与高亮切换，避免和滚动帧抢主线程
+  if (isScrolling.value) return
   // 立方体在窄屏也会显示并自转，但触屏没有真实 hover：悬停推入与文案联动仍只在桌面视口生效
   if (!desktopMql?.matches) return
-  const face = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
-  const key = face?.dataset.key
-  if (!key || key === activeKey.value) return
+  const hit = pickAt(event.clientX, event.clientY)
+  if (hitEl.value) hitEl.value.style.cursor = hit ? 'pointer' : 'default'
+  if (!hit) return
+  const key = `${hit.cell}#${hit.face}`
+  if (key === activeKey.value) return
 
-  const [cell, index] = key.split('#')
-  active.value = { cell, face: Number(index) }
+  active.value = hit
   playDing()
 }
 
 // hover 状态不复位：指针仍落在立方体范围内（面片从指针下滑走）时保持推入与青柠高亮
 // 磁吸倾斜跟随的是整个视口，离开立方体不归零
 function onPointerLeave(event: PointerEvent) {
-  if (isInsideCube(event)) return
+  if (isScrolling.value || isInsideCube(event)) return
   active.value = null
 }
 
 // 面片滑走后可能不再触发根节点事件，这里兜底：指针移出立方体范围即复位
 function onWindowPointerMove(event: PointerEvent) {
   lastPointer = { x: event.clientX, y: event.clientY }
+  // 滚动期间只记录指针位置：不读矩形、不跑倾斜 rAF（滚动静默后由 watch 恢复）
+  if (isScrolling.value) return
   // 指针进入 / 离开立方体画布：暂停或恢复自转与浮动
   syncHoverPause(event.clientX, event.clientY)
   // 扫描动画期间不跟随鼠标做磁吸倾斜
   if (!scanning.value) trackTilt(event)
   if (!active.value || isInsideCube(event)) return
+  if (pickAt(event.clientX, event.clientY)) return
   active.value = null
 }
 
@@ -526,10 +728,13 @@ const router = useRouter()
 
 function onCubeClick(event: MouseEvent) {
   if (scanning.value) return
-  const faceEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('.hero-cube__cube')
-  // 优先取按下时记录的面：整块轻推后 click 的 target 可能已经换面或落到公共祖先
-  const key = pressedKey || faceEl?.dataset.key
+  // 优先取按下时记录的面：整块轻推后指针坐标对应的面可能已偏移
+  let key = pressedKey
   pressedKey = ''
+  if (!key) {
+    const hit = pickAt(event.clientX, event.clientY)
+    if (hit) key = `${hit.cell}#${hit.face}`
+  }
   if (!key) return
 
   const topic = resolveHeroFaceTopic(key)
@@ -552,6 +757,15 @@ function onCubeClick(event: MouseEvent) {
 }
 
 let cancelIdleStart: (() => void) | null = null
+let resizeRaf = 0
+
+function onResize() {
+  if (resizeRaf) return
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0
+    refreshMetrics()
+  })
+}
 
 function initCube() {
   loadReadTopics()
@@ -564,13 +778,33 @@ function initCube() {
   window.addEventListener('pointerup', releasePress)
   window.addEventListener('pointercancel', releasePress)
   window.addEventListener('blur', releasePress)
+  window.addEventListener('resize', onResize)
   document.addEventListener('mouseleave', onDocumentMouseLeave)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('pointerdown', unlockAudio)
   window.addEventListener('keydown', unlockAudio)
   // 立方体全视口显示：自转一律启动；悬停文案联动仍只在桌面视口做
   desktopMql = window.matchMedia('(min-width: 960px)')
   desktopMql.addEventListener('change', onDesktopQueryChange)
-  void nextTick(startSpin)
+  reducedMotion = motionMql?.matches ?? false
+  motionMql?.addEventListener?.('change', onMotionChange)
+  void nextTick(() => {
+    refreshMetrics()
+    if (rootEl.value && 'IntersectionObserver' in window) {
+      // 离屏（滚到第二屏）即停自转 rAF，避免不可见时仍每帧写 3D transform
+      intersectionObserver = new IntersectionObserver((entries) => {
+        isVisible = entries.some((entry) => entry.isIntersecting)
+        syncSpinState()
+      })
+      intersectionObserver.observe(rootEl.value)
+    }
+    if (reducedMotion) {
+      spinElapsed = 0
+      spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
+      renderSpin()
+    }
+    syncSpinState()
+  })
 }
 
 onMounted(() => {
@@ -591,11 +825,18 @@ onBeforeUnmount(() => {
   scanTimer = 0
   clearHeroScanHandoff()
   stopSpin()
+  intersectionObserver?.disconnect()
+  intersectionObserver = null
+  motionMql?.removeEventListener?.('change', onMotionChange)
+  if (resizeRaf) cancelAnimationFrame(resizeRaf)
+  resizeRaf = 0
   window.removeEventListener('pointermove', onWindowPointerMove)
   window.removeEventListener('pointerup', releasePress)
   window.removeEventListener('pointercancel', releasePress)
   window.removeEventListener('blur', releasePress)
+  window.removeEventListener('resize', onResize)
   document.removeEventListener('mouseleave', onDocumentMouseLeave)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('pointerdown', unlockAudio)
   window.removeEventListener('keydown', unlockAudio)
   desktopMql?.removeEventListener('change', onDesktopQueryChange)
@@ -623,7 +864,7 @@ onBeforeUnmount(() => {
     @pointerleave="onPointerLeave"
     @click="onCubeClick"
   >
-    <div class="hero-cube__tilt">
+    <div ref="tiltEl" class="hero-cube__tilt">
       <div ref="spinEl" class="hero-cube__intro">
         <!-- 整体轻推层：按下小方块时整块大立方体朝推入方向轻推；独立于 intro 才能用 CSS 过渡，
              不与应用每帧写入的 intro transform 互相覆盖 -->
@@ -656,24 +897,12 @@ onBeforeUnmount(() => {
                 aria-hidden="true"
               />
             </div>
-            <!--
-              命中层：与视觉面同朝向、同基准网格位置的 6 个透明面，但放在 .hero-cube__push 之外，
-              推入 / 回位的 translate3d 只移动视觉层，命中几何始终停在未推入的基准位置。
-              否则推入把被悬停的面从指针下抽走后，同一指针点会命中相邻面，active 在两个面之间
-              高频交替，两条推入线反复推入 / 回弹（表现为小方块抖动）。data-key 仍由命中面承载，
-              onPointerMove / onCubeClick 的 .hero-cube__cube 委托无需改动。
-            -->
-            <div
-              v-for="face in cell.faces"
-              :key="`hit-${face.key}`"
-              class="hero-cube__cube hero-cube__cube--hit"
-              :style="face.style"
-              :data-key="face.key"
-            />
           </div>
         </div>
       </div>
     </div>
+    <!-- 命中区：只负责接指针事件，具体命中哪个面由 JS 对基准网格做数学拾取（不再渲染 162 个透明命中面） -->
+    <div ref="hitEl" class="hero-cube__hit" aria-hidden="true" />
   </div>
   <div v-else class="hero-cube-placeholder" aria-hidden="true">
     <span class="hero-cube-placeholder__track"></span>
