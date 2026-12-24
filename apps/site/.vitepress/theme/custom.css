@@ -294,7 +294,7 @@ body::-webkit-scrollbar {
      透明桥接保持显示，移出后恢复隐藏；仅 (hover:hover) 设备启用，避免触屏点按粘住；
    - 默认 opacity:0 + visibility:hidden + translateX(0)，触发时向右滑到 0.16em 并淡入；
      visibility 延迟到淡出结束，隐藏时不拦截指针；
-   - 颜色用 --vp-c-text-2（次要文字色）：作为主标题的辅助信息，浅色/深色都不抢主标题视觉。 */
+   - 颜色与导航专题菜单文字一致：默认 --vp-c-text-2，鼠标悬停版本号本身时 --vp-c-brand-1（同菜单 hover 态）。 */
 #VPContent .VPHero .hero-info--default .hero-info__default-text {
   position: relative;
 }
@@ -310,20 +310,15 @@ body::-webkit-scrollbar {
   font-weight: 600;
   letter-spacing: normal;
   white-space: nowrap;
-  /* 默认使用品牌色（青柠）；数字滚动动画期间临时过渡到与 L 一致的主文字色，动画结束回到品牌色 */
-  color: var(--vp-c-brand-1);
+  /* 颜色与导航专题菜单文字一致：默认 --vp-c-text-2 次要文字色（出现、滚动全程保持），
+     鼠标悬停数字本身时切 --vp-c-brand-1（见下方 .f2f-ver:hover 规则） */
+  color: var(--vp-c-text-2);
   -webkit-text-fill-color: currentColor;
   -webkit-text-stroke: 0;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.22s ease, color 0.22s ease, visibility 0s linear 0.22s;
-}
-
-/* heroVersion.ts 在数字滚动开始时加 is-rolling、滚动结束后移除：
-   滚动期间颜色与末位 L 一致（跟随主标题文字色变量），结束后带过渡恢复默认品牌色 */
-#VPContent .VPHero .hero-info .f2f-hero-version.is-rolling {
-  color: var(--f2f-hero-title-color);
 }
 
 /* 末位 L 是显示触发区，悬停切手型指针提示可交互；滑出的版本号保持同一指针样式 */
@@ -340,6 +335,14 @@ body::-webkit-scrollbar {
     visibility: visible;
     pointer-events: auto;
     transition: opacity 0.22s ease, color 0.22s ease, visibility 0s;
+  }
+
+  /* 悬停版本号数字本身时切到品牌色，与导航专题菜单 hover 态一致（仅 L 悬停时版本号保持默认色）。
+     必须挂在 .f2f-ver 上而不是外层 .f2f-hero-version：外层左侧透明桥接 ::before
+     （-0.18em）与末位 L 的右缘重叠，且外层盒还包含数字左侧的空白区，
+     挂外层会在 hover L 右侧时就误触发：版本号立刻变品牌色、还压掉滚动期的主标题色 */
+  #VPContent .VPHero .hero-info--default .f2f-hero-version .f2f-ver:hover {
+    color: var(--vp-c-brand-1);
   }
 
   /* 非播放态：版本号自身右移淡入（与音柱出现 / 消失同一条曲线）；播放态由下方规则回退淡出。
@@ -452,7 +455,7 @@ body::-webkit-scrollbar {
   opacity: 0;
   pointer-events: none;
   transform: translateX(0);
-  transition: opacity 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1);
+  transition: opacity 0.22s ease, color 0.22s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 
 #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit {
@@ -480,7 +483,7 @@ body::-webkit-scrollbar {
    - 网格左上角 (0,0) 方块由 ::before 自身的 background 画，其余方块用 box-shadow 偏移画：
      outer box-shadow 在元素 border box 内会被裁掉，写 `0 0 0` 阴影等于画不出来
      （曾漏掉 (0,0)，0/2/3/4/5/6/7/8/9 的左上角都缺一块）；
-   - 背景与阴影颜色都取 currentColor：自动跟随版本号颜色（品牌色 / .is-rolling 切主标题色），
+   - 背景与阴影颜色都取 currentColor：自动跟随版本号颜色（默认次要文字色 / 悬停数字切品牌色），
      不需要额外 DOM；
    - 阴影全部静态，数字滚动只移动 .f2f-ver-digit__strip 合成层的 transform，不重排不重绘 */
 #VPContent .VPHero .hero-info .f2f-hero-version .f2f-ver-digit__strip > span {
