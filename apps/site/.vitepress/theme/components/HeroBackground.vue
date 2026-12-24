@@ -15,6 +15,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 import { isScrolling } from '../composables/useScrollActivity'
+import { scheduleIdleTask } from '../composables/scheduleIdleTask'
 import {
   HERO_REVEAL_DOWN_WEIGHT,
   HERO_REVEAL_SPEED,
@@ -413,6 +414,15 @@ let lastRenderAt = 0
 let intersecting = true
 let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
+let cancelIdleInit: (() => void) | null = null
+
+// 宿主尺寸与导航高度缓存：render() 每帧都要算波前到达时刻，不能在帧内反复读
+// clientWidth/clientHeight/offsetHeight（会强制同步布局，实测占掉大量主线程时间）
+let hostWidth = 0
+let hostHeight = 0
+let navHeight = 64
+let revealEndCache = { handoffAt: 0, width: 0, height: 0, value: 0 }
+let navRevealCache = { handoffAt: 0, width: 0, height: 0, navHeight: 0, value: 0 }
 
 // 鼠标平滑后的当前值 / 目标值（UV，y 轴向上，与参考站一致）
 const mouse = { x: 0.5, y: 0.5 }
@@ -581,28 +591,42 @@ function revealNav() {
 // 背景波前铺满整屏并淡出亮带的时刻：取四个屏幕角点到波前原点的最大距离，
 // 再加亮带完全消失所需的 reveal 0.18（见片元着色器 flash 的 smoothstep 区间）
 function revealEndAt(handoffAt: number) {
-  const host = canvasEl.value?.parentElement
-  const width = host?.clientWidth || window.innerWidth
-  const height = host?.clientHeight || window.innerHeight
+  const width = hostWidth || window.innerWidth
+  const height = hostHeight || window.innerHeight
   if (!width || !height) return 0
+  // 同一尺寸与 handoff 时刻下结果是常量，缓存后 render 每帧只读缓存，顺带避免反复触发延长扫描计时
+  const cache = revealEndCache
+  if (cache.handoffAt === handoffAt && cache.width === width && cache.height === height) {
+    return cache.value
+  }
   const aspect = width / height
   let maxDist = 0
   for (const [ux, uy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
     maxDist = Math.max(maxDist, heroRevealDistance(revealOrigin, ux, uy, aspect))
   }
-  return handoffAt + ((maxDist + 0.18) / HERO_REVEAL_SPEED) * 1000
+  const value = handoffAt + ((maxDist + 0.18) / HERO_REVEAL_SPEED) * 1000
+  revealEndCache = { handoffAt, width, height, value }
+  return value
 }
 
 function navRevealAt(handoffAt: number) {
-  const host = canvasEl.value?.parentElement
-  if (!host) return 0
-  const height = host.clientHeight || window.innerHeight
-  const width = host.clientWidth || window.innerWidth
+  const width = hostWidth || window.innerWidth
+  const height = hostHeight || window.innerHeight
   if (!height || !width) return 0
-  const navHeight = document.querySelector<HTMLElement>('.VPNavBar')?.offsetHeight || 64
+  const cache = navRevealCache
+  if (
+    cache.handoffAt === handoffAt &&
+    cache.width === width &&
+    cache.height === height &&
+    cache.navHeight === navHeight
+  ) {
+    return cache.value
+  }
   const targetY = 1 - navHeight / height
   const distance = heroRevealDistance(revealOrigin, 0.5, targetY, width / height)
-  return handoffAt + (distance / HERO_REVEAL_SPEED) * 1000
+  const value = handoffAt + (distance / HERO_REVEAL_SPEED) * 1000
+  navRevealCache = { handoffAt, width, height, navHeight, value }
+  return value
 }
 
 function maybeRevealNav(now: number) {
@@ -709,6 +733,9 @@ function resize() {
   if (!canvas || !gl) return
   const rect = canvas.parentElement?.getBoundingClientRect()
   if (!rect) return
+  hostWidth = rect.width
+  hostHeight = rect.height
+  navHeight = document.querySelector<HTMLElement>('.VPNavBar')?.offsetHeight || 64
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
   const width = Math.max(1, Math.round(rect.width * dpr))
   const height = Math.max(1, Math.round(rect.height * dpr))
@@ -852,7 +879,7 @@ watch(isScrolling, (scrolling) => {
   else syncAnimation()
 })
 
-onMounted(() => {
+function initGLScene() {
   if (!setupGL()) {
     // WebGL 不可用时背景直接缺席，导航不应一直隐藏
     revealNav()
@@ -893,6 +920,15 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange)
 
   start()
+}
+
+onMounted(() => {
+  // WebGL 着色器编译 + 首帧渲染推迟到 hydration 后的空闲时段，
+  // 避免和 LCP / 首屏绘制挤在同一个长任务里（4× CPU 下实测是 FCP 后最大尖峰）
+  cancelIdleInit = scheduleIdleTask(() => {
+    cancelIdleInit = null
+    initGLScene()
+  })
 })
 
 // 主题切换时 CSS 变量在同一次样式计算内更新，rAF 后读取可拿到新值
@@ -910,6 +946,10 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  if (cancelIdleInit) {
+    cancelIdleInit()
+    cancelIdleInit = null
+  }
   stop()
   if (navRevealTimer) {
     window.clearTimeout(navRevealTimer)

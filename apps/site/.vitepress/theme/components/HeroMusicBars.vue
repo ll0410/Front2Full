@@ -9,6 +9,7 @@ import {
   sampleAudioSpectrum,
   stopNavMusic
 } from '../composables/useNavMusic'
+import { scheduleIdleTask } from '../composables/scheduleIdleTask'
 
 /**
  * 主标题 DEV MANUAL 右侧的音柱（由导航栏音乐组件迁移而来）。
@@ -299,7 +300,9 @@ function onResize() {
   })
 }
 
-onMounted(() => {
+let cancelIdleInit: (() => void) | null = null
+
+function initMusicBars() {
   readPalette()
   // 等待一帧确保版本号已完成排版后再测量高度
   measureLayout()
@@ -308,9 +311,22 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
   if (navMusicPlaying.value) startVisualizer()
   prefetchMusicIfDesktop()
+}
+
+onMounted(() => {
+  // 音柱默认被隐藏的版本号包裹、首屏不可见：配色读取 / 布局测量 / 音频预取都放到空闲时段，
+  // 避免音频预取在首屏加载期间抢带宽，也避免挂载时的同步测量挤占 hydration 主线程
+  cancelIdleInit = scheduleIdleTask(() => {
+    cancelIdleInit = null
+    initMusicBars()
+  }, 600)
 })
 
 onBeforeUnmount(() => {
+  if (cancelIdleInit) {
+    cancelIdleInit()
+    cancelIdleInit = null
+  }
   if (frame) cancelAnimationFrame(frame)
   frame = 0
   if (resizeFrame) cancelAnimationFrame(resizeFrame)

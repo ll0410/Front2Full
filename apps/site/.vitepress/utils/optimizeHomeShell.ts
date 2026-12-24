@@ -83,8 +83,10 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   }
   const appUrl = appMatch[1]
   const dataUrl = `${base}assets/${dataFile}`
+  // vp-data 只负责 hydration 前的站点数据注入，首屏绘制并不等它：preload 保留以消除
+  // 执行期的串行瀑布，但降为低优先级，避免和异步全量 CSS / theme 首屏样式抢慢网带宽
   const preloadTags = [
-    `<link rel="preload" as="script" href="${dataUrl}">`,
+    `<link rel="preload" as="script" href="${dataUrl}" fetchpriority="low">`,
     `<link rel="modulepreload" href="${appUrl}">`
   ].join('\n    ')
 
@@ -104,17 +106,37 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   )
 }
 
-// tagline 首字母的故障 / 推弹动画要等背景波前传导到 tagline 下沿才由 JS 切为 running
-// （远晚于首帧），首帧完全不依赖；留在内联关键 CSS 只会增加关键路径字节，因此规则声明与
-// @keyframes 一并从内联 CSS 中剔除，等异步全量 CSS 应用后再按波前到达时序播放。注意不能
-// 剔除 f2f-letter-rise / f2f-tagline-rise：字母基态是隐藏位移，缺动画定义会一直不可见；
-// tagline 起始态参与首帧 LCP 候选。
-const DEFERRED_TAGLINE_ANIMATIONS = [
+// 首帧不依赖的动画 / 交互态样式交错给异步全量 CSS，减少内联关键 CSS 字节：
+// - tagline 首字母的故障 / 推弹动画要等背景波前传导到 tagline 下沿才由 JS 切为 running
+//   （远晚于首帧）；
+// - 立方体占位进度条在 hydration 空闲时段挂载前才显示，淡入 / 扫光动画首帧不依赖。
+// 注意不能剔除 f2f-letter-rise / f2f-tagline-rise：字母基态是隐藏位移，缺动画定义会一直
+// 不可见；tagline 起始态参与首帧 LCP 候选。
+const DEFERRED_ANIMATIONS = [
   'f2f-tagline-initial-glitch',
   'f2f-tagline-initial-rgb',
   'f2f-tagline-rest-push',
-  'f2f-tagline-rest-push-last'
+  'f2f-tagline-rest-push-last',
+  'hero-cube-placeholder-in',
+  'hero-cube-loading-sweep'
 ]
+
+// 版本号 / 音柱整体被父级 .f2f-hero-version 的默认隐藏规则盖住（opacity:0 + visibility:hidden），
+// 首帧只需要它们的定位 / 尺寸基础规则（避免缺少布局约束时隐藏盒子里横向排满 5×11 个数字
+// 撑出横向溢出）；像素方块、hover 滑出、音柱细节等交回全量 CSS
+const HERO_VERSION_FAMILY = /\.f2f-(?:hero-version|ver)\b/
+
+function shouldDeferRule(prelude: string): boolean {
+  const trimmed = prelude.trim()
+  const selectors = trimmed.split(',').map((sel) => sel.trim())
+  // 单选择器且不带交互 / 伪元素 / 结构伪类的基础布局规则保留
+  const isBaseLayoutRule =
+    !trimmed.includes(',') &&
+    !/:(?:hover|focus|has\(|nth-child|not\(|before|after)/.test(trimmed)
+  if (selectors.some((sel) => sel.includes('.hero-music-bars'))) return !isBaseLayoutRule
+  if (!selectors.some((sel) => HERO_VERSION_FAMILY.test(sel))) return false
+  return !isBaseLayoutRule
+}
 
 interface CssBlock {
   prelude: string
@@ -132,7 +154,7 @@ function stripDeferredAnimations(blocks: CssBlock[]): CssBlock[] {
   return blocks.flatMap((block) => {
     if (block.prelude.startsWith('@keyframes ')) {
       const name = block.prelude.slice('@keyframes '.length).trim()
-      return DEFERRED_TAGLINE_ANIMATIONS.includes(name) ? [] : [block]
+      return DEFERRED_ANIMATIONS.includes(name) ? [] : [block]
     }
     if (block.prelude.startsWith('@media') || block.prelude.startsWith('@supports')) {
       return [
@@ -143,19 +165,20 @@ function stripDeferredAnimations(blocks: CssBlock[]): CssBlock[] {
       ]
     }
     if (block.prelude.startsWith('@')) return [block]
+    if (shouldDeferRule(block.prelude)) return []
 
     const declarations = splitDeclarations(block.body)
     const hasDeferred = declarations.some((decl) => {
       const { name, value } = splitDeclaration(decl)
       if (name !== 'animation' && name !== 'animation-name') return false
-      return DEFERRED_TAGLINE_ANIMATIONS.some((anim) => value.includes(anim))
+      return DEFERRED_ANIMATIONS.some((anim) => value.includes(anim))
     })
     if (!hasDeferred) return [block]
 
     const kept = declarations.filter((decl) => {
       const { name, value } = splitDeclaration(decl)
       if (name === 'animation' || name === 'animation-name') {
-        return !DEFERRED_TAGLINE_ANIMATIONS.some((anim) => value.includes(anim))
+        return !DEFERRED_ANIMATIONS.some((anim) => value.includes(anim))
       }
       // 动画被推迟后 will-change 也一起推迟，避免首帧白白提升合成层
       if (name === 'will-change') return false

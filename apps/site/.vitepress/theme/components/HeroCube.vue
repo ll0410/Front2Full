@@ -8,6 +8,7 @@ import { useRouter, withBase } from 'vitepress'
 import { resolveHeroCellTopic, resolveHeroFaceTopic } from '../../data/heroCubeMap'
 import { useHeroPreview } from '../composables/useHeroPreview'
 import { isScrolling } from '../composables/useScrollActivity'
+import { scheduleIdleTask } from '../composables/scheduleIdleTask'
 import { useReadTopics } from '../composables/useReadTopics'
 import {
   HERO_SCAN_CLEANUP_MS,
@@ -550,7 +551,9 @@ function onCubeClick(event: MouseEvent) {
   })
 }
 
-onMounted(() => {
+let cancelIdleStart: (() => void) | null = null
+
+function initCube() {
   loadReadTopics()
   ready.value = true
   spinOffset.value = randomSpinOffset()
@@ -568,9 +571,22 @@ onMounted(() => {
   desktopMql = window.matchMedia('(min-width: 960px)')
   desktopMql.addEventListener('change', onDesktopQueryChange)
   void nextTick(startSpin)
+}
+
+onMounted(() => {
+  // 162 个面片的 3D DOM 挂载与扫描启动推迟到 hydration 后的空闲时段，
+  // 期间 SSR 占位进度条继续展示；避免和主标题 / tagline 的首屏绘制挤在同一帧
+  cancelIdleStart = scheduleIdleTask(() => {
+    cancelIdleStart = null
+    initCube()
+  }, 400)
 })
 
 onBeforeUnmount(() => {
+  if (cancelIdleStart) {
+    cancelIdleStart()
+    cancelIdleStart = null
+  }
   if (scanTimer) window.clearTimeout(scanTimer)
   scanTimer = 0
   clearHeroScanHandoff()

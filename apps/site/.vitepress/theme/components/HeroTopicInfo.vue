@@ -138,13 +138,16 @@ function scheduleWavePlay() {
   }
 
   const elapsed = now - waveMountedAt
+  // 立方体挂载已推迟到 hydration 空闲时段：占位进度条还在时不要走无扫描兜底，
+  // 否则 tagline 故障动画会早于背景波前被误触发
+  const cubePending = Boolean(document.querySelector('.hero-cube-placeholder'))
   // 没有立方体扫描信号（兜底场景）时沿用原来的 0.34s 起步
-  if (handoffAt <= 0 && elapsed >= 150) {
+  if (handoffAt <= 0 && !cubePending && elapsed >= 150) {
     startWavePlay(Math.max(0, 340 - elapsed))
     return
   }
   // 有扫描信号但 1s 内仍取不到完整几何（异常布局）时直接开播，避免永远停在初始态
-  if (elapsed >= 1000) {
+  if (elapsed >= (cubePending ? 1500 : 1000)) {
     startWavePlay(0)
     return
   }
