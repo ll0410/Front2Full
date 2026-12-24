@@ -2,11 +2,12 @@
 /**
  * 首页第一屏的背景动画层：复刻 trae.ai 首屏的动态方块流体背景。
  *
- * 视觉由两层叠加构成（参考站真实 shader 的等价单 pass 移植，不引入 three.js）：
- * 1. 流体场：3 层 FBM 噪声在 UV 上生成连续流动的「亮度场」；
- * 2. 方格像素化：把画面切成 5px 方块 + 2px 间隙的网格，每个方格按另一套
- *    流体 flow 向量去采样亮度场，亮度超过阈值（带随机扰动）的格子显色，
- *    其余输出背景色；显色格按 blockId 的稳定随机数决定强调色 / 次要色。
+ * 渲染分两趟（不引入 three.js）：
+ * 1. 离屏状态纹理（1 像素 = 1 个方格）：3 层 FBM 噪声流体场按另一套 flow 向量决定每个
+ *    方格的目标颜色与不透明度（亮度超阈值显色、波前亮带强制点亮、立方体周围挖空），
+ *    再与上一帧状态做指数平滑，让方块的显示 / 消失都是淡入淡出；
+ * 2. 屏幕合成：把画面切成 20px 方块（无间隙）的网格，默认只画 0.5px 边框、内部镂空显示背景，
+ *    边框按状态纹理的不透明度向背景色混合；只有鼠标 hover 的格子整格填充背景色，扫描波前仍只描边。
  *
  * 鼠标靠近时，方块颜色在强调色与次要色之间按距离混合（参考站的颜色反转高亮）。
  * 配色全部在运行时从站点 CSS 变量读取，明暗主题切换时仅更新 uniform，不重建画布。
@@ -30,9 +31,13 @@ const { isDark } = useData()
 
 const canvasEl = ref<HTMLCanvasElement | null>(null)
 
-// 与参考站一致的常量：方块 5px + 间隙 2px（CSS 像素，按 DPR 放大保持清晰）
-const PIXEL_SIZE = 5
-const PIXEL_GAP = 2
+// 方块 20px、无间隙（CSS 像素，按 DPR 放大保持清晰）
+const PIXEL_SIZE = 20
+const PIXEL_GAP = 0
+// 方块只画边框不填充：边框宽度（CSS 像素），颜色沿用原方块填充色
+const BORDER_WIDTH = 0.5
+// 方块显隐淡入淡出的时间常数（秒）：每帧按 1 - exp(-dt / tau) 向目标不透明度逼近
+const FADE_TAU = 0.12
 // 阈值与着色比例：参考站为 0.87，这里取中间值 0.90，在避免大面积聚集的同时保持适当密度
 const THRESHOLD = 0.9
 const GREEN_RATIO = 0.49
@@ -48,7 +53,7 @@ void main() {
 }
 `
 
-const FRAGMENT_SHADER = `
+const BLOCK_FRAGMENT_COMMON = `
 precision highp float;
 
 uniform vec2 uResolution;
@@ -125,20 +130,11 @@ vec2 fluidFlow(vec2 uv, float time) {
   return flowVector;
 }
 
-void main() {
-  vec2 pixelCoord = gl_FragCoord.xy;
+// 计算某个方格当前帧的目标颜色与不透明度（alpha = 0 表示该格应隐藏）
+vec4 blockTarget(vec2 blockId) {
   float pixelSize = ${PIXEL_SIZE.toFixed(1)} * uDpr;
   float pixelGap = ${PIXEL_GAP.toFixed(1)} * uDpr;
   float totalSize = pixelSize + pixelGap;
-
-  vec2 blockId = floor(pixelCoord / totalSize);
-  vec2 posInBlock = pixelCoord - blockId * totalSize;
-
-  // 方块之间的间隙直接输出背景色
-  if (posInBlock.x > pixelSize || posInBlock.y > pixelSize) {
-    gl_FragColor = vec4(uBg, 1.0);
-    return;
-  }
 
   vec2 blockCenter = (blockId * totalSize + vec2(pixelSize * 0.5)) / uResolution;
   float rand = random(blockId);
@@ -155,8 +151,7 @@ void main() {
   // 波前推进速度（每秒钟扫过的高度比例），约 1.1s 扫完全屏
   float reveal = uRevealTime * ${HERO_REVEAL_SPEED.toFixed(2)} - revealDist;
   if (reveal <= 0.0) {
-    gl_FragColor = vec4(uBg, 1.0);
-    return;
+    return vec4(0.0);
   }
 
   // 每个方格统一采样同一个被流动推移后的流体位置：
@@ -185,8 +180,7 @@ void main() {
   float appear = smoothstep(0.0, 0.05, reveal);
   float flash = 1.0 - smoothstep(0.0, 0.18, reveal);
   if (!lit && flash <= 0.001) {
-    gl_FragColor = vec4(uBg, 1.0);
-    return;
+    return vec4(0.0);
   }
 
   // 3D 立方体周围挖空：按方向取多层噪声调制边界半径，形成每次刷新都不同的不规则轮廓；
@@ -206,8 +200,7 @@ void main() {
     float cSpot = random(blockId + vec2(91.7, 37.3));
     float clearThreshold = mix(1.0, cReveal, uClearActive);
     if (cSpot > clearThreshold) {
-      gl_FragColor = vec4(uBg, 1.0);
-      return;
+      return vec4(0.0);
     }
   }
 
@@ -220,9 +213,8 @@ void main() {
   vec3 sweepColor = clamp(mix(vec3(sweepLuma), sweepBase, 1.25), 0.0, 1.0);
   sweepColor = mix(sweepColor, vec3(1.0), 0.18);
 
-  vec3 color;
   if (lit) {
-    color = rand < ${GREEN_RATIO.toFixed(2)} ? uAccent : uSecondary;
+    vec3 color = rand < ${GREEN_RATIO.toFixed(2)} ? uAccent : uSecondary;
 
     // 鼠标附近颜色反转：强调色 ↔ 次要色平滑过渡
     float dist = distance(blockCenter, uMouse);
@@ -232,15 +224,95 @@ void main() {
       color = mix(color, other, mouseFactor);
     }
 
-    // 波前刚扫过的格子先淡入并亮成提亮后的强调色（高亮前沿），随后回落为正常流体配色
+    // 波前刚扫过的格子先亮成提亮后的强调色（高亮前沿），随后回落为正常流体配色
     color = mix(color, sweepColor, flash);
-    color = mix(uBg, color, appear);
+    return vec4(color, appear);
+  }
+  // 波前强制作色的格子统一用提亮后的强调色，随前沿离去淡出
+  return vec4(sweepColor, appear * flash);
+}
+`
+
+// 第一趟：1 像素 = 1 个方格，把目标状态与上一帧状态做指数平滑得到淡入淡出后的持久状态
+const STATE_FRAGMENT_SHADER = `
+${BLOCK_FRAGMENT_COMMON}
+
+uniform sampler2D uState;
+uniform vec2 uGridSize;
+uniform float uFade;
+
+void main() {
+  vec2 blockId = floor(gl_FragCoord.xy);
+  vec4 prev = texture2D(uState, (blockId + 0.5) / uGridSize);
+  vec4 target = blockTarget(blockId);
+
+  vec4 cur;
+  cur.a = mix(prev.a, target.a, uFade);
+  // 淡入直接用目标色、淡出保留原色，避免过渡期间边框颜色随 alpha 一起漂移变暗
+  if (prev.a <= 0.001) {
+    cur.rgb = target.rgb;
+  } else if (target.a <= 0.0) {
+    cur.rgb = prev.rgb;
   } else {
-    // 波前强制作色的格子统一用提亮后的强调色，随前沿离去淡出
-    color = mix(uBg, sweepColor, appear * flash);
+    cur.rgb = mix(prev.rgb, target.rgb, uFade);
+  }
+  gl_FragColor = cur;
+}
+`
+
+// 第二趟：按网格画方块（默认只描边；鼠标 hover 的格子整格填充）
+const RENDER_FRAGMENT_SHADER = `
+precision highp float;
+
+uniform sampler2D uState;
+uniform vec2 uGridSize;
+uniform vec3 uBg;
+uniform float uDpr;
+uniform vec2 uResolution;
+uniform vec2 uMouse;
+
+void main() {
+  vec2 pixelCoord = gl_FragCoord.xy;
+  float pixelSize = ${PIXEL_SIZE.toFixed(1)} * uDpr;
+  float pixelGap = ${PIXEL_GAP.toFixed(1)} * uDpr;
+  float totalSize = pixelSize + pixelGap;
+
+  vec2 blockId = floor(pixelCoord / totalSize);
+  vec2 posInBlock = pixelCoord - blockId * totalSize;
+
+  // 方块之间的间隙输出背景色
+  if (posInBlock.x > pixelSize || posInBlock.y > pixelSize) {
+    gl_FragColor = vec4(uBg, 1.0);
+    return;
   }
 
-  gl_FragColor = vec4(color, 1.0);
+  vec4 state = texture2D(uState, (blockId + 0.5) / uGridSize);
+  if (state.a <= 0.001) {
+    gl_FragColor = vec4(uBg, 1.0);
+    return;
+  }
+
+  // 方块默认只显示边框：内部镂空输出背景色，边框内采样状态纹理按不透明度混合。
+  // gl_FragCoord 取像素中心（+0.5），边框至少保留 1 个设备像素，否则 DPR=1 时 0.5px 边框宽度为 0
+  float borderSize = max(${BORDER_WIDTH.toFixed(1)} * uDpr, 1.0);
+  bool onBorder =
+    posInBlock.x < borderSize ||
+    posInBlock.y < borderSize ||
+    posInBlock.x > pixelSize - borderSize ||
+    posInBlock.y > pixelSize - borderSize;
+
+  // 只有 hover 的格子整格填充（显示方块背景色）：填充强度用与第一趟相同的鼠标影响公式，
+  // 保证填充区域与颜色反转同步；扫描波前只描边不填充
+  float fill = 0.0;
+  if (!onBorder) {
+    vec2 blockCenter = (blockId * totalSize + vec2(pixelSize * 0.5)) / uResolution;
+    float mouseDist = distance(blockCenter, uMouse);
+    float mouseFactor = (1.0 - smoothstep(0.0, ${MOUSE_RADIUS.toFixed(2)}, mouseDist)) * ${MOUSE_STRENGTH.toFixed(2)};
+    fill = clamp(mouseFactor, 0.0, 1.0);
+  }
+
+  float cover = onBorder ? 1.0 : fill;
+  gl_FragColor = vec4(mix(uBg, state.rgb, state.a * cover), 1.0);
 }
 `
 
@@ -275,13 +347,15 @@ function parseColor(value: string, fallback: RGB): RGB {
 }
 
 let gl: WebGLRenderingContext | null = null
-let program: WebGLProgram | null = null
+let stateProgram: WebGLProgram | null = null
+let renderProgram: WebGLProgram | null = null
 let quadBuffer: WebGLBuffer | null = null
-let uniforms: {
+let statePosLoc = -1
+let renderPosLoc = -1
+let stateUniforms: {
   resolution: WebGLUniformLocation | null
   time: WebGLUniformLocation | null
   dpr: WebGLUniformLocation | null
-  bg: WebGLUniformLocation | null
   accent: WebGLUniformLocation | null
   secondary: WebGLUniformLocation | null
   mouse: WebGLUniformLocation | null
@@ -291,7 +365,25 @@ let uniforms: {
   clearActive: WebGLUniformLocation | null
   revealOrigin: WebGLUniformLocation | null
   revealTime: WebGLUniformLocation | null
+  state: WebGLUniformLocation | null
+  gridSize: WebGLUniformLocation | null
+  fade: WebGLUniformLocation | null
 } | null = null
+let renderUniforms: {
+  dpr: WebGLUniformLocation | null
+  bg: WebGLUniformLocation | null
+  state: WebGLUniformLocation | null
+  gridSize: WebGLUniformLocation | null
+  resolution: WebGLUniformLocation | null
+  mouse: WebGLUniformLocation | null
+} | null = null
+
+// 离屏方格状态纹理（ping-pong 两张）：1 像素 = 1 个方格，RGBA = 颜色 + 不透明度
+let stateTextures: [WebGLTexture, WebGLTexture] | null = null
+let stateFbos: [WebGLFramebuffer, WebGLFramebuffer] | null = null
+let stateIndex = 0
+let gridW = 0
+let gridH = 0
 
 // 立方体周围不规则透明区的状态：中心/半径用 UV 表示，seed 每次加载随机生成
 const clearCenter = { x: 0.5, y: 0.5 }
@@ -317,6 +409,7 @@ let themeRaf = 0
 let maskRaf = 0
 let elapsed = 0
 let lastTs = 0
+let lastRenderAt = 0
 let intersecting = true
 let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
@@ -332,10 +425,49 @@ function compile(type: number, source: string) {
   gl.shaderSource(shader, source)
   gl.compileShader(shader)
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error('[HeroBackground] shader compile failed:', gl.getShaderInfoLog(shader))
     gl.deleteShader(shader)
     return null
   }
   return shader
+}
+
+function compileProgram(fsSource: string) {
+  if (!gl) return null
+  const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER)
+  const fs = compile(gl.FRAGMENT_SHADER, fsSource)
+  if (!vs || !fs) {
+    if (vs) gl.deleteShader(vs)
+    if (fs) gl.deleteShader(fs)
+    return null
+  }
+  const prog = gl.createProgram()
+  if (!prog) {
+    gl.deleteShader(vs)
+    gl.deleteShader(fs)
+    return null
+  }
+  gl.attachShader(prog, vs)
+  gl.attachShader(prog, fs)
+  // 两个 program 都把全屏三角形的 aPos 固定到 location 0，共用同一份顶点属性配置
+  gl.bindAttribLocation(prog, 0, 'aPos')
+  gl.linkProgram(prog)
+  gl.deleteShader(vs)
+  gl.deleteShader(fs)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog)
+    return null
+  }
+  return prog
+}
+
+function drawFullScreen(prog: WebGLProgram, posLoc: number) {
+  if (!gl) return
+  gl.useProgram(prog)
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer)
+  gl.enableVertexAttribArray(posLoc)
+  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0)
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 
 function setupGL() {
@@ -354,53 +486,54 @@ function setupGL() {
   if (!context) return false
   gl = context
 
-  const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER)
-  const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER)
-  if (!vs || !fs) return false
-
-  const prog = gl.createProgram()
-  if (!prog) return false
-  gl.attachShader(prog, vs)
-  gl.attachShader(prog, fs)
-  gl.linkProgram(prog)
-  gl.deleteShader(vs)
-  gl.deleteShader(fs)
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    gl.deleteProgram(prog)
+  const stateProg = compileProgram(STATE_FRAGMENT_SHADER)
+  const renderProg = compileProgram(RENDER_FRAGMENT_SHADER)
+  if (!stateProg || !renderProg) {
+    if (stateProg) gl.deleteProgram(stateProg)
+    if (renderProg) gl.deleteProgram(renderProg)
     return false
   }
-  gl.useProgram(prog)
+  stateProgram = stateProg
+  renderProgram = renderProg
 
-  uniforms = {
-    resolution: gl.getUniformLocation(prog, 'uResolution'),
-    time: gl.getUniformLocation(prog, 'uTime'),
-    dpr: gl.getUniformLocation(prog, 'uDpr'),
-    bg: gl.getUniformLocation(prog, 'uBg'),
-    accent: gl.getUniformLocation(prog, 'uAccent'),
-    secondary: gl.getUniformLocation(prog, 'uSecondary'),
-    mouse: gl.getUniformLocation(prog, 'uMouse'),
-    clearCenter: gl.getUniformLocation(prog, 'uClearCenter'),
-    clearScale: gl.getUniformLocation(prog, 'uClearScale'),
-    clearSeed: gl.getUniformLocation(prog, 'uClearSeed'),
-    clearActive: gl.getUniformLocation(prog, 'uClearActive'),
-    revealOrigin: gl.getUniformLocation(prog, 'uRevealOrigin'),
-    revealTime: gl.getUniformLocation(prog, 'uRevealTime')
+  stateUniforms = {
+    resolution: gl.getUniformLocation(stateProg, 'uResolution'),
+    time: gl.getUniformLocation(stateProg, 'uTime'),
+    dpr: gl.getUniformLocation(stateProg, 'uDpr'),
+    accent: gl.getUniformLocation(stateProg, 'uAccent'),
+    secondary: gl.getUniformLocation(stateProg, 'uSecondary'),
+    mouse: gl.getUniformLocation(stateProg, 'uMouse'),
+    clearCenter: gl.getUniformLocation(stateProg, 'uClearCenter'),
+    clearScale: gl.getUniformLocation(stateProg, 'uClearScale'),
+    clearSeed: gl.getUniformLocation(stateProg, 'uClearSeed'),
+    clearActive: gl.getUniformLocation(stateProg, 'uClearActive'),
+    revealOrigin: gl.getUniformLocation(stateProg, 'uRevealOrigin'),
+    revealTime: gl.getUniformLocation(stateProg, 'uRevealTime'),
+    state: gl.getUniformLocation(stateProg, 'uState'),
+    gridSize: gl.getUniformLocation(stateProg, 'uGridSize'),
+    fade: gl.getUniformLocation(stateProg, 'uFade')
   }
-  program = prog
+  renderUniforms = {
+    dpr: gl.getUniformLocation(renderProg, 'uDpr'),
+    bg: gl.getUniformLocation(renderProg, 'uBg'),
+    state: gl.getUniformLocation(renderProg, 'uState'),
+    gridSize: gl.getUniformLocation(renderProg, 'uGridSize'),
+    resolution: gl.getUniformLocation(renderProg, 'uResolution'),
+    mouse: gl.getUniformLocation(renderProg, 'uMouse')
+  }
 
   quadBuffer = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer)
   // 覆盖整个裁剪空间的大三角形（比两个三角形少一次 draw 拼接）
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-  const posLoc = gl.getAttribLocation(prog, 'aPos')
-  gl.enableVertexAttribArray(posLoc)
-  gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0)
+  statePosLoc = gl.getAttribLocation(stateProg, 'aPos')
+  renderPosLoc = gl.getAttribLocation(renderProg, 'aPos')
 
   return true
 }
 
 function applyThemeColors() {
-  if (!gl || !program || !uniforms) return
+  if (!gl || !stateProgram || !renderProgram || !stateUniforms || !renderUniforms) return
   const theme = isDark.value ? 'dark' : 'light'
   const fallback = FALLBACK_COLORS[theme]
   const styles = getComputedStyle(document.documentElement)
@@ -414,10 +547,12 @@ function applyThemeColors() {
     fallback.secondary
   )
 
-  gl.useProgram(program)
-  gl.uniform3fv(uniforms.bg, bg)
-  gl.uniform3fv(uniforms.accent, accent)
-  gl.uniform3fv(uniforms.secondary, secondary)
+  // 状态纹理只存方块自身颜色与不透明度，背景色只在合成时用，换主题无需重置状态
+  gl.useProgram(stateProgram)
+  gl.uniform3fv(stateUniforms.accent, accent)
+  gl.uniform3fv(stateUniforms.secondary, secondary)
+  gl.useProgram(renderProgram)
+  gl.uniform3fv(renderUniforms.bg, bg)
 
   const canvas = canvasEl.value
   if (canvas) {
@@ -537,6 +672,38 @@ function updateCubeMask() {
   setHeroRevealOrigin(revealOrigin.x, revealOrigin.y)
 }
 
+// 重建离屏方格状态纹理：尺寸 = 当前画布能容纳的方格列数 × 行数（1 像素 = 1 个方格）
+function rebuildState(w: number, h: number) {
+  if (!gl) return
+  if (stateTextures) stateTextures.forEach((tex) => gl!.deleteTexture(tex))
+  if (stateFbos) stateFbos.forEach((fbo) => gl!.deleteFramebuffer(fbo))
+  gridW = w
+  gridH = h
+  stateIndex = 0
+  const textures: WebGLTexture[] = []
+  const fbos: WebGLFramebuffer[] = []
+  for (let i = 0; i < 2; i++) {
+    const tex = gl.createTexture()
+    const fbo = gl.createFramebuffer()
+    if (!tex || !fbo) continue
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    // 传 null 时纹理内容按规范清零：alpha = 0 表示所有方格初始隐藏，随后由淡入渐显
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+    textures.push(tex)
+    fbos.push(fbo)
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.bindTexture(gl.TEXTURE_2D, null)
+  stateTextures = textures.length === 2 ? [textures[0], textures[1]] : null
+  stateFbos = fbos.length === 2 ? [fbos[0], fbos[1]] : null
+}
+
 function resize() {
   const canvas = canvasEl.value
   if (!canvas || !gl) return
@@ -550,27 +717,40 @@ function resize() {
     canvas.height = height
   }
   gl.viewport(0, 0, canvas.width, canvas.height)
-  if (uniforms && program) {
-    gl.useProgram(program)
-    gl.uniform2f(uniforms.resolution, canvas.width, canvas.height)
-    gl.uniform1f(uniforms.dpr, dpr)
+  if (stateProgram && stateUniforms) {
+    gl.useProgram(stateProgram)
+    gl.uniform2f(stateUniforms.resolution, canvas.width, canvas.height)
+    gl.uniform1f(stateUniforms.dpr, dpr)
   }
+  if (renderProgram && renderUniforms) {
+    gl.useProgram(renderProgram)
+    gl.uniform1f(renderUniforms.dpr, dpr)
+    gl.uniform2f(renderUniforms.resolution, canvas.width, canvas.height)
+  }
+  const totalSize = Math.max(1, (PIXEL_SIZE + PIXEL_GAP) * dpr)
+  const gw = Math.max(1, Math.ceil(canvas.width / totalSize))
+  const gh = Math.max(1, Math.ceil(canvas.height / totalSize))
+  if (gw !== gridW || gh !== gridH) rebuildState(gw, gh)
   updateCubeMask()
 }
 
-function render() {
-  if (!gl || !program || !uniforms) return
+function render(frameDt?: number) {
+  if (!gl || !stateProgram || !renderProgram || !stateUniforms || !renderUniforms) return
+  const canvas = canvasEl.value
+  if (!canvas || !stateTextures || !stateFbos || !gridW || !gridH) return
 
   // 鼠标按帧缓动逼近目标（与参考站每帧 ease 0.08 一致）
   mouse.x += (mouseTarget.x - mouse.x) * MOUSE_EASE
   mouse.y += (mouseTarget.y - mouse.y) * MOUSE_EASE
 
-  gl.useProgram(program)
-  gl.uniform1f(uniforms.time, elapsed)
-  gl.uniform2f(uniforms.mouse, mouse.x, mouse.y)
+  // 淡入淡出：按真实帧间隔做指数平滑；非 rAF 触发（resize / 主题切换）时取距上次渲染的间隔
+  const now = performance.now()
+  const dt =
+    frameDt ?? (lastRenderAt ? Math.min(Math.max((now - lastRenderAt) / 1000, 0), 0.1) : 1 / 60)
+  lastRenderAt = now
+  const fade = 1 - Math.exp(-dt / FADE_TAU)
 
   // 立方体周围遮罩默认不显示，等背景小方块扫描动画结束（heroScanDone）后再淡入
-  const now = performance.now()
   if (!heroScanDone.value) {
     clearFadeAt = 0
   } else if (!clearFadeAt) {
@@ -578,11 +758,6 @@ function render() {
   }
   const clearRaw = clearFadeAt ? Math.min((now - clearFadeAt) / CLEAR_FADE_MS, 1) : 0
   const clearFade = clearRaw * clearRaw * (3 - 2 * clearRaw)
-  gl.uniform1f(uniforms.clearActive, clearActive * clearFade)
-  gl.uniform2f(uniforms.clearCenter, clearCenter.x, clearCenter.y)
-  gl.uniform2f(uniforms.clearScale, clearScale.x, clearScale.y)
-  gl.uniform1f(uniforms.clearSeed, clearSeed)
-  gl.uniform2f(uniforms.revealOrigin, revealOrigin.x, revealOrigin.y)
 
   // 传导计时：立方体扫描波前到达底部时（handoffAt）背景开始作色；
   // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白
@@ -592,11 +767,42 @@ function render() {
     if (endAt > 0) extendHeroScanDone(endAt)
   }
   const revealTime = handoffAt > 0 ? (now - handoffAt) / 1000 : now - mountedAt > 150 ? 60 : -1
-  gl.uniform1f(uniforms.revealTime, revealTime)
+
+  // 第一趟：读上一帧状态纹理、写另一张 FBO（乒乓切换），得到淡入淡出后的当前状态
+  const readTex = stateTextures[stateIndex]
+  const writeTex = stateTextures[1 - stateIndex]
+  const writeFbo = stateFbos[1 - stateIndex]
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, writeFbo)
+  gl.viewport(0, 0, gridW, gridH)
+  gl.useProgram(stateProgram)
+  gl.uniform1f(stateUniforms.time, elapsed)
+  gl.uniform2f(stateUniforms.mouse, mouse.x, mouse.y)
+  gl.uniform1f(stateUniforms.clearActive, clearActive * clearFade)
+  gl.uniform2f(stateUniforms.clearCenter, clearCenter.x, clearCenter.y)
+  gl.uniform2f(stateUniforms.clearScale, clearScale.x, clearScale.y)
+  gl.uniform1f(stateUniforms.clearSeed, clearSeed)
+  gl.uniform2f(stateUniforms.revealOrigin, revealOrigin.x, revealOrigin.y)
+  gl.uniform1f(stateUniforms.revealTime, revealTime)
+  gl.uniform2f(stateUniforms.gridSize, gridW, gridH)
+  gl.uniform1f(stateUniforms.fade, fade)
+  gl.activeTexture(gl.TEXTURE0)
+  gl.bindTexture(gl.TEXTURE_2D, readTex)
+  gl.uniform1i(stateUniforms.state, 0)
+  drawFullScreen(stateProgram, statePosLoc)
+  stateIndex = 1 - stateIndex
+
+  // 第二趟：把状态纹理画到屏幕，按不透明度混合背景；仅 hover 的格子整格填充
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.viewport(0, 0, canvas.width, canvas.height)
+  gl.useProgram(renderProgram)
+  gl.uniform2f(renderUniforms.gridSize, gridW, gridH)
+  gl.uniform2f(renderUniforms.mouse, mouse.x, mouse.y)
+  gl.bindTexture(gl.TEXTURE_2D, writeTex)
+  gl.uniform1i(renderUniforms.state, 0)
+  drawFullScreen(renderProgram, renderPosLoc)
 
   maybeRevealNav(now)
-
-  gl.drawArrays(gl.TRIANGLES, 0, 3)
 }
 
 function shouldAnimate() {
@@ -609,7 +815,7 @@ function tick(ts: number) {
   const dt = Math.min(Math.max((ts - lastTs) / 1000, 0), 0.1)
   lastTs = ts
   elapsed += dt
-  render()
+  render(dt)
   if (shouldAnimate()) raf = requestAnimationFrame(tick)
 }
 
@@ -654,6 +860,7 @@ onMounted(() => {
   }
 
   mountedAt = performance.now()
+  lastRenderAt = 0
   clearFadeAt = 0
   resize()
   applyThemeColors()
@@ -718,14 +925,25 @@ onBeforeUnmount(() => {
   window.removeEventListener('mousemove', onPointerMove)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   if (gl) {
-    if (program) gl.deleteProgram(program)
+    if (stateProgram) gl.deleteProgram(stateProgram)
+    if (renderProgram) gl.deleteProgram(renderProgram)
     if (quadBuffer) gl.deleteBuffer(quadBuffer)
+    if (stateTextures) stateTextures.forEach((tex) => gl!.deleteTexture(tex))
+    if (stateFbos) stateFbos.forEach((fbo) => gl!.deleteFramebuffer(fbo))
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
   gl = null
-  program = null
+  stateProgram = null
+  renderProgram = null
   quadBuffer = null
-  uniforms = null
+  stateUniforms = null
+  renderUniforms = null
+  stateTextures = null
+  stateFbos = null
+  gridW = 0
+  gridH = 0
+  stateIndex = 0
+  lastRenderAt = 0
 })
 </script>
 

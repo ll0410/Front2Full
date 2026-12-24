@@ -121,6 +121,12 @@ body::-webkit-scrollbar {
   --f2f-hero-block-accent: #c8f560;
   --f2f-hero-block-secondary: #3d4b33;
 
+  /* DEV MANUAL 主标题投影（drop-shadow 函数列表，挂在 .f2f-hero-letters 的 filter 上）：
+     近距紧贴暗影 + 远距柔化暗影两层叠加，给墨字压出厚度，与背景方块拉开层级 */
+  --f2f-hero-title-shadow:
+    drop-shadow(0 0.025em 0.02em rgba(23, 33, 13, 0.28))
+    drop-shadow(0 0.08em 0.18em rgba(23, 33, 13, 0.16));
+
   /* 首屏 3D 立方体玻璃线框：浅色下用墨绿半透明描边与不同受光面的浅填充 */
   --f2f-cube-occlude: transparent;
   --f2f-cube-line: rgba(23, 33, 13, 0.2);
@@ -211,6 +217,11 @@ body::-webkit-scrollbar {
   /* 深色下首屏背景方块配色：亮青柠提亮、次要色提到纯白 */
   --f2f-hero-block-accent: #e8ff9e;
   --f2f-hero-block-secondary: #ffffff;
+
+  /* 深色下主标题投影：纯黑背景上暗影只压在亮方块上显形，加深一档保证白字浮在方块之上 */
+  --f2f-hero-title-shadow:
+    drop-shadow(0 0.025em 0.02em rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0.09em 0.22em rgba(0, 0, 0, 0.45));
 
   /* 深色下 3D 立方体玻璃线框：浅灰描边 + 幽灵般的透明面，高亮为亮青柠玻璃
      深色背景是纯黑，白色半透明面压在白字上等于没压（白+白）；叠一层黑色遮光，
@@ -2085,6 +2096,15 @@ html.is-f2f-scrolling #app .VPNavBar:not(.top):not(.screen-open) {
 #VPContent .VPHero .hero-info .text .f2f-hero-letters {
   display: inline-block;
   white-space: pre;
+}
+
+/* 主标题投影：用父级 filter: drop-shadow 而不是 text-shadow ——
+   每个字母外层 .f2f-letter 带 overflow:hidden 作为入场遮罩，text-shadow 画在字母盒内
+   会被逐字裁出硬边；drop-shadow 作用在字母群组裁剪后的结果上，投出整词完整轮廓的暗影，
+   两层投影（紧贴暗影 + 柔化远影）让主标题从动态背景方块上方浮起，增强层级感与空间感。
+   只挂 .f2f-hero-letters：右侧版本号是兄弟节点，不继承这层影响性能的 filter */
+#VPContent .VPHero .hero-info--default .text .f2f-hero-letters {
+  filter: var(--f2f-hero-title-shadow);
 }
 
 #VPContent .VPHero .hero-info .text .f2f-letter {
