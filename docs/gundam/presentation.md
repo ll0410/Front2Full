@@ -1,7 +1,7 @@
 # 10 · 画布、缩放体系、渲染、主题、特效、性能与全屏
 
 > 上级索引：[docs/gundam/README.md](./README.md)。
-> 本册是渲染管线与运行时生命周期的唯一权威：DPR 画布、`UNIT` 块坐标、`speedScale / visualScale / playerScale / enemyScale` 唯一缩放体系、渲染层级顺序、深浅主题适配、爆炸/变身/TRANS-AM/行走视觉参数、rAF 门控、事件清单与全屏。
+> 本册是渲染管线与运行时生命周期的唯一权威：DPR 画布、`UNIT` 块坐标、`speedScale / visualScale / playerScale / enemyScale` 唯一缩放体系、渲染层级顺序、固定深色主题配色、爆炸/变身/TRANS-AM/行走视觉参数、rAF 门控、事件清单与全屏。
 > 各玩法元素的规则在对应分册（手臂 [05](./arms-targeting.md)、武器 [04](./player-weapons.md)、楼体 [09](./buildings.md)、轰炸 [08](./bombardment.md)）；音频在 [11](./audio.md)。
 
 ## 代码位置（[HeroGame.vue](../../apps/site/.vitepress/theme/components/HeroGame.vue)）
@@ -11,7 +11,7 @@
 | `UNIT = 4` | 1 像素块 = 4 CSS 像素；画布逻辑坐标以块为单位 |
 | `resize()`（约 1186 行）、`computeScales()`（约 895 行） | 测量容器、算 `width/height/speedScale/visualScale/playerScale/enemyScale`、设置 backing store 与 ctx transform |
 | `render()`（约 2824 行起） | 每帧按固定层级顺序绘制 |
-| `readPalette()`（约 918 行）、`palette`、`MutationObserver`（约 3064 行） | 主题色与楼体配色切换 |
+| `readPalette()`（约 911 行）、`palette` | 固定深色主题配色（`onMounted` 读取一次 CSS 变量，无主题切换监听） |
 | `explode()` / `drawBurst()` / `drawTransformText()` / `walkFrame()` / `walkBob()` | 爆炸粒子、变身光芒、TRANS-AM、行走帧与起伏 |
 | `loop / start / stop / syncRunning`（约 3016–3031 行） | rAF 循环与「在视口内 + 页面可见」双门控 |
 | `toggleFullscreen()` / `onFullscreenChange()` / `isFullscreen`（约 1272、764 行） | 双击 F 全屏与 `fullscreenchange` 同步背景 |
@@ -48,7 +48,7 @@ enemyScale  = clamp(height × 0.17 × VIEW_SCALE / ENEMY_REF_HEIGHT(45),
 
 每帧严格按以下顺序绘制，后画的压在先画的之上：
 
-1. **清屏 / 全屏底色**：全屏时用 `palette.bg`（站点主题背景色 `--vp-c-bg`，浅色 `#f5f6f2`）`fillRect` 铺满；非全屏 `clearRect` 恢复透明，透出 `.nav-game__stage` / 面板底色。
+1. **清屏 / 全屏底色**：全屏时用 `palette.bg`（站点主题背景色 `--vp-c-bg`，固定深色 `#111214`）`fillRect` 铺满；非全屏 `clearRect` 恢复透明，透出 `.nav-game__stage` / 面板底色。
 2. **写字楼** `drawProps()`（半透明背景层）。
 3. 若 `!started`：**到此 return**——启动界面只保留滚动楼体，不画任何战斗元素。
 4. **渣古**：逐台画躯干层 + 左右旋转手臂层（`buildFrameLayers` + `drawArm`），按剩余血量 `clipDamageCorners` 削角；随后 `drawEnemyLabels()` 画头顶技术名词。
@@ -62,11 +62,11 @@ enemyScale  = clamp(height × 0.17 × VIEW_SCALE / ENEMY_REF_HEIGHT(45),
 12. **玩家高达**（`roundOver` 时跳过——已炸成碎片；无敌期内按 `floor(invincibleClock×10) % 2` 以 `globalAlpha = 0.3` 闪烁；用 `walkFrame(0)` 取帧 + `drawPlayer` 合躯干与双臂）。
 13. **TRANS-AM 文字** `drawTransformText()`（压在机甲与光芒之上）。
 
-## 主题适配
+## 固定深色主题配色
 
-- 单一 `palette` 对象保存当前主题色：`accent / bullet`（品牌青柠 `#c8f560`）、`foe`（敌弹固定警示红 `#ff5a4d`，与玩家子弹区分）、`label`（头顶名词色 `#6b7266`）、`bg`（全屏填充 `#f5f6f2`）。
-- `readPalette()` 在 `onMounted` 与 `MutationObserver` 回调中执行：读 `<html>` 是否含 `dark` 类，同步更新 `palette` 与 `BUILDING_COLORS`、调用 `syncBulletColor()`（玩家子弹色跟随当前机体主色）、`tintLogo()`（logo 染色）、`propImages.clear()`（楼体缓存按新配色重建，见 [09](./buildings.md#双主题配色)）。
-- 观察器：`themeObserver = new MutationObserver(readPalette)`，`observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })`；卸载时 `disconnect()`。
+- 单一 `palette` 对象保存固定深色主题下的配色：`accent / bullet`（品牌青柠 `#c8f560`）、`foe`（敌弹固定警示红 `#ff5a4d`，与玩家子弹区分）、`label`（头顶名词色 `#8a909a`）、`bg`（全屏填充 `#111214`）。
+- 全站固定深色主题（`appearance: 'force-dark'`）后不再有主题切换：`readPalette()` 只在 `onMounted` 执行一次，从 CSS 变量读取 `--vp-c-brand-1` / `--vp-c-text-3` / `--vp-c-bg` 更新 `palette.accent / label / bg`，并调用 `syncBulletColor()`（玩家子弹色跟随当前机体主色）；logo 染色由 `logoSource.onload` 触发 `tintLogo()`，楼体配色固定（见 [09](./buildings.md#固定深色配色)）。
+- 原 `themeObserver = new MutationObserver(readPalette)`（监听 `document.documentElement` 的 `class` 属性）已随浅色主题与主题切换移除，`onBeforeUnmount` 不再有该观察器需要 `disconnect()`。
 
 <a id="爆炸粒子"></a>
 ## 爆炸粒子（`explode(x, y)`）
@@ -103,7 +103,7 @@ enemyScale  = clamp(height × 0.17 × VIEW_SCALE / ENEMY_REF_HEIGHT(45),
 - **rAF 双门控**：`syncRunning()` 仅当 `inView === true`（`IntersectionObserver` 判定画布进入视口）且 `!document.hidden`（页面可见）时 `start()`，否则 `stop()` 取消 rAF；`visibilitychange` 与 IntersectionObserver 回调都调 `syncRunning()`。
 - `loop()` 每帧先重新 `requestAnimationFrame(loop)`，再以 `dt = clamp((now-last)/1000, 0, 0.05)`（最大步长 0.05s，防止后台切回时大步长穿透；下限 0 防止 rAF 时间戳早于 `performance.now()` 导致行走时钟倒走）调用 `update(dt, now)` 与 `render()`。
 - 机甲 4 帧行走图预渲染缓存（`walkFrames`）、按机体的分层缓存（`full/body/left/right`）与碎片 canvas 缓存（`debrisPieces`）。
-- 楼体 sprite 预渲染缓存 `propImages`，按 sprite 对象索引；换主题时整体 `clear()` 重建。
+- 楼体 sprite 预渲染缓存 `propImages`，按 sprite 对象索引；配色固定无需因主题清空，卸载时整体 `clear()`。
 - 像素颜色按字符下标预解析为数字数组（`prepare` 阶段），渲染时省去逐像素查表。
 
 <a id="事件清单"></a>
@@ -119,7 +119,6 @@ enemyScale  = clamp(height × 0.17 × VIEW_SCALE / ENEMY_REF_HEIGHT(45),
 | `IntersectionObserver` | 观察 canvas/根 | 更新 `inView` 并 `syncRunning()`，画布离开视口暂停循环 |
 | `ResizeObserver` | 观察 `.hero-game` 容器 | 尺寸变化触发 `resize()`：重算画布、缩放、速度连续性与机体尺寸 |
 | `window` `resize` | （导航入口侧另有监听） | 入口位置测量在 [01](./entry-overlay.md#显隐时机与位置测量)；游戏画布由 ResizeObserver 负责 |
-| `<html>` class 变化 | `MutationObserver` | `readPalette()` 主题切换 |
 | `fullscreenchange` | `onFullscreenChange` | 同步 `isFullscreen` ref；驱动 `render()` 选择主题底色填充或 `clearRect`（见下） |
 
 > 启动界面、结算/暂停组件各自的 window 键盘监听随 `v-if` 挂载/卸载，不在本表；见 [02](./start-screen.md#键盘交互) 与 [03](./round-flow.md)。

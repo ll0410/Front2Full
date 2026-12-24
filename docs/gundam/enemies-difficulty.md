@@ -15,7 +15,7 @@
 ## 渣古外观与头顶标签
 
 - **外观池**：`ZAKUS` 共 **3 个**像素变体（绿甲 33×42、红甲 33×47、蓝甲 35×47）；`spawnEnemy()` 每次 `Math.random()` 任选一台，预处理后存入 `ALL_ZAKUS`。
-- **头顶技术名词**：每台渣古生成时由 `nextTechName()` 取一个技术栈名词写入 `enemy.name`，用等宽字体（`MONO_FONT`，500 字重、9 CSS 像素 × DPR）以**真实 CSS 像素**绘制在渣古头顶，颜色取当前主题色 `palette.ink`；`labelBlocks()` 负责先还原 transform 测量文字块宽，供生成时做边界钳制。
+- **头顶技术名词**：每台渣古生成时由 `nextTechName()` 取一个技术栈名词写入 `enemy.name`，用等宽字体（`MONO_FONT`，500 字重、9 CSS 像素 × DPR）以**真实 CSS 像素**绘制在渣古头顶，颜色取当前主题色 `palette.label`；`labelBlocks()` 负责先还原 transform 测量文字块宽，供生成时做边界钳制。
 - 标签宽度参与出生 x 范围计算：`half = max(文字块宽/2, halfW)`，保证长名词（如 `Container Queries`、`TanStack Start`）不会超出左右边界。
 
 ### 技术名词池（`TECH_NAMES`，现行 56 个）

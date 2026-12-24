@@ -8,7 +8,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | [NavGameEntry.vue](../../apps/site/.vitepress/theme/components/NavGameEntry.vue) | 入口按钮、`defineAsyncComponent` 异步加载 HeroGame、Teleport 覆盖层、位置测量、滚动锁、ESC |
-| [index.ts](../../apps/site/.vitepress/theme/index.ts) | 主题入口：在 `layout-bottom` 插槽挂载 `h(NavGameEntry)`（与 `NavTitleLink` 同插槽） |
+| [index.ts](../../apps/site/.vitepress/theme/index.ts) | 主题入口：在 `layout-bottom` 插槽挂载 `h(NavGameEntry)`（与 `ReadTracker`、`HomeScrollSnap` 同插槽；原主题切换组件 `NavTitleLink` 已删除） |
 | [custom.css](../../apps/site/.vitepress/theme/custom.css) | **以选择器搜索为准（行号会漂移，下列仅为核对时约值）**：入口 `.nav-game-reveal` / `.nav-game-entry`（约 L480–560）；覆盖层 `.nav-game` / `.nav-game__stage` 及进出过渡（约 L563–650）；`.hero-game__audio`（约 L696）、`.hero-game__mode-badge`（约 L735）；≤640px 移动端覆盖在文件末尾 `@media (max-width: 640px)` 块内的 `.nav-game*` / `.hero-game__audio` / `.hero-game__mode-badge`（约 L1806–1833） |
 | [HeroGame.vue](../../apps/site/.vitepress/theme/components/HeroGame.vue) | 游戏主体，经异步 chunk 加载，挂载在 `.nav-game__stage` 内；音效按钮与徽标的 DOM 在其模板末尾 |
 
@@ -28,7 +28,7 @@
 | 定位算法 | `syncPosition()` 取 `#local-search .DocSearch-Button` 的 rect：`pos = { left: rect.left - 40, top: rect.top, height: rect.height }`，即容器右边缘贴住搜索按钮左边缘、顶部与高度对齐搜索按钮 |
 | 裁切与滑入 | 容器 `overflow: hidden`；内部 `.nav-game-entry` 宽 40、`height: 100%`，收起态 `transform: translateX(100%)`（整体右移藏入搜索框），`.nav-game-reveal.is-shown .nav-game-entry` 时 `translateX(0)`，表现为从搜索框内向左滑出 |
 | 过渡 | 滑动 `transform 0.26s var(--f2f-hover-ease)`；容器 `visibility` 延迟 `0s linear 0.26s` 隐藏（等滑回动画结束再隐藏），`.is-shown` 时延迟归零 |
-| 图标 | `.nav-game-entry__icon` 为 24×24 内联 SVG 手柄（viewBox `0 0 24 24`，描边 `currentColor`，`stroke-width` 1.8，含十字键与两颗按键）；颜色用非文字元素专用品牌亮色 `var(--f2f-brand-vivid)`（浅色 `#a3d600`、深色 `#c8f560`） |
+| 图标 | `.nav-game-entry__icon` 为 24×24 内联 SVG 手柄（viewBox `0 0 24 24`，描边 `currentColor`，`stroke-width` 1.8，含十字键与两颗按键）；颜色用非文字元素专用品牌亮色 `var(--f2f-brand-vivid)`（固定深色 `#c8f560`） |
 | hover 反转 | 沿用首页专题卡片逻辑：背景换实心青柠 `var(--vp-c-brand-3)`，图标转墨绿 `#17210d` 并 `scale(1.08)`；图标过渡 `transform 0.25s var(--f2f-hover-ease)` + 颜色过渡 `var(--f2f-hover-duration)` |
 | 无障碍 | 入口按钮 `title="高达小游戏"`、`aria-label="打开高达小游戏"`、`:aria-expanded="open"` |
 | 入口无光束 | 手柄图标没有眼睛，**不挂载任何头像光束/像素头像特效**；眼睛光束只属于启动界面头像（见 [02 start-screen](./start-screen.md)，历史事故见本册 [13.8](#pit-13-8)） |
@@ -95,7 +95,7 @@
 
 ## 卸载生命周期
 
-- 覆盖层内容使用 `v-if="open"`（Transition 包裹），关闭后 HeroGame 卸载：其 `onBeforeUnmount` 会停止 rAF、调用 `gameAudio.dispose()` 与 `gameBgm.stop()`、断开 ResizeObserver / IntersectionObserver / MutationObserver 并移除全部 window/document 监听。
+- 覆盖层内容使用 `v-if="open"`（Transition 包裹），关闭后 HeroGame 卸载：其 `onBeforeUnmount` 会停止 rAF、调用 `gameAudio.dispose()` 与 `gameBgm.stop()`、断开 ResizeObserver / IntersectionObserver 并移除全部 window/document 监听。
 - 每次打开都重新挂载 HeroGame 并先进入启动界面；难度不做持久化，重开覆盖层恢复默认 `rookie`（见 [06 enemies-difficulty](./enemies-difficulty.md)）。
 
 <a id="顶栏右侧控件布局"></a>

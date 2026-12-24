@@ -101,7 +101,7 @@
 ### 布局与游标（纯 CSS，无 JS 测量）
 
 - CSS Grid：两列 `var(--mode-cursor-w): 10px`（= 箭头宽）+ `auto`；两行固定行高 `--mode-row-h: 34px`；`row-gap: var(--mode-row-gap): 12px`；`column-gap: var(--mode-col-gap): 12px`。
-- 第 1 列是全菜单唯一的**滑动游标** `.hero-game-start__cursor`：一个跨两行的 grid 项（`grid-row: 1 / span 2`，自身仅一行高、`align-self: start`），内含右向实心三角 SVG `.hero-game-start__cursor-arrow`——`viewBox="0 0 12 12"`、`width/height="10"`、`path="M2.6 1.6 8.2 6l-5.6 4.4Z"`、`fill="currentColor"`，颜色取 `--f2f-brand-vivid`（浅色 `#a3d600` / 深色 `#c8f560`）。
+- 第 1 列是全菜单唯一的**滑动游标** `.hero-game-start__cursor`：一个跨两行的 grid 项（`grid-row: 1 / span 2`，自身仅一行高、`align-self: start`），内含右向实心三角 SVG `.hero-game-start__cursor-arrow`——`viewBox="0 0 12 12"`、`width/height="10"`、`path="M2.6 1.6 8.2 6l-5.6 4.4Z"`、`fill="currentColor"`，颜色取 `--f2f-brand-vivid`（固定深色 `#c8f560`）。
 - 游标默认（`rookie`）停在第一行；选中 `kira` 时挂 `.hero-game-start__cursor--kira`，以 `transform: translateY(calc(var(--mode-row-h) + var(--mode-row-gap)))` 配合 `0.3s cubic-bezier(0.22, 0.9, 0.25, 1)` **上下滑动**到第二行；位移只依赖固定行高/行距。
 - `prefers-reduced-motion: reduce` 时取消过渡直接落位。
 - 游标 `aria-hidden="true"` 且 `pointer-events: none`；可访问状态以按钮 `role="radio"` 的 `aria-checked` 与 roving tabindex 为准。
@@ -111,7 +111,7 @@
 
 - 每行是一个 `.hero-game-start__mode` 按钮（`role="radio"`、`data-mode={id}`、`:aria-checked`、`:tabindex="mode === item.id ? 0 : -1"`、内联 `:style="{ gridRow: index + 1 }"`），mono 15px、字距 `0.22em`。
 - 按钮实际 `grid-column: 1 / -1` 跨满两列，用 `padding: 0 0 0 calc(var(--mode-cursor-w) + var(--mode-col-gap))`（**右 padding 为 0**）把文字压回第 2 列起点；网格盒宽恰好包裹「箭头 + 列间距 + 文字」，父级 flex 居中的就是可见组合，同时游标所在整行（含第 1 列视觉区）都是点击热区。
-- 选中态**无实心胶囊底色**：`.hero-game-start__mode.is-active`（含 `:hover`）背景保持透明，只把模式名高亮为青柠文字 `var(--vp-c-brand-1)`（深色主题即 `#c8f560`，叠加 45% 同色 `text-shadow` 辉光；浅色主题按全站文字对比度约定压深为 `#54720c`，**禁止直接写 `#c8f560`**——浅色毛玻璃半透明底上对比度不足）并加 700 字重。
+- 选中态**无实心胶囊底色**：`.hero-game-start__mode.is-active`（含 `:hover`）背景保持透明，只把模式名高亮为青柠文字 `var(--vp-c-brand-1)`（固定深色即 `#c8f560`，叠加 45% 同色 `text-shadow` 辉光）并加 700 字重。
 - 非选中行 hover **不加背景底色**（旧的 `background: var(--vp-c-gray-soft)` 已移除），仅把文字提亮为 `--vp-c-text-1`；`transition` 只保留 `color 0.2s ease`。hover 态与选中态分离，且 `:hover` 不能覆盖 `.is-active` 的青柠色。
 - 鼠标点击另一行即 `emit('select', item.id)`；点击当前已选行也会 emit，但父组件 `handleSelectDifficulty` 先比较 `difficulty.value === id`，值不变直接返回、不播音效。
 

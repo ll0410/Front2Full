@@ -9,14 +9,14 @@
 | 符号 / 常量 | 职责 |
 | --- | --- |
 | `PROP_COUNT = 4`、`PROP_SPEED = 7`、`PROP_ALPHA = 0.55`、`PROP_BLOCK_TOLERANCE = 1.5`、`BUILDING_HP = 10` | 楼体数量/速度/透明度/碰撞容差/血量 |
-| `BUILDING_PALETTES`（约 374 行）、`BUILDING_COLORS`（约 368 行） | 深/浅主题楼体三色板与当前生效色（`o` 楼体、`l` 亮窗、`d` 暗窗） |
+| `BUILDING_COLORS`（约 367 行） | 固定深色主题楼体三色（`o` 楼体、`l` 亮窗、`d` 暗窗）；全站不再有深浅色板切换 |
 | `makeBuilding(w, h)`（约 381 行） | 像素楼 sprite 生成：天线/机房/方格窗或带状窗/窗灯 |
 | `BUILDINGS` / `PROP_SPRITES`（约 458 行） | **12 个预生成变体池**，投放时随机取 |
 | `spawnProp(seed?)` / `scrollProps(dt)` | 投放（含开局随机纵向 seed）与向下滚动、出界回收 |
-| `propImages` 缓存 / `propImage()` | 每个 sprite 预渲染成 canvas；换主题时 `clear()` 重绘 |
+| `propImages` 缓存 / `propImage()` | 每个 sprite 预渲染成 canvas；配色固定后无需因主题清空（仅卸载时 `clear()`） |
 | `drawBuilding()` / `clipDamageCorners()` / `DAMAGE_CORNERS` / `BUILDING_BODY_TOP = 2` | 楼体绘制与削角裁剪 |
 | `collidesWithProps(x,y)` / `clampPlane()` 与移动段分轴检测（约 2285–2313 行） | 建筑碰撞、分轴滑动与被动推出 |
-| `readPalette()` + `MutationObserver`（约 918、3064 行） | 深浅主题切换时换楼体配色并清缓存 |
+| `readPalette()`（约 911 行） | `onMounted` 读取 CSS 变量初始化 `palette`（accent / label / bg）与子弹颜色，无主题变更监听 |
 
 ## 定位与基础参数
 
@@ -50,18 +50,19 @@
 - **底部基座**：追加一整行 `o`（`'o'.repeat(w)`）；总行数超出 `h` 时截掉末尾，不足时补 `o` 行。
 - 字符语义：`o` = 楼体/墙柱/楼板/描边（主体色），`l` = 亮窗，`d` = 暗窗（熄灯）；未出现的字符为透明。
 
-## 双主题配色
+## 固定深色配色
 
-楼体是**中性色城市剪影**，并非纯黑 + 纯白高对比配色。`BUILDING_PALETTES`（[HeroGame.vue](../../apps/site/.vitepress/theme/components/HeroGame.vue) 约 374 行）：
+楼体是**中性色城市剪影**，并非纯黑 + 纯白高对比配色。全站固定深色主题后不再维护深浅两套色板，`BUILDING_COLORS`（[HeroGame.vue](../../apps/site/.vitepress/theme/components/HeroGame.vue) 约 367 行）固定为：
 
-| 主题（`<html>` class） | `o` 楼体/墙柱/楼板 | `l` 亮窗 | `d` 暗窗 |
-| --- | --- | --- | --- |
-| 深色 `.dark` | `#1b1d20`（近黑暖灰） | `#f5f6f2`（米白） | `#3d424a`（深灰蓝） |
-| 浅色（默认） | `#c9cdc2`（暖浅灰绿） | `#3a4034`（墨绿灰，浅色下作为深色窗洞） | `#9aa093`（中灰绿） |
+| 字符 | 含义 | 颜色 |
+| --- | --- | --- |
+| `o` | 楼体 / 墙柱 / 楼板 / 描边 | `#1b1d20`（近黑暖灰） |
+| `l` | 亮窗 | `#f5f6f2`（米白） |
+| `d` | 暗窗（熄灯） | `#3d424a`（深灰蓝） |
 
-- 生效色保存在可变的 `BUILDING_COLORS = { o, l, d }`，`makeBuilding` 产出的 sprite 通过 `colors: BUILDING_COLORS` 引用同一对象；`propImage()` 渲染时按当前 `BUILDING_COLORS` 上色到独立 canvas 并缓存于 `propImages`。
-- `readPalette()` 读取 `<html>` 是否含 `dark` 类，把对应 `BUILDING_PALETTES` 写入 `BUILDING_COLORS` 三个键，然后 **`propImages.clear()`**——缓存清空后下一帧按新颜色重建，实现深浅主题切换即时重绘；同时 `syncBulletColor()` 与 `tintLogo()`。
-- 主题变化由 `MutationObserver` 监听 `document.documentElement` 的 `class` 属性（`attributeFilter: ['class']`，约 3064 行）触发 `readPalette`；卸载时 `disconnect()`。
+- `makeBuilding` 产出的 sprite 通过 `colors: BUILDING_COLORS` 引用同一对象；`propImage()` 按该配色渲染到独立 canvas 并缓存于 `propImages`。
+- 全站已移除浅色主题与主题切换：原 `BUILDING_PALETTES`、`isDark` 判断与 `themeObserver`（`MutationObserver`）均已删除，配色固定，不再因根节点 class 变化清缓存重绘。
+- `readPalette()` 只在 `onMounted` 执行一次，读取 `--vp-c-brand-1` / `--vp-c-text-3` / `--vp-c-bg` 更新 `palette` 并调用 `syncBulletColor()`；logo 染色由 `logoSource.onload` 触发 `tintLogo()`。卸载时 `onBeforeUnmount` 统一 `propImages.clear()`。
 
 ## 滚动与回收（`scrollProps`）
 
@@ -98,6 +99,6 @@
 
 - 子弹命中楼体的碰撞编排与音效触发：[07 combat-drops](./combat-drops.md)
 - 缩放 `speedScale / visualScale / resize` 重算：[10 presentation](./presentation.md#唯一缩放体系)
-- 主题色板与 `readPalette` 的其他消费者（子弹色、logo、全屏底色）：[10 presentation](./presentation.md#主题适配)
+- 主题色板与 `readPalette` 的其他消费者（子弹色、logo、全屏底色）：[10 presentation](./presentation.md#固定深色主题配色)
 - 楼体命中/爆炸音效：[11 audio](./audio.md)
 - 启动界面只滚楼的 update 分支：[03 round-flow](./round-flow.md#冻结范围update-分支顺序)
