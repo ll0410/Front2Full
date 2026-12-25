@@ -13,7 +13,7 @@
 | 立方体离屏开销 | 滚到第二屏后停稳 120ms 即恢复 rAF | 离屏 / 后台 / reduced-motion 停转 | 第二屏停稳后 `.hero-cube__intro` transform 两次采样完全一致；`.hero-bg` 离屏 1s `drawArrays` = 0 |
 | 滚动期布局读取 | `NavGameEntry` 每滚动帧读搜索按钮 rect 并更新响应式数据；滚轮/键盘/触摸每次重算吸附点 | 连续 40 帧滚动期间 `.VPHero` / 搜索按钮 rect 读取 **0 次**；吸附点缓存 | 浏览器 `getBoundingClientRect` 计数实测 `[]` |
 | 滚动期非 passive wheel 监听 | 首页常驻 `window` 非 passive wheel | 仅边界带 / 动画期挂载，第二屏内部卸载 | 第一屏 `1` → 第二屏内部 `0`（原生滚轮 1300→1520 正常）→ 回边界带 `1` |
-| 滚动降级 class | 每次切换写 `<html>`，触发全页样式 + theme-color 强制 `getComputedStyle` | 只挂 `.VPNavBar`，theme-color 按 dark 状态去重 | 滚动中 `.VPNavBar` 带类且 backdrop `none`、`<html>` 无该类；停稳恢复 `blur(12px)` |
+| 滚动降级 class | 每次切换写 `<html>`，触发全页样式 + theme-color 强制 `getComputedStyle` | 只挂 `.VPNavBar`，theme-color 按 dark 状态去重（**已回退**：滚动中关闭导航毛玻璃会导致毛玻璃失效，现已移除该降级类与对应 CSS，见 [hero-cube.md](./hero-cube.md) 第 11 节） | 滚动全程 `.VPNavBar` 保持 `backdrop-filter: saturate(1.6) blur(12px)`，`<html>` 无滚动类 |
 | 主标题投影 | 父级 `filter: drop-shadow` ×2 | `text-shadow` 挂在 `.f2f-letter__inner`，动画结束放开外层裁剪 | `.f2f-hero-letters` computed `filter === none`，`text-shadow` 非空，外层 `overflow: visible` + `.f2f-anim-done` |
 | 5.2MB 音频预取 | 桌面挂载后固定 1.5s 拉取并解码 | 等首屏扫描结束后的 idle 预取；悬停 / 按下版本号立即预热 | 实测请求发生在首屏扫描完成后（约 5.06s），而非 1.5s |
 | 全量 CSS 体积 | 172,336 bytes | 170,202 bytes | 清理 tagline echo / edge-sweep 等死规则，**−2,134 bytes** |
@@ -42,7 +42,7 @@
    - `syncPosition` 在 `left/top/height` 未变化时不赋值，避免无意义响应式更新和样式 patch。
 
 4. **滚动降级类与主题观察器降噪**（[useScrollActivity.ts](../apps/site/.vitepress/theme/composables/useScrollActivity.ts)、[custom.css](../apps/site/.vitepress/theme/custom.css)）
-   - `is-f2f-scrolling` 改挂 `.VPNavBar`（不再写 `<html>`），CSS 选择器改为 `#app .VPNavBar.is-f2f-scrolling:not(.top):not(.screen-open)`；`SCROLL_IDLE` 由 120ms 调为 200ms。
+   - ~~`is-f2f-scrolling` 改挂 `.VPNavBar`（不再写 `<html>`）~~——**已回退**：关闭滚动期导航毛玻璃会让用户看到毛玻璃失效，现已删除该 class 的挂载与 CSS，`isScrolling` 只用于暂停首屏重动画；`SCROLL_IDLE` 保持 200ms。
    - 当时保留的 `theme-color.ts` 观察器先按 `lastDark` 去重；后续「固定深色主题」改动已将该文件整体删除（`theme-color` 改为 `config.mts` 静态 meta `#111214`），见 [dark-theme-report.md](./dark-theme-report.md)。
 
 5. **WebGL 背景减负**（[HeroBackground.vue](../apps/site/.vitepress/theme/components/HeroBackground.vue)）
@@ -97,7 +97,7 @@ build complete in 58.71s. EXIT 0
 | 数学拾取交互 | 几何深度 oracle 采样 30 点 → 真实鼠标移动后 cell / push 方向 **30/30 通过**；点击重播扫描并成功跳转 `/manual/computer-programming/http11/` |
 | `prefers-reduced-motion` | 自转冻结（transform 两次采样一致）、倾斜关闭、拾取与点击正常 |
 | 滚动期间布局读取 | 40 帧连续滚动期间 `.VPHero` / 搜索按钮 `getBoundingClientRect` 计数 `[]`（0 次） |
-| 滚动降级 | 滚动中 `.VPNavBar` = `VPNavBar home is-f2f-scrolling`、`<html>` 无该类、backdrop `none`；停稳后类移除、backdrop `saturate(1.6) blur(12px)` |
+| 滚动降级（历史，已回退） | 滚动中 `.VPNavBar` 加 `is-f2f-scrolling`、backdrop `none`；后因滚动时毛玻璃失效移除该降级，现滚动全程保持 `saturate(1.6) blur(12px)` |
 | 滚轮监听 | 第一屏 `[{passive:false}]`；第二屏内部 `0`（原生滚轮 1300→1520）；回第二屏顶部恢复 `1`；上滚 `deltaY:-160` 吸附回 0 |
 | 两屏吸附 | 首屏滚轮向下 → `scrollY=900`（= heroBottom）；程序滚动停在 800 后 settle 自动补齐到 900；回到边界带上滚 → 0 |
 | 音频 | `straight.mp3` 请求发生在首屏扫描结束后（约 5.06s，页面加载起算），非旧固定 1.5s |

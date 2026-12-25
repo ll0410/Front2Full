@@ -770,17 +770,28 @@ html.nav-revealed #app .VPNavBar.home {
   backdrop-filter: saturate(160%) blur(12px);
 }
 
-/* 滚动期间临时关闭导航毛玻璃：backdrop-filter 模糊每帧重采样背后内容，
-   在 Safari / 低端机上会明显拖慢滚动帧率；停稳后由 JS 移除类恢复。
-   类挂在导航栏自身而非 <html>，避免根节点 class 变化触发全页样式重算 */
-#app .VPNavBar.is-f2f-scrolling:not(.top):not(.screen-open) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 #app .VPNavBar:not(.top):not(.screen-open) .content-body,
 #app .VPNavBar:not(.top):not(.screen-open) .title {
   background-color: transparent;
+}
+
+/* ---------- 导航栏底部分割线：仅文章页（带侧边栏的文档页）显示 ---------- */
+/* VitePress 默认给所有 :not(.home) 以及滚动后的首页（:not(.home.top)）加 --vp-c-gutter 分割线；
+   ≥960px 时无侧边栏页面还会给 .divider 容器本身着色，两层都必须覆盖。
+   文章页 = 配置了侧边栏的页面（.VPNavBar.has-sidebar），首页与专栏页隐藏底线；
+   移动端菜单展开的 .screen-open 底边框同样只保留在文章页。 */
+#app .VPNavBar .divider,
+#app .VPNavBar .divider-line {
+  background-color: transparent;
+}
+
+#app .VPNavBar.has-sidebar .divider,
+#app .VPNavBar.has-sidebar .divider-line {
+  background-color: var(--vp-c-gutter);
+}
+
+#app .VPNavBar:not(.has-sidebar) {
+  border-bottom-color: transparent;
 }
 
 .vp-doc {
