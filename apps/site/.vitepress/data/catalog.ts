@@ -1462,7 +1462,7 @@ export function countArticles(topic: Topic): number {
 }
 
 /**
- * 专题卡片底部 meta 文案：首页 TopicCard 与 Hero 立方体联动预览共用同一口径，
+ * 专题卡片 hover 展开的 meta 文案：首页专题卡片与 Hero 立方体联动预览共用同一口径，
  * 避免两处分别拼字符串导致「x 个部分 · xx 篇文章」不一致。
  */
 export function topicMeta(topic: Topic): string {

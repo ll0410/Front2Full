@@ -74,15 +74,6 @@ body::-webkit-scrollbar {
   /*  hero 标题直接用亮青柠 → 淡紫 */
   --vp-home-hero-name-background: linear-gradient(30deg, #c8f560, #b9a6ff);
 
-  /* 卡片标题提亮到纯白，与次级色的描述拉开对比度 */
-  --f2f-card-title: #ffffff;
-
-  /* 下 hover 反转为亮青柠卡片，文字改用墨绿 */
-  --f2f-card-bg-hover: #c8f560;
-  --f2f-card-hover-title: #17210d;
-  --f2f-card-hover-desc: rgba(23, 33, 13, 0.78);
-  --f2f-card-hover-meta: rgba(23, 33, 13, 0.6);
-
   /* 画布 72% 不透明，滚动时毛玻璃 */
   --f2f-nav-glass-bg: rgba(17, 18, 20, 0.72);
 
@@ -145,9 +136,7 @@ body::-webkit-scrollbar {
     'Microsoft YaHei', sans-serif;
   --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --f2f-card-radius: 12px;
   --f2f-card-border: var(--vp-c-border);
-  --f2f-card-bg: var(--vp-c-bg-soft);
   --f2f-hover-duration: 0.36s;
   --f2f-hover-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -2820,7 +2809,7 @@ html.nav-revealed #app .VPNavBar.home {
 .vp-doc ul.home-column__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2837,28 +2826,24 @@ html.nav-revealed #app .VPNavBar.home {
   content: '';
 }
 
-/* ---------- 专题卡片（首页与专栏页共用） ---------- */
+/* ---------- 专题卡片（首页与专栏页共用，布局与交互参考 source.network/use-cases） ---------- */
 
 .topic-card {
-  /* 卡片内边距随断点收窄，__meta 的隐藏位移与它保持同步 */
-  --f2f-card-pad: 24px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: 80px;
   /* 父级 <li> 是 flex 容器，卡片作为 flex 子项默认 flex-grow:0，主轴（水平）不会拉伸、
      宽度回退为内容宽度，导致同行卡片因内容长短不一而不等宽；显式 width:100% 让卡片
      填满父容器（grid 项行内尺寸 definite，百分比解析跨浏览器可靠）。
      不使用 height:100%：被 stretch 的 grid/flex 项高度在 Safari 等浏览器下不算 definite，
      会让百分比高度回退为 auto 而坍塌；改由父级（grid 直接项 / li flex 容器）拉伸撑满 */
   width: 100%;
-  padding: var(--f2f-card-pad);
-  overflow: hidden;
-  border: 1px solid var(--f2f-card-bg);
-  border-radius: var(--f2f-card-radius);
-  background: var(--f2f-card-bg);
+  padding: 40px;
+  border: 1px solid var(--vp-c-bg-soft);
+  background: var(--vp-c-bg-soft);
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color var(--f2f-hover-duration) var(--f2f-hover-ease),
-    border-color var(--f2f-hover-duration) var(--f2f-hover-ease);
+  transition: border-color 0.3s var(--f2f-hover-ease);
 }
 
 /* 卡片是链接，需要抵消 vp-doc 对正文链接的下划线、品牌色与 transition */
@@ -2866,74 +2851,87 @@ html.nav-revealed #app .VPNavBar.home {
   color: inherit;
   font-weight: inherit;
   text-decoration: none;
-  /* 覆盖 VitePress 正文链接自带的 transition，确保背景/边框与文字同步缓动 */
-  transition:
-    background-color var(--f2f-hover-duration) var(--f2f-hover-ease),
-    border-color var(--f2f-hover-duration) var(--f2f-hover-ease);
+  transition: border-color 0.3s var(--f2f-hover-ease);
 }
 
 .vp-doc a.topic-card:hover {
-  border-color: var(--f2f-card-bg-hover);
-  background-color: var(--f2f-card-bg-hover);
+  border-color: var(--vp-c-brand-1);
 }
 
-.vp-doc a.topic-card:hover .topic-card__title {
-  color: var(--f2f-card-hover-title);
+.topic-card__index {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--vp-c-text-3);
+  opacity: 0.3;
+  transition:
+    opacity 0.3s var(--f2f-hover-ease),
+    transform 0.3s var(--f2f-hover-ease);
 }
 
-.vp-doc a.topic-card:hover .topic-card__desc {
-  color: var(--f2f-card-hover-desc);
-  transform: translateY(0);
+.topic-card:hover .topic-card__index {
+  opacity: 0.5;
+  transform: translateY(-8px);
 }
 
-.vp-doc a.topic-card:hover .topic-card__meta {
-  color: var(--f2f-card-hover-meta);
-  opacity: 1;
-  transform: translateY(0);
+.topic-card__body {
+  display: flex;
+  flex-direction: column;
 }
 
 .topic-card__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 26px;
-  color: var(--f2f-card-title);
-  transition: color var(--f2f-hover-duration) var(--f2f-hover-ease);
+  display: block;
+  margin-bottom: 16px;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+  color: var(--vp-c-text-1);
+  transition: transform 0.3s var(--f2f-hover-ease);
+}
+
+.topic-card:hover .topic-card__title {
+  transform: translateY(-8px);
 }
 
 .topic-card__desc {
-  display: -webkit-box;
-  flex-grow: 1;
-  padding-top: 8px;
-  overflow: hidden;
-  font-size: 14px;
+  display: block;
+  font-size: 16px;
   font-weight: 400;
   line-height: 24px;
-  color: var(--vp-c-text-2);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  transform: translateY(24px);
-  transition:
-    color var(--f2f-hover-duration) var(--f2f-hover-ease),
-    transform var(--f2f-hover-duration) var(--f2f-hover-ease);
+  color: var(--vp-c-text-3);
+  transition: transform 0.3s var(--f2f-hover-ease);
 }
 
+.topic-card:hover .topic-card__desc {
+  transform: translateY(-12px);
+}
+
+/* hover 展开的 meta 行：0fr → 1fr 展开高度，字符在 0.6s 内按顺序逐个显示 */
 .topic-card__meta {
-  padding-top: 8px;
+  display: grid;
+  grid-template-rows: 0fr;
+  font-family: var(--vp-font-family-mono);
   font-size: 12px;
   line-height: 20px;
-  color: var(--vp-c-text-3);
+  color: var(--vp-c-brand-1);
+  transition: grid-template-rows 0.3s var(--f2f-hover-ease);
+}
+
+.topic-card:hover .topic-card__meta {
+  grid-template-rows: 1fr;
+}
+
+.topic-card__meta-inner {
+  overflow: hidden;
+  white-space: break-spaces;
+}
+
+.topic-card__char {
   opacity: 0;
-  /* 默认藏在卡片底部之外，hover 时向上移入 */
-  transform: translateY(calc(100% + var(--f2f-card-pad)));
-  transition:
-    color var(--f2f-hover-duration) var(--f2f-hover-ease),
-    opacity var(--f2f-hover-duration) var(--f2f-hover-ease),
-    transform var(--f2f-hover-duration) var(--f2f-hover-ease);
+}
+
+.topic-card:hover .topic-card__char {
+  opacity: 1;
+  transition: opacity 0s linear var(--d);
 }
 
 /* ---------- 专栏页专题卡片（复用首页卡片样式） ---------- */
@@ -2942,15 +2940,54 @@ html.nav-revealed #app .VPNavBar.home {
   margin: 0;
   padding: 20px;
   border: 1px dashed var(--f2f-card-border);
-  border-radius: var(--f2f-card-radius);
   font-size: 14px;
   color: var(--vp-c-text-3);
 }
 
 .topic-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* 按专题数量映射参考站的错落组合，首页第二屏与专栏页共用同一套规则；
+   仅在 ≥1024px 三列时跨行跨列（参考站 lg 断点），平板 2 列与手机 1 列不跨。
+   .home-column__list 的网格项是外层 <li>，.topic-grid 的网格项是卡片自身，用 > :nth-child 统一命中 */
+@media (min-width: 1024px) {
+  /* ≤3 张：不跨行跨列，直接按 3 列网格并排放置，避免大卡留白 */
+
+  /* 4 张：两行「常规 + 宽卡」 */
+  :is(.topic-grid, .home-column__list):has(> :nth-child(4)):not(:has(> :nth-child(5)))
+    > :nth-child(2),
+  :is(.topic-grid, .home-column__list):has(> :nth-child(4)):not(:has(> :nth-child(5)))
+    > :nth-child(4) {
+    grid-column: span 2;
+  }
+
+  /* 5 张：第 1 张 2×2 头条，第 5 张横向跨两列 */
+  :is(.topic-grid, .home-column__list):has(> :nth-child(5)):not(:has(> :nth-child(6)))
+    > :nth-child(1) {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+
+  :is(.topic-grid, .home-column__list):has(> :nth-child(5)):not(:has(> :nth-child(6)))
+    > :nth-child(5) {
+    grid-column: span 2;
+  }
+
+  /* 6 张：第 3 张纵向跨两行，第 4、6 张横向跨两列，其余常规 */
+  :is(.topic-grid, .home-column__list):has(> :nth-child(6)) > :nth-child(3) {
+    grid-row: span 2;
+  }
+
+  :is(.topic-grid, .home-column__list):has(> :nth-child(6)) > :nth-child(4) {
+    grid-column: span 2;
+  }
+
+  :is(.topic-grid, .home-column__list):has(> :nth-child(6)) > :nth-child(6) {
+    grid-column: span 2;
+  }
 }
 
 /* ---------- 专栏首页：名称 / 描述居中，卡片区拉开层次 ----------
@@ -3034,10 +3071,21 @@ html.nav-revealed #app .VPNavBar.home {
   }
 }
 
-@media (max-width: 900px) {
+/* 参考站断点：lg(1024) 3 列 → md(768) 2 列 → 手机 1 列；跨行跨列只在 ≥1024 生效 */
+@media (max-width: 1023px) {
   /* 选择器与基础规则保持同等特异性，否则 3 列声明会覆盖这里的列数 */
   .vp-doc ul.home-column__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .vp-doc ul.home-column__list {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .topic-grid {
@@ -3045,36 +3093,13 @@ html.nav-revealed #app .VPNavBar.home {
   }
 
   .topic-card {
-    --f2f-card-pad: 20px;
-  }
-
-  .topic-card__desc {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    gap: 40px;
   }
 }
 
 @media (max-width: 640px) {
   .home-columns {
     gap: 32px;
-  }
-
-  .vp-doc ul.home-column__list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .topic-card {
-    --f2f-card-pad: 16px;
-  }
-
-  .topic-card__desc {
-    padding-top: 6px;
-    font-size: 13px;
-    line-height: 22px;
-  }
-
-  .topic-card__meta {
-    padding-top: 6px;
   }
 
   /* 移动端把游戏面板铺满可用宽度，隐藏操作提示只留标题 */
@@ -3107,14 +3132,3 @@ html.nav-revealed #app .VPNavBar.home {
   }
 }
 
-/* 触屏设备没有 hover：描述与元信息常驻显示，避免信息永远不可见 */
-@media (hover: none) {
-  .topic-card__desc {
-    transform: none;
-  }
-
-  .topic-card__meta {
-    opacity: 1;
-    transform: none;
-  }
-}

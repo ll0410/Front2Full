@@ -169,8 +169,9 @@ const sections = columns
         <span class="home-column__count">{{ section.topics.length }} 个专题</span>
       </div>
       <ul class="home-column__list">
-        <li v-for="topic in section.topics" :key="topic.slug">
+        <li v-for="(topic, i) in section.topics" :key="topic.slug">
           <TopicCard
+            :index="i + 1"
             :title="topic.title"
             :description="topic.description"
             :meta="topic.meta"

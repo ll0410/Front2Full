@@ -290,6 +290,7 @@ hr_re = re.compile(r'^ {0,3}([-*_])\1\1+\s*$')   # 匹配 --- / *** / ___ 主题
 | 站外专题点开仍是站内 404 | 只登记了 `slug`，漏了 `externalUrl` | 补全 `externalUrl`，确认协议为 `https://` |
 | h2 上方出现两条分割线 | 正文里 `---` 紧邻 `##`，与 h2 自带 `border-top` 叠加 | 删除 h2 前的 `---`，保留一个空行；按 6.8 用脚本批量清理（排除 frontmatter / 代码块 / setext） |
 | 构建报 `http://localhost:xxxx` 死链 | 教程里的本地 demo 地址被 VitePress 当作内部链接校验 | 在 `config.mts` 增加 `ignoreDeadLinks: [/^http:\/\/localhost/]`，不要改写原文链接 |
+| 开发页报 `[plugin:vitepress] Shiki instance has been disposed` | `config.mts` 通过 `configDeps` 依赖 `data/catalog.ts`，运行中改动它（或并发启动多个 dev/build）会触发 HMR 重启并销毁旧 Shiki 实例，残留的 markdown transform 继续用旧实例报错 | 属于 dev 服务状态损坏，重启 dev server 即可恢复；改动 `catalog.ts` / `config.mts` 后若见页面报错，先重启再验收 |
 
 ## 10. 一页版 Checklist
 

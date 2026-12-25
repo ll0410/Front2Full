@@ -23,8 +23,9 @@ function metaOf(topic: (typeof topics.value)[number]) {
   <section v-if="column" class="topic-section">
     <div v-if="topics.length" class="topic-grid">
       <TopicCard
-        v-for="topic in topics"
+        v-for="(topic, i) in topics"
         :key="topic.slug"
+        :index="i + 1"
         :title="topic.title"
         :description="topic.description"
         :meta="metaOf(topic)"
