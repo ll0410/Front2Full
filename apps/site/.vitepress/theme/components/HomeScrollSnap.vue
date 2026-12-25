@@ -22,6 +22,15 @@ const EDGE_TOLERANCE = 2
 const TOUCH_TRIGGER = 4
 /** 滚轮手势静默多久后才解除锁定（ms）；每次滚轮事件都会续期，吞掉整段惯性 */
 const WHEEL_IDLE = 140
+/** 滚轮速度 EMA 的平滑系数（0~1，越大越跟手） */
+const WHEEL_VELOCITY_ALPHA = 0.3
+/** 判断惯性是否还在衰减的观察窗口（ms）与「不衰减」阈值 */
+const WHEEL_TREND_WINDOW = 300
+const WHEEL_TREND_STABLE = 0.93
+/** 单次滚轮速度超过平滑速度的该倍数，视为新手势（新滚轮档位 / 新滑动） */
+const WHEEL_JUMP_RATIO = 2
+/** 速度判定的绝对下限（px/ms），过滤惯性尾部的微小噪声 */
+const WHEEL_JUMP_MIN_VELOCITY = 0.08
 /** 动画结束后忽略 scroll 事件的保护期（ms），避免收尾事件触发二次吸附 */
 const SCROLL_GRACE = 160
 /** 外部滚动停稳多久后检查是否卡在两屏之间（ms） */
@@ -57,8 +66,13 @@ let animKind: 'native' | 'raf' = 'native'
 let wheelLocked = false
 let wheelLockDir: 1 | -1 = 1
 let wheelUnlockTimer = 0
-/** 锁定后最近一次被吞掉的同向滚轮 |deltaY|，用于识别「惯性衰减」还是「用户重新滚」 */
-let wheelLockDelta = 0
+/** 滚轮速度（|deltaY| / 事件间隔）的 EMA 与趋势采样，用于区分残余惯性与用户重新滚动 */
+let wheelLockVelocity = 0
+let wheelLockLastTime = 0
+let wheelLockTrend: Array<[number, number]> = []
+/** 触摸触发的吸附在本次手势（手指未抬起）内保持吸收，防止落地后同一次滑动继续把页面带进第二屏 */
+let touchLocked = false
+let touchLockDir: 1 | -1 = 1
 let upAccum = 0
 let upResetTimer = 0
 let settleTimer = 0
@@ -155,16 +169,67 @@ const lockWheel = (dir?: 1 | -1) => {
     // 动画还在进行时不解锁，completeSnap 会重新计时
     if (animating) return
     wheelLocked = false
+    resetWheelVelocity()
   }, WHEEL_IDLE)
+}
+
+const resetWheelVelocity = () => {
+  wheelLockVelocity = 0
+  wheelLockLastTime = 0
+  wheelLockTrend = []
 }
 
 const clearWheelLock = () => {
   wheelLocked = false
-  wheelLockDelta = 0
+  resetWheelVelocity()
   if (wheelUnlockTimer) {
     window.clearTimeout(wheelUnlockTimer)
     wheelUnlockTimer = 0
   }
+}
+
+// 用速度（|deltaY| / 事件间隔）而不是单次 delta 判断趋势：
+// 帧间隔抖动会按比例放大或缩小单次 delta，直接比较 delta 会把惯性抖动误判成用户重新滚动；
+// 物理惯性的滚动速度是平滑衰减的，归一化后的速度趋势不受帧间隔影响
+const recordWheelVelocity = (absDelta: number, now: number) => {
+  const hadPrev = wheelLockLastTime !== 0
+  const dt = hadPrev ? Math.max(1, now - wheelLockLastTime) : 16
+  wheelLockLastTime = now
+  const v = absDelta / dt
+  wheelLockVelocity =
+    wheelLockVelocity === 0
+      ? v
+      : wheelLockVelocity * (1 - WHEEL_VELOCITY_ALPHA) + v * WHEEL_VELOCITY_ALPHA
+  wheelLockTrend.push([now, wheelLockVelocity])
+  while (wheelLockTrend.length && wheelLockTrend[0][0] < now - WHEEL_TREND_WINDOW - 80) {
+    wheelLockTrend.shift()
+  }
+  return { v, hadPrev }
+}
+
+// 惯性速度只会单调衰减；出现速度跳升（新手势）或观察窗口内速度不再衰减，说明用户重新开始滚动
+const isNewWheelGesture = (v: number, hadPrev: boolean) => {
+  if (
+    hadPrev &&
+    wheelLockVelocity > 0 &&
+    v > WHEEL_JUMP_RATIO * wheelLockVelocity &&
+    v > WHEEL_JUMP_MIN_VELOCITY
+  ) {
+    return true
+  }
+  const now = wheelLockLastTime
+  let old: [number, number] | null = null
+  for (const item of wheelLockTrend) {
+    if (now - item[0] <= WHEEL_TREND_WINDOW) {
+      old = item
+      break
+    }
+  }
+  return Boolean(
+    old &&
+      now - old[0] >= WHEEL_TREND_WINDOW * 0.7 &&
+      wheelLockVelocity >= WHEEL_TREND_STABLE * old[1]
+  )
 }
 
 const clearSnapWatcher = () => {
@@ -213,6 +278,7 @@ const completeSnap = () => {
   ignoreScrollUntil = performance.now() + SCROLL_GRACE
   lastScrollY = window.scrollY
   syncWheelListener()
+  // 速度趋势要跨过落地时刻连续观察，completeSnap 不重置 wheelLockVelocity
   if (wheelLocked) lockWheel()
 }
 
@@ -310,6 +376,7 @@ function onWheel(event: WheelEvent) {
   if (isOverlayTarget(event.target) || isEditableTarget(event.target)) return
   const delta = normalizeWheelDeltaY(event)
   const dir: 1 | -1 | 0 = delta > 0 ? 1 : delta < 0 ? -1 : 0
+  const now = performance.now()
   if (animating) {
     const motionDir: 1 | -1 = snapTarget >= window.scrollY ? 1 : -1
     if (dir !== 0 && dir !== motionDir && Math.abs(event.deltaX) <= Math.abs(delta)) {
@@ -318,12 +385,13 @@ function onWheel(event: WheelEvent) {
       if (points) {
         event.preventDefault()
         clearWheelLock()
+        recordWheelVelocity(Math.abs(delta), now)
         snapTo(dir > 0 ? points.second : points.first, true)
         return
       }
     }
     lockWheel()
-    if (dir !== 0) wheelLockDelta = Math.abs(delta)
+    if (dir !== 0) recordWheelVelocity(Math.abs(delta), now)
     event.preventDefault()
     return
   }
@@ -332,16 +400,18 @@ function onWheel(event: WheelEvent) {
     if (dir !== 0 && dir !== wheelLockDir) {
       // 反方向滚动：立即解除锁定并继续处理本次事件，避免刚落地就反向滚时像卡住
       clearWheelLock()
-    } else if (!animating && absDelta >= wheelLockDelta) {
-      // 动画收尾后：只有单调衰减的残余惯性才继续吞；delta 不再衰减（相等或变大），
-      // 说明用户已重新开始滚动（如持续向下滚进入第二屏），解锁并放行本次事件
-      clearWheelLock()
     } else {
-      // 同方向：吞掉上一次滚动留下的惯性事件，并持续续期直到真正静默
-      event.preventDefault()
-      wheelLockDelta = absDelta
-      lockWheel()
-      return
+      const { v, hadPrev } = recordWheelVelocity(absDelta, now)
+      if (isNewWheelGesture(v, hadPrev)) {
+        // 惯性速度已停止衰减或突然跳升，说明用户重新开始滚动（如持续向下滚进入第二屏），
+        // 解锁并放行本次事件
+        clearWheelLock()
+      } else {
+        // 同方向残余惯性（速度仍在衰减）：吞掉并续期直到真正静默或用户重新滚动
+        event.preventDefault()
+        lockWheel()
+        return
+      }
     }
   }
   if (delta === 0 || Math.abs(event.deltaX) > Math.abs(delta)) return
@@ -354,7 +424,7 @@ function onWheel(event: WheelEvent) {
       event.preventDefault()
       // 首屏扫描传导动画结束前禁止切到第二屏
       if (!heroScanDone.value) return
-      wheelLockDelta = Math.abs(delta)
+      recordWheelVelocity(Math.abs(delta), now)
       snapTo(points.second, true)
     } else {
       clearUpAccum()
@@ -374,7 +444,7 @@ function onWheel(event: WheelEvent) {
 
   if (zone === 'between') {
     event.preventDefault()
-    wheelLockDelta = Math.abs(delta)
+    recordWheelVelocity(Math.abs(delta), now)
     snapTo(delta > 0 ? points.second : points.first, true)
     return
   }
@@ -432,6 +502,7 @@ function onKeydown(event: KeyboardEvent) {
 
 function onTouchStart(event: TouchEvent) {
   lastTouchY = null
+  touchLocked = false
   clearUpAccum()
   if (!isHome() || event.touches.length !== 1) return
   if (isOverlayTarget(event.target) || isEditableTarget(event.target)) return
@@ -456,6 +527,16 @@ function onTouchMove(event: TouchEvent) {
     event.preventDefault()
     return
   }
+  // 触摸触发的吸附在手指抬起前保持吸收本次手势的余量：否则落地后同一次滑动会立刻原生滚动，
+  // 表现为「到第二屏后又自动滚一小段」；反向滑动则解锁交给正常逻辑
+  if (touchLocked) {
+    const reversing = (touchLockDir === 1 && dy < 0) || (touchLockDir === -1 && dy > 0)
+    if (!reversing) {
+      event.preventDefault()
+      return
+    }
+    touchLocked = false
+  }
   const points = takeSnapPoints()
   if (!points) return
   const zone = zoneOf(window.scrollY, points)
@@ -464,6 +545,8 @@ function onTouchMove(event: TouchEvent) {
     if (dy > TOUCH_TRIGGER) {
       event.preventDefault()
       if (!heroScanDone.value) return
+      touchLockDir = 1
+      touchLocked = true
       snapTo(points.second)
     }
     return
@@ -480,6 +563,8 @@ function onTouchMove(event: TouchEvent) {
   if (zone === 'between') {
     if (Math.abs(dy) > TOUCH_TRIGGER) {
       event.preventDefault()
+      touchLockDir = dy > 0 ? 1 : -1
+      touchLocked = true
       snapTo(dy > 0 ? points.second : points.first)
     }
     return
@@ -490,6 +575,7 @@ function onTouchMove(event: TouchEvent) {
 
 function onTouchEnd() {
   lastTouchY = null
+  touchLocked = false
   clearUpAccum()
 }
 
@@ -553,6 +639,7 @@ watch(
     clearWheelLock()
     wheelLockDir = 1
     lastTouchY = null
+    touchLocked = false
     ignoreScrollUntil = 0
     scrollDirection = 1
     lastScrollY = window.scrollY
