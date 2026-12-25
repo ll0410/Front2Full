@@ -2,49 +2,65 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { columns, topicMeta, topicPath } from '../../data/catalog'
-import { boxesFromSpans, selectInvertedBoxes } from '../composables/pickInverted'
+import { boxesFromSpans, selectInvertedBoxes, type CardBox } from '../composables/pickInverted'
 import TopicCard from './TopicCard.vue'
 import FeatWordmark from './FeatWordmark.vue'
 
 // 没有专题的专栏整体不展示
 const visibleColumns = columns.filter((column) => column.topics.length > 0)
 
-// 首页所有卡片放进同一个网格容器，按卡片在原专栏中的位置沿用对应的错落尺寸
-const layoutClassOf = (size: number, position: number) => {
-  if (size === 1) return position === 1 ? 'topic-item--full' : ''
-  if (size === 2) return position === 2 ? 'topic-item--col2' : ''
-  if (size === 3) {
-    if (position === 2) return 'topic-item--col2'
-    return position === 3 ? 'topic-item--full' : ''
-  }
-  if (size === 4) return position === 2 || position === 4 ? 'topic-item--col2' : ''
-  if (size === 5) {
-    if (position === 1) return 'topic-item--2x2'
-    return position === 5 ? 'topic-item--col2' : ''
-  }
-  if (size === 6) {
-    if (position === 3) return 'topic-item--row2'
-    return position === 4 || position === 6 ? 'topic-item--col2' : ''
-  }
-  return ''
-}
-
 // 按原专栏顺序把所有专题卡片拍平到同一个列表，保持相对顺序不变；
-// batch 为原专栏序号，作为滚动懒加载的分批边界（每组在网格里恰好占满整行）
-const cards = visibleColumns.flatMap((column, batch) => {
-  const size = column.topics.length
-  return column.topics.map((topic, i) => ({
+// batch 为原专栏序号，作为滚动懒加载的分批边界
+const cards = visibleColumns.flatMap((column, batch) =>
+  column.topics.map((topic) => ({
     key: `${column.slug}/${topic.slug}`,
     batch,
     columnTitle: column.title,
-    layoutClass: layoutClassOf(size, i + 1),
     title: topic.title,
     description: topic.description,
     link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
     external: Boolean(topic.externalUrl),
     meta: topicMeta(topic)
   }))
-})
+)
+
+// 首页第二屏的不规则行布局（≥1024px 生效）：
+// 以导航栏同口径版心为 3 列主体，左右各多 1 份外探轨道，共 5 等份列轨（每份列宽 u，间距 g）：
+// 中间 3 份 = 版心宽（最大 1376px，u≈438.7），外探行最大宽 = 1376 + 439 + 30 ≈ 1845px，
+// 视口再宽也封顶不再拉伸。所有卡片只占 1 份（小卡 u）或 2 份（中卡 2u+g），
+// 上下行任意排列都落在同一套列线上，中卡宽度恒等于「小卡 + 间距 + 小卡」。行从第几份列开始：
+// - aligned：占 2–4 份（中间三列 = 版心），行宽 = 3u+2g；
+// - right：占 2–5 份，最右侧多出的一张卡挂在版心外侧（超出视口的部分裁掉）；
+// - left：占 1–4 份，最左侧多出的一张卡挂在版心外侧（超出视口的部分裁掉）；
+// - 外探行左右交替（right → left → right → left → right）。
+// 外探侧最外边那张卡必须是 1 份小卡（left 行首、right 行尾），保证探出的是一整张卡。
+// 所有卡片按原顺序依次填入，8 行共 23 个卡片位置，与 cards 数量一一对应。
+type RowSide = 'aligned' | 'left' | 'right'
+const rowSpecs: Array<{ side: RowSide; spans: number[] }> = [
+  { side: 'aligned', spans: [1, 2] }, // llm-to-agent、claude-code
+  { side: 'right', spans: [2, 1, 1] }, // codex、bit-to-agi、llm-anatomy（最右外探）
+  { side: 'left', spans: [1, 1, 2] }, // huggingface（最左外探）、rsi、jev
+  { side: 'aligned', spans: [1, 1, 1] }, // design-patterns、http11、http2-3
+  { side: 'right', spans: [2, 1, 1] }, // web-security、ssr、numerical（最右外探）
+  { side: 'left', spans: [1, 1, 1, 1] }, // git-manual（最左外探）、nginx、vite-quick-start、vue3-core
+  { side: 'aligned', spans: [1, 2] }, // pinia、vue-router
+  { side: 'right', spans: [1, 2, 1] } // vue-component-library、chrome-extension、agent-coding（最右外探）
+]
+
+// 展开为带网格定位的卡片列表：row / col 为 CSS Grid 的 1 起始行号与列号，span 为占几份列宽
+const layoutCards = (() => {
+  let cursor = 0
+  return rowSpecs.flatMap((spec, r) => {
+    let lane = spec.side === 'left' ? 1 : 2 // aligned / right 从第 2 份列开始，left 从第 1 份开始
+    return spec.spans.map((span) => {
+      const index = cursor
+      cursor += 1
+      const card = { ...cards[index], index, span, row: r + 1, col: lane }
+      lane += span
+      return card
+    })
+  })
+})()
 
 const mounted = ref(false)
 const listEl = ref<HTMLElement | null>(null)
@@ -52,25 +68,31 @@ const loadedBatches = ref<boolean[]>(visibleColumns.map(() => false))
 const inverted = ref<number[]>([])
 let observer: IntersectionObserver | null = null
 
-const spanOfClass = (layoutClass: string) => {
-  if (layoutClass === 'topic-item--col2') return { colSpan: 2, rowSpan: 1 }
-  if (layoutClass === 'topic-item--row2') return { colSpan: 1, rowSpan: 2 }
-  if (layoutClass === 'topic-item--full') return { colSpan: 3, rowSpan: 1 }
-  if (layoutClass === 'topic-item--2x2') return { colSpan: 2, rowSpan: 2 }
-  return { colSpan: 1, rowSpan: 1 }
-}
+const DESKTOP_QUERY = '(min-width: 1024px)'
+const TABLET_QUERY = '(min-width: 768px)'
 
-// 反色挑选需要基于全部卡片的最终布局（骨架与卡片共用同一套跨列/跨行类名），
-// 用当前列数虚拟出完整网格位置，保证分批显示时反色卡片不发生变化
+// 反色挑选需要基于全部卡片的最终布局：
+// - 桌面端按 5 等份列轨道还原每张卡的网格坐标（所有行共用同一套列线）；
+// - 平板 / 手机退回等大网格，按列数退化为等步长挑选。
+// 用虚拟坐标而不是真实 DOM，保证分批显示时反色卡片不发生变化
 const computeInverted = () => {
-  const style = listEl.value ? getComputedStyle(listEl.value) : null
-  const colCount = style
-    ? style.gridTemplateColumns.split(/\s+/).filter(Boolean).length
-    : 3
-  const spans = cards.map((card) =>
-    colCount >= 3 ? spanOfClass(card.layoutClass) : { colSpan: 1, rowSpan: 1 }
-  )
-  inverted.value = selectInvertedBoxes(boxesFromSpans(spans, colCount))
+  let boxes: CardBox[]
+  if (window.matchMedia(DESKTOP_QUERY).matches) {
+    boxes = layoutCards.map((card) => ({
+      r0: card.row - 1,
+      r1: card.row - 1,
+      c0: card.col - 1,
+      c1: card.col - 1 + card.span - 1,
+      size: `${card.span}x1`
+    }))
+  } else {
+    const colCount = window.matchMedia(TABLET_QUERY).matches ? 2 : 1
+    boxes = boxesFromSpans(
+      cards.map(() => ({ colSpan: 1, rowSpan: 1 })),
+      colCount
+    )
+  }
+  inverted.value = selectInvertedBoxes(boxes)
 }
 
 // 观察每个卡片槽位：骨架真正进入视口时才加载对应批次，让骨架占位与淡入过程可见
@@ -116,9 +138,10 @@ onBeforeUnmount(() => {
   <div v-if="mounted" class="home-columns">
     <ul ref="listEl" class="home-column__list">
       <li
-        v-for="(card, i) in cards"
+        v-for="card in layoutCards"
         :key="card.key"
-        :class="[card.layoutClass, { 'topic-item--loading': !loadedBatches[card.batch] }]"
+        :style="{ '--home-row': card.row, '--home-col': card.col, '--home-span': card.span }"
+        :class="{ 'topic-item--loading': !loadedBatches[card.batch] }"
         :data-batch="card.batch"
       >
         <div
@@ -129,12 +152,12 @@ onBeforeUnmount(() => {
         <TopicCard
           v-if="loadedBatches[card.batch]"
           class="topic-card--enter"
-          :index="i + 1"
+          :index="card.index + 1"
           :label="card.columnTitle"
           :title="card.title"
           :description="card.description"
           :meta="card.meta"
-          :inverted="inverted.includes(i)"
+          :inverted="inverted.includes(card.index)"
           :href="card.link"
           :external="card.external"
         />

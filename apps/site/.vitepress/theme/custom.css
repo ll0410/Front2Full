@@ -1810,6 +1810,9 @@ html.nav-revealed #app .VPNavBar.home {
 #VPContent .VPHome {
   position: relative;
   margin-bottom: 0;
+  /* 第二屏外探卡片挂在版心外侧，超出视口的部分由这里裁掉，避免出现横向滚动条
+     （clip 不创建滚动容器，也不影响纵向溢出） */
+  overflow-x: clip;
 }
 
 .hero-bg {
@@ -2845,29 +2848,43 @@ html.nav-revealed #app .VPNavBar.home {
   opacity: 0;
 }
 
+/* 首页第二屏卡片列表：≥1024px 时以「导航栏同口径版心」为 3 列主体（每列宽 u，间距 30px），
+   两侧各多留 1 份外探轨道，共 5 等份列轨；列表宽 = 版心 + 2×(u+30)，左移一个外探位后
+   中间 3 列正好与版心重合（版心最大 1376 → u≈438.7，外探行最大宽 = 1376+439+30≈1845px，
+   视口再宽也封顶不再拉伸；超出版心且超出视口的外探部分由 .VPHome 的 overflow-x: clip 裁掉）。
+   每张卡用内联 --home-row / --home-col / --home-span 落位（见 HomeColumns.vue rowSpecs）：
+   aligned 行占中间 3 份，left / right 行占 4 份并把多出的一张卡挂在版心外侧、左右交替。
+   所有行共用一套列线，中卡（2 份）= 小卡（1 份）+ 间距 + 小卡（1 份） */
 .vp-doc ul.home-column__list {
+  --home-gap: 30px;
+  /* 一侧外探位宽 = 一份列宽 u + 间距 g；100% 始终按版心宽（列表包含块）解析 */
+  --home-overhang: calc((100% - 2 * var(--home-gap)) / 3 + var(--home-gap));
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px;
-  margin: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--home-gap);
+  width: calc(100% + 2 * var(--home-overhang));
+  margin: 0 0 0 calc(-1 * var(--home-overhang));
   padding: 0;
   list-style: none;
 }
 
-.vp-doc .home-column__list li {
+.vp-doc .home-column__list > li {
   /* 作为 flex 容器，让内嵌的 .topic-card 靠 align-items:stretch 纵向撑满整行高度，
      避免依赖 height:100% 解析（Safari 下会坍塌） */
   position: relative;
   display: flex;
+  grid-row: var(--home-row);
+  grid-column: var(--home-col) / span var(--home-span);
+  min-width: 0;
   margin: 0;
 }
 
 /* 尚未加载真实卡片时由骨架撑起该槽位高度，保证页面可滚动且网格不塌陷 */
-.vp-doc .home-column__list li.topic-item--loading {
+.vp-doc .home-column__list > li.topic-item--loading {
   min-height: 270px;
 }
 
-.vp-doc .home-column__list li::marker {
+.vp-doc .home-column__list > li::marker {
   content: '';
 }
 
@@ -3058,8 +3075,8 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 /* 错落组合：仅在 ≥1024px 三列时跨行跨列（参考站 lg 断点），平板 2 列与手机 1 列不跨。
-   专栏页按 .topic-grid 的卡片数量映射；首页所有卡片在同一个 .home-column__list 网格里，
-   由组件按卡片在原专栏内的位置输出 topic-item--* 类名，保持各卡片原有尺寸 */
+   专栏页按 .topic-grid 的卡片数量映射；首页第二屏改用 HomeColumns 的不规则行布局，
+   不走这套 .topic-grid 规则 */
 @media (min-width: 1024px) {
   /* 1 张：通栏，避免只占一格留下大片空位 */
   .topic-grid:has(> :nth-child(1)):not(:has(> :nth-child(2))) > :nth-child(1) {
@@ -3107,24 +3124,6 @@ html.nav-revealed #app .VPNavBar.home {
 
   .topic-grid:has(> :nth-child(6)) > :nth-child(6) {
     grid-column: span 2;
-  }
-
-  /* 首页统一网格：按卡片在原专栏内的位置套用错落尺寸 */
-  .home-column__list > li.topic-item--col2 {
-    grid-column: span 2;
-  }
-
-  .home-column__list > li.topic-item--row2 {
-    grid-row: span 2;
-  }
-
-  .home-column__list > li.topic-item--full {
-    grid-column: 1 / -1;
-  }
-
-  .home-column__list > li.topic-item--2x2 {
-    grid-column: span 2;
-    grid-row: span 2;
   }
 }
 
@@ -3209,11 +3208,19 @@ html.nav-revealed #app .VPNavBar.home {
   }
 }
 
-/* 参考站断点：lg(1024) 3 列 → md(768) 2 列 → 手机 1 列；跨行跨列只在 ≥1024 生效 */
+/* 参考站断点：lg(1024) 不规则列轨 → md(768) 2 列 → 手机 1 列；错落与外探只在 ≥1024 生效。
+   平板 / 手机去掉两侧外探轨道并清除内联行列定位，所有卡片回到版心内的等大网格 */
 @media (max-width: 1023px) {
-  /* 选择器与基础规则保持同等特异性，否则 3 列声明会覆盖这里的列数 */
+  /* 选择器与基础规则保持同等特异性，否则基础声明会覆盖这里的列数 / 宽度 */
   .vp-doc ul.home-column__list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: auto;
+    margin: 0;
+  }
+
+  .vp-doc .home-column__list > li {
+    grid-row: auto;
+    grid-column: auto;
   }
 
   .topic-grid {
