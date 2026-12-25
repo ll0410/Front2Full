@@ -2774,7 +2774,8 @@ html.nav-revealed #app .VPNavBar.home {
    深色底接近页面底色（--vp-c-bg #111214，略提亮一档 #15171a），
    字标取页面底色 #111214，形成同色系暗纹，悬停畸变时靠明暗差浮现；
    16px 上下留白；左右留白按断点响应（<640px 24px / 640–767px 48px / ≥768px 32px），
-   字标宽度 100% 随页面宽度铺满（不再限制最大宽度），高度由 2974/793 比例自适应居中。
+   字标宽度 100% 随页面宽度自适应，但不超过首页最大内容宽度 1376px
+   （--vp-layout-max-width - 64px），高度由 2974/793 比例自适应居中。
    静态 img 与 WebGL canvas 绝对定位叠放，畸变模块就绪后加 --live 切换到 canvas。 */
 #VPContent .VPHome .vp-doc.container:has(.feat-footer) {
   padding-bottom: 0;
@@ -2806,8 +2807,9 @@ html.nav-revealed #app .VPNavBar.home {
 
 .feat-wordmark {
   position: relative;
-  /* 响应式铺满页面可用宽度：高度由 aspect-ratio 随宽度等比缩放 */
+  /* 宽度随页面自适应，上限为首页最大内容宽度 1376px；高度由 aspect-ratio 等比缩放 */
   width: 100%;
+  max-width: calc(var(--vp-layout-max-width) - 64px);
   margin: 0 auto;
   aspect-ratio: 2974 / 793;
   overflow: hidden;
