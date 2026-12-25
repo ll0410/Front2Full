@@ -2774,7 +2774,7 @@ html.nav-revealed #app .VPNavBar.home {
 
 /* ---------- 首页第二屏底部：FEAT 字标 + 网格畸变动效（复刻 trae.ai 页脚） ----------
    通栏铺满视口：负左右外边距把 .vp-doc.container 版心内的块横向拉到屏幕边缘；
-   深色底接近页面底色（--vp-c-bg #111214，略提亮一档 #15171a），
+   深色底 #0a0a0a（略深于页面底色 --vp-c-bg #111214），
    字标取页面底色 #111214，形成同色系暗纹，悬停畸变时靠明暗差浮现；
    16px 上下留白；左右留白按断点响应（<640px 24px / 640–767px 48px / ≥768px 32px），
    字标宽度 100% 随页面宽度自适应，但不超过首页最大内容宽度 1376px
@@ -2785,7 +2785,7 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 .feat-footer {
-  --feat-footer-bg: #15171a;
+  --feat-footer-bg: #0a0a0a;
   box-sizing: border-box;
   margin: clamp(56px, 8vh, 104px) calc(50% - 50vw) 0;
   padding: 16px 24px;
