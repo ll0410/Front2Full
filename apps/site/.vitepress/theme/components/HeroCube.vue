@@ -26,7 +26,7 @@ import { prefetchRoute } from '../../utils/prefetch'
  * 这里把每个网格位置的 6 个面包进一个 cell：cell 承载整体自转，
  * 面只做局部朝向与推入位移，这样面的 transform 不被动画占用，才能用 transition 做推入/回位。
  *
- * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进 `.hero-cube__intro` 的整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 4 倍峰值速度 0.6s、再用 0.6s 线性减速回到常速（总时长 1.2s）；上下浮动 1.5s 一个周期、振幅 ±12px；
+ * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进 `.hero-cube__intro` 的整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 6 倍峰值速度 0.4s、再用 0.5s 线性减速回到常速（总时长 0.9s）；上下浮动 1.5s 一个周期、振幅 ±12px；
  * 悬停命中后按下小方块：已推入的线再向推入方向多推半个身位（共 1.5w），整块大立方体同步朝该方向轻推（.hero-cube__nudge，0.25w）；
  * 点击释放：小方块与大立方体回弹归位，重播扫描改为从被点击的方块出发向四周扩散，扫描结束后跳转到该面映射的专题文章。
  */
@@ -214,15 +214,15 @@ const readCellIds = computed(() => {
 //    先用 rotateX(-35.264°) rotateZ(45°) 把体对角线转到画布 +Y 方向，再在最外层 rotateY(角度)
 //    绕画布 Y 轴旋转（等价于绕体对角线自转），立方体的两个对角顶点始终落在竖直中线上；
 // 2. 参考视频节奏：原视频约 6s 转一圈，观感偏快后放慢到 6.8s 转一圈（约 52.9°/s）；上下浮动周期 1.5s、振幅约立方体边长的 6%；
-//    入场 1.2s 变速自转期间不悬浮（停在最低点），旋转减速回到常速后才开始上下浮动；
+//    入场 0.9s 变速自转期间不悬浮（停在最低点），旋转减速回到常速后才开始上下浮动；
 // 3. 用单层 transform 驱动，所有小方块共用同一角度与浮动量，避免 CSS 动画 / WAAPI 调速的交接顿挫。
 const SPIN_PERIOD_SEC = 6.8 // 常速：6.8s 一圈
 const BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC
-// 入场节奏：第 0 帧即以峰值速度旋转并保持 0.6s，再用 0.6s 线性减速回到常速（总时长 1.2s）
-const INTRO_SPIN_HOLD_MS = 600
-const INTRO_SPIN_DECEL_MS = 600
+// 入场节奏：第 0 帧即以峰值速度旋转并保持 0.4s，再用 0.5s 线性减速回到常速（总时长 0.9s）
+const INTRO_SPIN_HOLD_MS = 400
+const INTRO_SPIN_DECEL_MS = 500
 const INTRO_SPIN_MS = INTRO_SPIN_HOLD_MS + INTRO_SPIN_DECEL_MS
-const INTRO_SPIN_PEAK_RATE = 4
+const INTRO_SPIN_PEAK_RATE = 6
 // 体对角线对齐画布 Y 轴的预处理角：rotateX(-atan(1/√2) ≈ -35.264°) rotateZ(45°) 把 (1,1,1) 映射到 (0,√3,0)
 const SPIN_DIAG_X_DEG = -35.26438968
 const SPIN_DIAG_Z_DEG = 45
@@ -247,7 +247,7 @@ function introSpinRate(elapsed: number) {
 function renderSpin() {
   const el = spinEl.value
   if (!el) return
-  // 入场自转（1.2s 变速段）结束后才开始上下悬浮；期间停在最低点，之后余弦从最低点起步
+  // 入场自转（0.9s 变速段）结束后才开始上下悬浮；期间停在最低点，之后余弦从最低点起步
   // 减弱动态时不做上下浮动，只渲染当前静态角度
   const floatElapsed = Math.max(0, spinElapsed - INTRO_SPIN_MS)
   floatY = reducedMotion ? 0 : FLOAT_AMP_PX * Math.cos((floatElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
