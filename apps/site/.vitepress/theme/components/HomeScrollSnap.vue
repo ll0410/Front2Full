@@ -57,6 +57,8 @@ let animKind: 'native' | 'raf' = 'native'
 let wheelLocked = false
 let wheelLockDir: 1 | -1 = 1
 let wheelUnlockTimer = 0
+/** 锁定后最近一次被吞掉的同向滚轮 |deltaY|，用于识别「惯性衰减」还是「用户重新滚」 */
+let wheelLockDelta = 0
 let upAccum = 0
 let upResetTimer = 0
 let settleTimer = 0
@@ -158,6 +160,7 @@ const lockWheel = (dir?: 1 | -1) => {
 
 const clearWheelLock = () => {
   wheelLocked = false
+  wheelLockDelta = 0
   if (wheelUnlockTimer) {
     window.clearTimeout(wheelUnlockTimer)
     wheelUnlockTimer = 0
@@ -320,16 +323,23 @@ function onWheel(event: WheelEvent) {
       }
     }
     lockWheel()
+    if (dir !== 0) wheelLockDelta = Math.abs(delta)
     event.preventDefault()
     return
   }
   if (wheelLocked) {
+    const absDelta = Math.abs(delta)
     if (dir !== 0 && dir !== wheelLockDir) {
       // 反方向滚动：立即解除锁定并继续处理本次事件，避免刚落地就反向滚时像卡住
+      clearWheelLock()
+    } else if (!animating && absDelta >= wheelLockDelta) {
+      // 动画收尾后：只有单调衰减的残余惯性才继续吞；delta 不再衰减（相等或变大），
+      // 说明用户已重新开始滚动（如持续向下滚进入第二屏），解锁并放行本次事件
       clearWheelLock()
     } else {
       // 同方向：吞掉上一次滚动留下的惯性事件，并持续续期直到真正静默
       event.preventDefault()
+      wheelLockDelta = absDelta
       lockWheel()
       return
     }
@@ -344,6 +354,7 @@ function onWheel(event: WheelEvent) {
       event.preventDefault()
       // 首屏扫描传导动画结束前禁止切到第二屏
       if (!heroScanDone.value) return
+      wheelLockDelta = Math.abs(delta)
       snapTo(points.second, true)
     } else {
       clearUpAccum()
@@ -363,6 +374,7 @@ function onWheel(event: WheelEvent) {
 
   if (zone === 'between') {
     event.preventDefault()
+    wheelLockDelta = Math.abs(delta)
     snapTo(delta > 0 ? points.second : points.first, true)
     return
   }
