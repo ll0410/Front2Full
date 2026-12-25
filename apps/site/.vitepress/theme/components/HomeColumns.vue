@@ -4,6 +4,7 @@ import { withBase } from 'vitepress'
 import { columns, topicMeta, topicPath } from '../../data/catalog'
 import { boxesFromSpans, selectInvertedBoxes } from '../composables/pickInverted'
 import TopicCard from './TopicCard.vue'
+import FeatWordmark from './FeatWordmark.vue'
 
 // 没有专题的专栏整体不展示
 const visibleColumns = columns.filter((column) => column.topics.length > 0)
@@ -141,4 +142,6 @@ onBeforeUnmount(() => {
     </ul>
   </div>
   <div v-else class="home-columns-placeholder" aria-hidden="true"></div>
+  <!-- 第二屏底部通栏 FEAT 字标（贴近视口才加载图片与畸变模块，不影响首屏） -->
+  <FeatWordmark v-if="mounted" />
 </template>

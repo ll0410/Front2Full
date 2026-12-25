@@ -1804,7 +1804,10 @@ html.nav-revealed #app .VPNavBar.home {
    - 背景动画层（home-hero-before 插槽）绝对定位铺满首页首屏，z-index 0；
    - 文案与 3D 立方体所在的 VPHero 成为 100svh 的底部对齐容器，z-index 1；
    - 第二屏 VPHomeContent（.vp-doc.container）从首屏底部起独立成屏，不透明底色盖住画布。 */
-.VPHome {
+/* 必须带 #VPContent：VitePress 给 .VPHome 的 scoped 规则（.VPHome[data-v-*]）
+   带属性选择器，特异性高于单个类选择器；只用 .VPHome 压不住它自带的
+   margin-bottom: 96px / 128px，第二屏底部会露出一条页面底色的空带 */
+#VPContent .VPHome {
   position: relative;
   margin-bottom: 0;
 }
@@ -2764,6 +2767,80 @@ html.nav-revealed #app .VPNavBar.home {
 /* 第二屏未挂载时的滚动锚点：至少 1px 高度让 IntersectionObserver 可靠触发 */
 .home-columns-placeholder {
   min-height: 1px;
+}
+
+/* ---------- 首页第二屏底部：FEAT 字标 + 网格畸变动效（复刻 trae.ai 页脚） ----------
+   通栏铺满视口：负左右外边距把 .vp-doc.container 版心内的块横向拉到屏幕边缘；
+   深色底接近页面底色（--vp-c-bg #111214，略提亮一档 #15171a），
+   字标取页面底色 #111214，形成同色系暗纹，悬停畸变时靠明暗差浮现；
+   16px 上下留白；左右留白按断点响应（<640px 24px / 640–767px 48px / ≥768px 32px），
+   字标宽度 100% 随页面宽度铺满（不再限制最大宽度），高度由 2974/793 比例自适应居中。
+   静态 img 与 WebGL canvas 绝对定位叠放，畸变模块就绪后加 --live 切换到 canvas。 */
+#VPContent .VPHome .vp-doc.container:has(.feat-footer) {
+  padding-bottom: 0;
+}
+
+.feat-footer {
+  --feat-footer-bg: #15171a;
+  box-sizing: border-box;
+  margin: clamp(56px, 8vh, 104px) calc(50% - 50vw) 0;
+  padding: 16px 24px;
+  background: var(--feat-footer-bg);
+}
+
+/* 左右留白随页面断点响应（与 .vp-doc.container 的内容区口径一致）：
+   <640px 24px；640–767px 48px（VitePress 默认）；≥768px 32px（首页版心覆写） */
+@media (min-width: 640px) {
+  .feat-footer {
+    padding-right: 48px;
+    padding-left: 48px;
+  }
+}
+
+@media (min-width: 768px) {
+  .feat-footer {
+    padding-right: 32px;
+    padding-left: 32px;
+  }
+}
+
+.feat-wordmark {
+  position: relative;
+  /* 响应式铺满页面可用宽度：高度由 aspect-ratio 随宽度等比缩放 */
+  width: 100%;
+  margin: 0 auto;
+  aspect-ratio: 2974 / 793;
+  overflow: hidden;
+  /* 字标是装饰图形：禁止选中、拖拽与长按菜单 */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.feat-wordmark__img,
+.feat-wordmark__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.feat-wordmark__img {
+  object-fit: fill;
+}
+
+.feat-wordmark__canvas {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.feat-wordmark--live .feat-wordmark__canvas {
+  opacity: 1;
+}
+
+.feat-wordmark--live .feat-wordmark__img {
+  opacity: 0;
 }
 
 .vp-doc ul.home-column__list {

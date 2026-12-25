@@ -545,6 +545,20 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 - 动画：`hero-scroll-wheel` 2.2s `ease-in-out` 无限循环，模拟滚轮向下滚动并闪缩：`0% → 42%` 透明度 `1 → 0.25`、`scaleY 1 → 0.55`、`translateY 0 → 7px`，`50%` 在透明状态回到起点，`68%–100%` 保持 `opacity 1` 静止；需 `transform-box: fill-box; transform-origin: center`，否则 SVG 矩形会以画布原点缩放；`prefers-reduced-motion: reduce` 时 `animation: none; transform: none` 保持静态。
 - 验收（CDP headless Chrome，1440×900 与 390×844）：图标均位于首屏底部居中（距底约 25–27px、水平居中偏差 0）、不与立方体重叠、滚轮填充取到主题色、动画 `running` 且不拦截指针事件。
 
+### 15.3 第二屏底部 FEAT 字标（复刻 trae.ai 页脚畸变）
+
+| 文件 | 职责 |
+| --- | --- |
+| [FeatWordmark.vue](../apps/site/.vitepress/theme/components/FeatWordmark.vue) | 挂在 `HomeColumns` 卡片列表之后（`mounted` 后渲染）；静态字标 `<img loading="lazy">`，`IntersectionObserver`（`rootMargin: 600px`）触发后才动态 `import` 畸变模块；触摸设备 / `prefers-reduced-motion` / `saveData` 跳过 WebGL，保留静态图 |
+| [traeDistortion.ts](../apps/site/.vitepress/theme/composables/traeDistortion.ts) | 原生 WebGL2（零依赖，不引 three.js）：15×15 `RGBA32F` 偏移网格 + 片元着色器 `uv - 0.02 * offset.rg` 采样字标；鼠标速度按半径 0.25、强度 0.15 推开格子，每帧衰减 0.9；片元按偏移量 `length(offset.rg)` 着色（`/3` + smoothstep），静止时是页面底色字标，被推开的格子沿字标宽度在品牌青柠 `#c8f560` → 文字色 `#111214` 间渐变，并叠加 `offset.r * 0.03` 让颜色随波动偏移；只在指针位于字标内或偏移尚未衰减完时跑 rAF，静止后上传零偏移画一帧并停帧；离屏 / 页面隐藏暂停，卸载或上下文丢失释放 GL 资源并退回静态图 |
+| [custom.css](../apps/site/.vitepress/theme/custom.css) | `.feat-footer` 通栏：`margin-inline: calc(50% - 50vw)` 从 `.vp-doc.container` 版心溢出到视口边缘，深色底 `#15171a`（接近页面底色 `#111214`，略提亮一档）+ 页面底色字标 `#111214`（同色系暗纹），16px 上下留白，左右留白按 `<640px 24px / 640–767px 48px / ≥768px 32px` 断点响应；字标 `width: 100%`（不设最大宽度，宽度随页面铺满、高度由 `aspect-ratio: 2974 / 793` 等比缩放）居中；`:has(.feat-footer)` 把第二屏容器 `padding-bottom` 清零贴底 |
+| [feat-wordmark.png](../apps/site/public/feat-wordmark.png) | 2974×793 透明底字标（26.4KB，字色 `#111214`）：复用 trae.ai 原字标 T / A / E 的像素字形（E 保留菱形镂空母题），按同字重补出 F 后重排为 F-E-A-T |
+
+- **性能约束**：首屏 SSR HTML 不含字标（`HomeColumns` 未 mounted），首屏不请求图片与 `traeDistortion` 独立 chunk（实测 resource timing 无 `/feat-wordmark.png`、无 `traeDistortion.*.js`，`drawArrays` 调用 0 次）；WebGL 合成 DPR 上限 1.5（2x 屏下 1376×367 画布为 2064×550）。
+- **交互行为**：指针在字标内移动时按速度推开半径内网格（像素块状扭曲），被推开的格子同时由页面底色渐变为青柠→文字色的彩色（偏移越大越明显，颜色随 `offset.r` 波动偏移），静止 / 离开后颜色与形变一起衰减回页面底色字标；停在字标上时保留畸变（原实现 `vX/vY` 不随帧清零，`inside` 期间持续推）；指针离开后全部归零、偏移按 0.9 衰减，低于阈值后停帧恢复干净字标（实测离开约 2s 后 `drawArrays` 计数不再增长）。触摸设备、减少动效、省流模式与 WebGL2 不可用 / 上下文丢失时只显示静态图。
+- **踩坑 ⑱**：`.VPHome` 的 `margin-bottom: 0` 只写单个类选择器压不住 VitePress scoped 的 `.VPHome[data-v-*] { margin-bottom: 96px / 128px }`（属性选择器特异性更高），页面底部会多出 128px 深色空带；必须写成 `#VPContent .VPHome { margin-bottom: 0 }`。另外 `gl.UNPACK_FLIP_Y_WEBGL` 是全局像素存储状态，上传图片纹理后要立刻还原为 `false`，否则之后每帧 `texSubImage2D` 上传偏移网格会被上下翻转，鼠标 y 方向与畸变位置相反。字标改成彩色后，WebGL 上下文必须设 `premultipliedAlpha: false` 按直通 alpha 合成（默认预乘解释会把抗锯齿边缘提亮），且 PNG 透明区 RGB 要统一填目标字色，否则 LINEAR 采样会把透明区的黑色混进边缘形成黑边。
+- **验收**（CDP headless Chrome 1440×900、1920×1080、1024×768、390×844 触摸、`prefers-reduced-motion`、SPA 往返、`WEBGL_lose_context`）：字标宽度随页面宽度铺满（`vw - 两侧留白`：1920 → 1856 / x=32；1440 → 1376 / x=32；1024 → 960 / x=32；390 → 342 / x=24），高度按 2974/793 等比自适应，底部通栏贴底且 `scrollWidth === innerWidth`；hover 移动出现像素块扭曲、停住保留、离开恢复；静止后 `drawArrays` 0 增长；移动端静态图且 `overflowX=0`；上下文丢失与 SPA 离开均回退静态图 / 卸载清理，无 console error。
+
 ## 16. 已读专题记录与方块保持点亮
 
 | 文件 | 职责 |
