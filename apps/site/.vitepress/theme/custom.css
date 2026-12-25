@@ -1396,10 +1396,11 @@ html.nav-revealed #app .VPNavBar.home {
      560px 时近端约 1.29 倍，前后层大小接近，才读得出参考图的 3×3×3 玻璃格阵 */
   perspective: 560px;
   transform-style: preserve-3d;
-  /* 整个立方体只在根节点这一层提升合成层：自转每帧写 transform，提前提升避免滚动时临时分层。
-     禁止把 will-change 下放到 .hero-cube__intro / cell / 面：3D 子树多层合成会耗尽分块显存，
-     桌面 Chrome 上出现大片未栅格化的灰色 / 透明色块闪烁 */
-  will-change: transform;
+  /* 立方体子树任何一层都不要加 will-change（包括根节点）：
+     根节点带 perspective + preserve-3d，162 个 3D 面本身就会被合成器分别建层（CDP LayerTree 可见），
+     再加 will-change 会让 Chrome 提前为整棵 3D 子树建层；自转 / 倾斜逐帧写 transform 与扫描、
+     hover 重绘叠加时，未栅格化分块的回退色会以巨型半透明灰块在首屏高频闪烁。
+     实测移除后 32/32 轮不再复现，自转、悬停推入与扫描动画均无需显式提升 */
   cursor: pointer;
 }
 
@@ -1539,7 +1540,7 @@ html.nav-revealed #app .VPNavBar.home {
   /* 网格几何中心落在根节点 (0.5w, 0.5w, -0.5w)，绕这个点旋转才是在原地自转 */
   transform-origin: 50% 50% calc(var(--w) * -0.5);
   pointer-events: none;
-  /* 合成层只在 .hero-cube 根节点提升，这里与 cell / 面一律不加 will-change（见根节点注释与第 11 节踩坑） */
+  /* 自转层与 cell / 面都不加 will-change：立方体子树不允许任何 will-change（见根节点注释与第 11 节踩坑） */
 }
 
 /* 整体轻推层：按下小方块时承载整块大立方体的轻微平移，方向和 cell 推入同为立方体本地坐标系，
