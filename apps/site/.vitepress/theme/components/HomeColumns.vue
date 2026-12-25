@@ -1,186 +1,144 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { columns, topicMeta, topicPath } from '../../data/catalog'
+import { boxesFromSpans, selectInvertedBoxes } from '../composables/pickInverted'
 import TopicCard from './TopicCard.vue'
 
-// 第二屏不进入首屏 HTML：SSR 只输出占位；客户端在首屏空闲时预挂载卡片
-// （或滚动到第二屏附近时立即挂载），避免滚动吸附途中集中挂载造成卡顿 / 抖动
-const ready = ref(false)
-const sentinelEl = ref<HTMLElement | null>(null)
-let mountObserver: IntersectionObserver | null = null
-let idleHandle = 0
-let idleTimer = 0
+// 没有专题的专栏整体不展示
+const visibleColumns = columns.filter((column) => column.topics.length > 0)
 
-const cancelIdleMount = () => {
-  if (idleHandle) {
-    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(idleHandle)
-    idleHandle = 0
+// 首页所有卡片放进同一个网格容器，按卡片在原专栏中的位置沿用对应的错落尺寸
+const layoutClassOf = (size: number, position: number) => {
+  if (size === 1) return position === 1 ? 'topic-item--full' : ''
+  if (size === 2) return position === 2 ? 'topic-item--col2' : ''
+  if (size === 3) {
+    if (position === 2) return 'topic-item--col2'
+    return position === 3 ? 'topic-item--full' : ''
   }
-  if (idleTimer) {
-    window.clearTimeout(idleTimer)
-    idleTimer = 0
+  if (size === 4) return position === 2 || position === 4 ? 'topic-item--col2' : ''
+  if (size === 5) {
+    if (position === 1) return 'topic-item--2x2'
+    return position === 5 ? 'topic-item--col2' : ''
   }
+  if (size === 6) {
+    if (position === 3) return 'topic-item--row2'
+    return position === 4 || position === 6 ? 'topic-item--col2' : ''
+  }
+  return ''
 }
 
-const mountColumns = () => {
-  if (ready.value) return
-  cancelIdleMount()
-  ready.value = true
-  mountObserver?.disconnect()
-  mountObserver = null
+// 按原专栏顺序把所有专题卡片拍平到同一个列表，保持相对顺序不变；
+// batch 为原专栏序号，作为滚动懒加载的分批边界（每组在网格里恰好占满整行）
+const cards = visibleColumns.flatMap((column, batch) => {
+  const size = column.topics.length
+  return column.topics.map((topic, i) => ({
+    key: `${column.slug}/${topic.slug}`,
+    batch,
+    columnTitle: column.title,
+    layoutClass: layoutClassOf(size, i + 1),
+    title: topic.title,
+    description: topic.description,
+    link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
+    external: Boolean(topic.externalUrl),
+    meta: topicMeta(topic)
+  }))
+})
+
+const mounted = ref(false)
+const listEl = ref<HTMLElement | null>(null)
+const loadedBatches = ref<boolean[]>(visibleColumns.map(() => false))
+const inverted = ref<number[]>([])
+let observer: IntersectionObserver | null = null
+
+const spanOfClass = (layoutClass: string) => {
+  if (layoutClass === 'topic-item--col2') return { colSpan: 2, rowSpan: 1 }
+  if (layoutClass === 'topic-item--row2') return { colSpan: 1, rowSpan: 2 }
+  if (layoutClass === 'topic-item--full') return { colSpan: 3, rowSpan: 1 }
+  if (layoutClass === 'topic-item--2x2') return { colSpan: 2, rowSpan: 2 }
+  return { colSpan: 1, rowSpan: 1 }
 }
 
-const columnEls = ref<HTMLElement[]>([])
-
-// 鼠标悬停或键盘聚焦的专栏优先；否则取滚动后最靠近视口中心的专栏。
-// 同一时刻只允许一个专栏标题可见。
-const manualSlug = ref<string | null>(null)
-const centeredSlug = ref<string | null>(null)
-const activeSlug = computed(() => manualSlug.value ?? centeredSlug.value)
-
-let frame = 0
-
-// 视口上下各收 40%，只保留中层 20% 窄带；在带内取中心最接近视口中线的专栏
-const pickCentered = () => {
-  frame = 0
-  const viewportHeight = window.innerHeight
-  const bandTop = viewportHeight * 0.4
-  const bandBottom = viewportHeight * 0.6
-  let best: HTMLElement | undefined
-  let bestDistance = Infinity
-
-  columnEls.value.forEach((el) => {
-    const rect = el.getBoundingClientRect()
-    if (rect.bottom < bandTop || rect.top > bandBottom) return
-    const distance = Math.abs((rect.top + rect.bottom) / 2 - viewportHeight / 2)
-    if (distance < bestDistance) {
-      bestDistance = distance
-      best = el
-    }
-  })
-
-  centeredSlug.value = best?.dataset.slug ?? null
+// 反色挑选需要基于全部卡片的最终布局（骨架与卡片共用同一套跨列/跨行类名），
+// 用当前列数虚拟出完整网格位置，保证分批显示时反色卡片不发生变化
+const computeInverted = () => {
+  const style = listEl.value ? getComputedStyle(listEl.value) : null
+  const colCount = style
+    ? style.gridTemplateColumns.split(/\s+/).filter(Boolean).length
+    : 3
+  const spans = cards.map((card) =>
+    colCount >= 3 ? spanOfClass(card.layoutClass) : { colSpan: 1, rowSpan: 1 }
+  )
+  inverted.value = selectInvertedBoxes(boxesFromSpans(spans, colCount))
 }
 
-// 滚动过程中不逐帧读取布局与切换高亮：等滚动停稳 120ms 后再判定一次居中专栏，
-// 避免滚动期间每帧 getBoundingClientRect 强制同步布局
-let pickTimer = 0
-const onScroll = () => {
-  if (pickTimer) window.clearTimeout(pickTimer)
-  pickTimer = window.setTimeout(() => {
-    pickTimer = 0
-    if (frame) {
-      cancelAnimationFrame(frame)
-      frame = 0
-    }
-    pickCentered()
-  }, 120)
-}
-
-const clearManual = (slug: string) => {
-  if (manualSlug.value === slug) manualSlug.value = null
-}
-
-// 焦点在专栏内部移动时不清除，只有焦点真正离开才回落到居中判定
-const onFocusOut = (event: FocusEvent) => {
-  const next = event.relatedTarget as Node | null
-  if (next && (event.currentTarget as HTMLElement).contains(next)) return
-  manualSlug.value = null
-}
-
-onMounted(() => {
+// 观察每个卡片槽位：骨架真正进入视口时才加载对应批次，让骨架占位与淡入过程可见
+const observeBatches = () => {
   if (!('IntersectionObserver' in window)) {
-    mountColumns()
-  } else if (sentinelEl.value) {
-    mountObserver = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-        mountColumns()
-      },
-      { rootMargin: '0px' }
-    )
-    mountObserver.observe(sentinelEl.value)
+    loadedBatches.value = loadedBatches.value.map(() => true)
+    return
   }
-  // 首屏渲染后的空闲时段预挂载第二屏卡片，让吸附滚动只做滚动、不在途中挂载 DOM
-  if (typeof requestIdleCallback === 'function') {
-    idleHandle = requestIdleCallback(
-      () => {
-        idleHandle = 0
-        mountColumns()
-      },
-      { timeout: 1800 }
-    )
-  } else {
-    idleTimer = window.setTimeout(() => {
-      idleTimer = 0
-      mountColumns()
-    }, 1200)
-  }
-  // 首屏不计算，只有用户真正滚动后才判定居中专栏
-  window.addEventListener('scroll', onScroll, { passive: true })
+  const items = listEl.value?.querySelectorAll<HTMLElement>(':scope > li')
+  if (!items?.length) return
+  observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const batch = Number((entry.target as HTMLElement).dataset.batch)
+        if (Number.isNaN(batch) || loadedBatches.value[batch]) continue
+        loadedBatches.value[batch] = true
+      }
+      if (loadedBatches.value.every(Boolean)) {
+        observer?.disconnect()
+        observer = null
+      }
+    },
+    { rootMargin: '0px' }
+  )
+  items.forEach((item) => observer!.observe(item))
+}
+
+onMounted(async () => {
+  mounted.value = true
+  await nextTick()
+  computeInverted()
+  observeBatches()
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
-  cancelIdleMount()
-  mountObserver?.disconnect()
-  mountObserver = null
-  if (pickTimer) {
-    window.clearTimeout(pickTimer)
-    pickTimer = 0
-  }
-  if (frame) cancelAnimationFrame(frame)
+  observer?.disconnect()
+  observer = null
 })
-
-// 首页展示各专栏的全部专题；没有专题的专栏整体不展示
-const sections = columns
-  .map((column) => ({
-    slug: column.slug,
-    title: column.title,
-    topics: column.topics.map((topic) => ({
-      slug: topic.slug,
-      title: topic.title,
-      description: topic.description,
-      link: topic.externalUrl ?? withBase(topicPath(column.slug, topic.slug)),
-      external: Boolean(topic.externalUrl),
-      meta: topicMeta(topic)
-    }))
-  }))
-  .filter((section) => section.topics.length > 0)
 </script>
 
 <template>
-  <div v-if="ready" class="home-columns">
-    <section
-      v-for="section in sections"
-      :key="section.slug"
-      ref="columnEls"
-      class="home-column"
-      :class="{ 'home-column--active': activeSlug === section.slug }"
-      :data-slug="section.slug"
-      @mouseenter="manualSlug = section.slug"
-      @mouseleave="clearManual(section.slug)"
-      @focusin="manualSlug = section.slug"
-      @focusout="onFocusOut"
-    >
-      <div class="home-column__head">
-        <h2 class="home-column__title">{{ section.title }}</h2>
-        <span class="home-column__count">{{ section.topics.length }} 个专题</span>
-      </div>
-      <ul class="home-column__list">
-        <li v-for="(topic, i) in section.topics" :key="topic.slug">
-          <TopicCard
-            :index="i + 1"
-            :title="topic.title"
-            :description="topic.description"
-            :meta="topic.meta"
-            :href="topic.link"
-            :external="topic.external"
-          />
-        </li>
-      </ul>
-    </section>
+  <div v-if="mounted" class="home-columns">
+    <ul ref="listEl" class="home-column__list">
+      <li
+        v-for="(card, i) in cards"
+        :key="card.key"
+        :class="[card.layoutClass, { 'topic-item--loading': !loadedBatches[card.batch] }]"
+        :data-batch="card.batch"
+      >
+        <div
+          class="topic-card topic-card--skeleton"
+          :class="{ 'topic-card--skeleton-out': loadedBatches[card.batch] }"
+          aria-hidden="true"
+        ></div>
+        <TopicCard
+          v-if="loadedBatches[card.batch]"
+          class="topic-card--enter"
+          :index="i + 1"
+          :label="card.columnTitle"
+          :title="card.title"
+          :description="card.description"
+          :meta="card.meta"
+          :inverted="inverted.includes(i)"
+          :href="card.link"
+          :external="card.external"
+        />
+      </li>
+    </ul>
   </div>
-  <div v-else ref="sentinelEl" class="home-columns-placeholder" aria-hidden="true"></div>
+  <div v-else class="home-columns-placeholder" aria-hidden="true"></div>
 </template>

@@ -8,12 +8,16 @@ const props = withDefaults(
     href: string
     index: number
     meta: string
+    label?: string
+    inverted?: boolean
     external?: boolean
   }>(),
-  { external: false }
+  { label: '', inverted: false, external: false }
 )
 
-const indexLabel = computed(() => `// ${String(props.index).padStart(2, '0')}`)
+const indexLabel = computed(
+  () => props.label || `// ${String(props.index).padStart(2, '0')}`
+)
 const metaChars = computed(() => Array.from(props.meta))
 // 与参考站字符节奏一致：长文案按 0.6s 均摊（45 字符约 13ms/字、26 字符约 23ms/字），
 // 中文 meta 较短，固定上限 20ms/字，避免按 0.6s 均摊时每字间隔被拉长显得拖沓
@@ -24,6 +28,7 @@ const charDelay = (i: number) =>
 <template>
   <a
     class="topic-card"
+    :class="{ 'topic-card--inverted': inverted }"
     :href="href"
     :target="external ? '_blank' : undefined"
     :rel="external ? 'noopener noreferrer' : undefined"

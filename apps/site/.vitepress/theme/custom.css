@@ -2758,7 +2758,7 @@ html.nav-revealed #app .VPNavBar.home {
   display: flex;
   flex-direction: column;
   gap: 48px;
-  margin: 8px 0 0;
+  margin: 80px 0 0;
 }
 
 /* 第二屏未挂载时的滚动锚点：至少 1px 高度让 IntersectionObserver 可靠触发 */
@@ -2766,50 +2766,10 @@ html.nav-revealed #app .VPNavBar.home {
   min-height: 1px;
 }
 
-.home-column__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding-bottom: 12px;
-  /* 默认隐藏专栏标题栏，hover 整个专栏时淡入 */
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-4px);
-  transition:
-    opacity var(--f2f-hover-duration) var(--f2f-hover-ease),
-    transform var(--f2f-hover-duration) var(--f2f-hover-ease),
-    visibility var(--f2f-hover-duration) var(--f2f-hover-ease);
-}
-
-/* 悬停/聚焦优先，否则由滚动居中判定；始终只有一个专栏处于该状态 */
-.home-column--active .home-column__head {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-}
-
-.vp-doc .home-column__title {
-  margin: 0;
-  padding: 0;
-  border-top: none;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--vp-c-text-1);
-}
-
-.home-column__count {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--vp-c-text-3);
-}
-
 .vp-doc ul.home-column__list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 30px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2818,8 +2778,14 @@ html.nav-revealed #app .VPNavBar.home {
 .vp-doc .home-column__list li {
   /* 作为 flex 容器，让内嵌的 .topic-card 靠 align-items:stretch 纵向撑满整行高度，
      避免依赖 height:100% 解析（Safari 下会坍塌） */
+  position: relative;
   display: flex;
   margin: 0;
+}
+
+/* 尚未加载真实卡片时由骨架撑起该槽位高度，保证页面可滚动且网格不塌陷 */
+.vp-doc .home-column__list li.topic-item--loading {
+  min-height: 270px;
 }
 
 .vp-doc .home-column__list li::marker {
@@ -2840,8 +2806,8 @@ html.nav-revealed #app .VPNavBar.home {
      会让百分比高度回退为 auto 而坍塌；改由父级（grid 直接项 / li flex 容器）拉伸撑满 */
   width: 100%;
   padding: 40px;
-  border: 1px solid var(--vp-c-bg-soft);
-  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-bg);
+  background: var(--vp-c-bg);
   -webkit-tap-highlight-color: transparent;
   transition: border-color 0.3s var(--f2f-hover-ease);
 }
@@ -2860,6 +2826,7 @@ html.nav-revealed #app .VPNavBar.home {
 
 .topic-card__index {
   font-size: 14px;
+  font-weight: 500;
   line-height: 20px;
   color: var(--vp-c-text-3);
   opacity: 0.3;
@@ -2934,6 +2901,67 @@ html.nav-revealed #app .VPNavBar.home {
   transition: opacity 0s linear var(--d);
 }
 
+/* 反色卡片：按「隔行错位 + 尺寸交替」规则挑选（见 composables/pickInverted.ts），
+   背景沿用改动前卡片的颜色（--vp-c-bg-soft），其余样式与默认卡片一致 */
+.topic-card--inverted {
+  border-color: var(--vp-c-bg-soft);
+  background: var(--vp-c-bg-soft);
+}
+
+/* 懒加载骨架：仅铺满槽位撑起网格高度，不显示背景与边框 */
+.topic-card--skeleton {
+  position: absolute;
+  inset: 0;
+  border-color: transparent;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* 真实卡片进入时骨架淡出，与卡片淡入形成交叉渐隐 */
+.topic-card--skeleton-out {
+  animation: topic-skeleton-fade-out 0.45s var(--f2f-hover-ease) both;
+}
+
+@keyframes topic-skeleton-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* 卡片加载完成后的淡入过渡 */
+.topic-card--enter {
+  position: relative;
+  z-index: 1;
+  animation: topic-card-fade-in 0.45s var(--f2f-hover-ease) both;
+}
+
+@keyframes topic-card-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topic-card--enter,
+  .topic-card--skeleton-out {
+    animation: none;
+  }
+
+  .topic-card--skeleton-out {
+    opacity: 0;
+  }
+}
+
 /* ---------- 专栏页专题卡片（复用首页卡片样式） ---------- */
 
 .topic-section__empty {
@@ -2947,46 +2975,77 @@ html.nav-revealed #app .VPNavBar.home {
 .topic-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 30px;
 }
 
-/* 按专题数量映射参考站的错落组合，首页第二屏与专栏页共用同一套规则；
-   仅在 ≥1024px 三列时跨行跨列（参考站 lg 断点），平板 2 列与手机 1 列不跨。
-   .home-column__list 的网格项是外层 <li>，.topic-grid 的网格项是卡片自身，用 > :nth-child 统一命中 */
+/* 错落组合：仅在 ≥1024px 三列时跨行跨列（参考站 lg 断点），平板 2 列与手机 1 列不跨。
+   专栏页按 .topic-grid 的卡片数量映射；首页所有卡片在同一个 .home-column__list 网格里，
+   由组件按卡片在原专栏内的位置输出 topic-item--* 类名，保持各卡片原有尺寸 */
 @media (min-width: 1024px) {
-  /* ≤3 张：不跨行跨列，直接按 3 列网格并排放置，避免大卡留白 */
+  /* 1 张：通栏，避免只占一格留下大片空位 */
+  .topic-grid:has(> :nth-child(1)):not(:has(> :nth-child(2))) > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+
+  /* 2 张：第 2 张横向跨两列，与第 1 张占满首行 */
+  .topic-grid:has(> :nth-child(2)):not(:has(> :nth-child(3))) > :nth-child(2) {
+    grid-column: span 2;
+  }
+
+  /* 3 张：首行「常规 + 宽卡」，第 3 张通栏，不再三张并排一行 */
+  .topic-grid:has(> :nth-child(3)):not(:has(> :nth-child(4))) > :nth-child(2) {
+    grid-column: span 2;
+  }
+
+  .topic-grid:has(> :nth-child(3)):not(:has(> :nth-child(4))) > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
 
   /* 4 张：两行「常规 + 宽卡」 */
-  :is(.topic-grid, .home-column__list):has(> :nth-child(4)):not(:has(> :nth-child(5)))
-    > :nth-child(2),
-  :is(.topic-grid, .home-column__list):has(> :nth-child(4)):not(:has(> :nth-child(5)))
-    > :nth-child(4) {
+  .topic-grid:has(> :nth-child(4)):not(:has(> :nth-child(5))) > :nth-child(2),
+  .topic-grid:has(> :nth-child(4)):not(:has(> :nth-child(5))) > :nth-child(4) {
     grid-column: span 2;
   }
 
   /* 5 张：第 1 张 2×2 头条，第 5 张横向跨两列 */
-  :is(.topic-grid, .home-column__list):has(> :nth-child(5)):not(:has(> :nth-child(6)))
-    > :nth-child(1) {
+  .topic-grid:has(> :nth-child(5)):not(:has(> :nth-child(6))) > :nth-child(1) {
     grid-column: span 2;
     grid-row: span 2;
   }
 
-  :is(.topic-grid, .home-column__list):has(> :nth-child(5)):not(:has(> :nth-child(6)))
-    > :nth-child(5) {
+  .topic-grid:has(> :nth-child(5)):not(:has(> :nth-child(6))) > :nth-child(5) {
     grid-column: span 2;
   }
 
   /* 6 张：第 3 张纵向跨两行，第 4、6 张横向跨两列，其余常规 */
-  :is(.topic-grid, .home-column__list):has(> :nth-child(6)) > :nth-child(3) {
+  .topic-grid:has(> :nth-child(6)) > :nth-child(3) {
     grid-row: span 2;
   }
 
-  :is(.topic-grid, .home-column__list):has(> :nth-child(6)) > :nth-child(4) {
+  .topic-grid:has(> :nth-child(6)) > :nth-child(4) {
     grid-column: span 2;
   }
 
-  :is(.topic-grid, .home-column__list):has(> :nth-child(6)) > :nth-child(6) {
+  .topic-grid:has(> :nth-child(6)) > :nth-child(6) {
     grid-column: span 2;
+  }
+
+  /* 首页统一网格：按卡片在原专栏内的位置套用错落尺寸 */
+  .home-column__list > li.topic-item--col2 {
+    grid-column: span 2;
+  }
+
+  .home-column__list > li.topic-item--row2 {
+    grid-row: span 2;
+  }
+
+  .home-column__list > li.topic-item--full {
+    grid-column: 1 / -1;
+  }
+
+  .home-column__list > li.topic-item--2x2 {
+    grid-column: span 2;
+    grid-row: span 2;
   }
 }
 
