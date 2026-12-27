@@ -6,6 +6,8 @@ import { gameBgm } from './gameBgm'
 import { DEFAULT_DIFFICULTY, getDifficulty, type DifficultyId } from './difficulty'
 import HeroGameStart from './HeroGameStart.vue'
 import HeroGameOver from './HeroGameOver.vue'
+// 游戏样式随异步 chunk 加载，只在打开小游戏时进入页面
+import './game.css'
 
 /**
  * 首页 hero 区域的像素机甲小游戏：

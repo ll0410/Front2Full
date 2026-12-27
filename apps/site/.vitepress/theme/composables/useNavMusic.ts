@@ -6,8 +6,7 @@
  * - 播放中把 AnalyserNode 频谱交给组件逐帧绘制音柱可视化；
  * - 播放状态放在模块级 ref，组件重新挂载时仍能保持播放状态与进度。
  */
-import { ref, watch } from 'vue'
-import { heroScanDone } from './useHeroScan'
+import { ref } from 'vue'
 
 // 曲目信息：Boombap Type Beat "Straight" - 房间里的大象
 // （https://music.163.com/song?id=1456500419）
@@ -119,8 +118,6 @@ function prepareAudio() {
   return preparePromise
 }
 
-let idlePrefetchScheduled = false
-
 function constrainedConnection() {
   const connection = (navigator as any).connection
   return Boolean(
@@ -136,42 +133,11 @@ export function prefetchMusicNow() {
   void prepareAudio()
 }
 
-function scheduleIdlePrefetch() {
-  if (idlePrefetchScheduled) return
-  idlePrefetchScheduled = true
-  const run = () => {
-    if (!navMusicPlaying.value) void prepareAudio()
-  }
-  const idleWindow = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-  }
-  if (typeof idleWindow.requestIdleCallback === 'function') {
-    idleWindow.requestIdleCallback(run, { timeout: 3000 })
-  } else {
-    window.setTimeout(run, 2000)
-  }
-}
-
-/**
- * 桌面视口预取并解码一次音频，移动端不预取（首次点击时再按需 prepareAudio）。
- * 不再在挂载后固定 1.5s 拉取 5.2MB 音频（会撞上首屏入场 / 首次滚动）：
- * 等首屏扫描传导结束（heroScanDone）后的空闲时段再预热，弱网 / saveData 直接跳过；
- * 悬停或按下版本号时通过 prefetchMusicNow 立即预取。
+/*
+ * 不再做自动空闲预取：曲目 5.24MB（解码后 PCM 约 57MB），扫描结束后自动拉取会在
+ * 1.6Mbps 网络上占满带宽约 27s，直接影响后续跳转 / 预取体验。现在只在用户悬停或
+ * 按下版本号（prefetchMusicNow）时才开始拉取解码，未交互不产生任何音频流量。
  */
-export function prefetchMusicIfDesktop() {
-  if (typeof window === 'undefined') return
-  if (!window.matchMedia('(min-width: 960px)').matches) return
-  if (constrainedConnection()) return
-  if (heroScanDone.value) {
-    scheduleIdlePrefetch()
-    return
-  }
-  const stop = watch(heroScanDone, (done) => {
-    if (!done) return
-    stop()
-    scheduleIdlePrefetch()
-  })
-}
 
 function stopSource() {
   if (!audioCtx || !audioBuffer) return

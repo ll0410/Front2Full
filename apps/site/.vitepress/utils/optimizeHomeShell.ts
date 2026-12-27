@@ -20,8 +20,9 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   let html = original
 
   // ---- 1. 关键 CSS 内联（Beasties）----
+  // cssCodeSplit: true 后主主题样式文件名从 style.*.css 变为 theme.*.css，两种都兼容
   const cssLinkRe = new RegExp(
-    `<link rel="preload stylesheet" href="(${escapeRegExp(base)}assets/style\\.[^"]+\\.css)" as="style">`
+    `<link rel="preload stylesheet" href="(${escapeRegExp(base)}assets/(?:style|theme)\\.[^"]+\\.css)" as="style">`
   )
   const cssMatch = html.match(cssLinkRe)
   if (!cssMatch) {
@@ -30,11 +31,27 @@ export async function optimizeHomeShell(outDir: string, base: string) {
   const cssHref = cssMatch[1]
   html = html.replace(cssMatch[0], `<link rel="stylesheet" href="${cssHref}">`)
 
-  // 静态 HTML 的 <html> 没有 .dark；临时加上让 Beasties 一并保留 .dark 作用域规则
+  // 首页导航首帧隐藏不能改 SSR 的 .VPNavBar 类名（VitePress 客户端的 VPNavBar 用
+  // watchPostEffect 才计算 home/top 类，SSR 只有 class="VPNavBar"；给 SSR 补 home 会触发
+  // Vue hydration class mismatch）。这里改为给 <html> 加 home-page 类，配合 CSS
+  // `html.home-page:not(.nav-revealed) #app .VPNavBar` 做纯 CSS 隐藏：<html> 不归 Vue 管理，
+  // 不会产生 mismatch；SPA 跳离首页时由 theme/index.ts 移除该类。
+  // 交给 Beasties 前临时补上 home-page，隐藏规则才会留在首帧关键 CSS 里。
+  const htmlTagRe = /<html(\s[^>]*)?>/
+  const htmlTag = html.match(htmlTagRe)?.[0]
+  if (!htmlTag) throw new Error('[home-shell] 未找到首页 <html> 标签')
+  // 静态 HTML 同时临时加 .dark，让 Beasties 一并保留 .dark 作用域规则
   //（VitePress 默认主题的深色样式；自定义主题变量已全部合并到 :root）
-  html = html.replace(/<html(\s[^>]*)?>/, (tag) => {
-    return tag.includes('class=') ? tag : tag.replace('<html', '<html class="dark"')
-  })
+  const withTempClasses = htmlTag.includes('class=')
+    ? htmlTag.replace(/class="([^"]*)"/, (_, cls) => {
+        const tokens = cls.split(/\s+/).filter(Boolean)
+        for (const token of ['dark', 'home-page']) {
+          if (!tokens.includes(token)) tokens.push(token)
+        }
+        return `class="${tokens.join(' ')}"`
+      })
+    : htmlTag.replace('<html', '<html class="dark home-page"')
+  html = html.replace(htmlTagRe, () => withTempClasses)
   const beasties = new Beasties({
     path: outDir,
     publicPath: base,
@@ -42,10 +59,17 @@ export async function optimizeHomeShell(outDir: string, base: string) {
     mergeStylesheets: true,
     pruneSource: false,
     logLevel: 'warn',
-    allowRules: [/^\.dark\b/, /^html\.dark\b/]
+    allowRules: [/^\.dark\b/, /^html\.dark\b/, /^html\.home-page\b/]
   })
   html = await beasties.process(html)
-  html = html.replace(/<html([^>]*)class="dark"([^>]*)>/, '<html$1$2>')
+  // 运行时由 VitePress 的 force-dark 脚本加 .dark；home-page 保留到 SPA 跳离首页时移除
+  html = html.replace(/<html([^>]*)class="([^"]*)"([^>]*)>/, (_, before, cls, after) => {
+    const kept = cls
+      .split(/\s+/)
+      .filter((token) => token && token !== 'dark')
+      .join(' ')
+    return `<html${before}${kept ? ` class="${kept}"` : ''}${after}>`
+  })
 
   // 关键 CSS 二次裁剪：
   // 1. 剔除首帧不依赖的 tagline 故障 / 推弹动画（最早 0.34s 才启动，交给异步全量 CSS）；

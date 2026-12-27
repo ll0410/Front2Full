@@ -4,6 +4,8 @@ import { withBase } from 'vitepress'
 import { countArticles, getColumn, topicPath } from '../../data/catalog'
 import { pickInvertedIndexes } from '../composables/pickInverted'
 import TopicCard from './TopicCard.vue'
+// 专栏页网格 / 版心样式随组件 chunk 加载，首页不下载
+import './column.css'
 
 const props = defineProps<{ column: string }>()
 

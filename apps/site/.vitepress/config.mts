@@ -8,6 +8,7 @@ import { buildSidebar } from './utils/sidebar'
 import { appVersion } from './utils/version'
 import { localSearchAsyncPlugin } from './utils/localSearchAsync'
 import { optimizeHomeShell } from './utils/optimizeHomeShell'
+import { injectSplitCssLinks } from './utils/splitCssLinks'
 
 // base 由环境变量 SITE_BASE 驱动：
 // - Cloudflare Pages（主站，根域名 *.pages.dev）不设该变量 → '/'
@@ -122,6 +123,13 @@ export default defineConfig({
     },
     plugins: [
       localSearchAsyncPlugin(),
+      // VitePress 默认强制 build.cssCodeSplit: false，把全站样式打进单个 style.css；
+      // 通过 config 钩子覆盖回 true，让异步组件 / 页面 scoped 样式拆成独立 CSS chunk，
+      // 首页不再下载小游戏 / 专栏页 / 文档页专属样式（SSR 首帧兜底见 utils/splitCssLinks.ts）
+      {
+        name: 'f2f-css-code-split',
+        config: () => ({ build: { cssCodeSplit: true } })
+      },
       // dev 下 VitePress 返回的是只含 #app 的空壳 HTML，head 配置不会写进去；
       // 通过 serve 阶段的 transformIndexHtml 把固定深色类/底色提前注入空壳的 <head> 开头，
       // 保证开发模式刷新也不白闪（生产走下方 head 配置与 VitePress force-dark，不会重复注入）
@@ -149,6 +157,13 @@ export default defineConfig({
     ]
   },
   cleanUrls: true,
+  // 关闭 VitePress 内置 usePrefetch：它对 #app a 做 IntersectionObserver，折叠的导航二级菜单
+  // 用 visibility:hidden 仍保留几何盒，首屏后会把全部专题入口 chunk 盲预取（实测 28 个请求 / 79KB）。
+  // 站内预取统一收口到 utils/prefetch.ts：交互（hover / focus / 按下 / 搜索选中）立即预取，
+  // 空闲时只预取 #VPContent 内真实可见的正文链接与分页链接。
+  router: {
+    prefetchLinks: false
+  },
   // Vite 专题教程里的示例地址指向本地 demo 服务（http://localhost:xxxx），构建时无需校验
   ignoreDeadLinks: [/^http:\/\/localhost/],
   // 首页 hero 主标题 DEV MANUAL：
@@ -211,6 +226,7 @@ export default defineConfig({
   // vp-icons.css 由 VitePress 在全部页面渲染后才写出，只能在这里判断是否为空
   async buildEnd(siteConfig) {
     dropEmptyIconsCss(siteConfig.outDir, base)
+    injectSplitCssLinks(siteConfig.outDir, base)
     await optimizeHomeShell(siteConfig.outDir, base)
   },
   themeConfig: {

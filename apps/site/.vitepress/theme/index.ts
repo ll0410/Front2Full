@@ -1,23 +1,34 @@
 import DefaultTheme from 'vitepress/theme-without-fonts'
-import { h } from 'vue'
-import { Button, Input, Select, Dialog } from '@vcl/components'
-import DocBreadcrumb from './components/DocBreadcrumb.vue'
+import { defineAsyncComponent, h } from 'vue'
 import NavGameEntry from './components/NavGameEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
 import NavMenuToggle from './components/NavMenuToggle.vue'
 import NavBrandMark from './components/NavBrandMark.vue'
-import HomeColumns from './components/HomeColumns.vue'
-import HeroBackground from './components/HeroBackground.vue'
-import HeroCube from './components/HeroCube.vue'
-import HeroTopicInfo from './components/HeroTopicInfo.vue'
-import TopicGrid from './components/TopicGrid.vue'
 import ReadTracker from './components/ReadTracker.vue'
 import HomeScrollSnap from './components/HomeScrollSnap.vue'
-import HeroScrollHint from './components/HeroScrollHint.vue'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
 import { setupHeroVersion } from '../utils/heroVersion'
 import './custom.css'
+
+// 非每页必用的组件改为异步 chunk：SSR 时 Vue 会等待加载并输出同样标记，
+// VitePress 会为其注入 modulepreload（含独立 CSS chunk），不增加首屏请求瀑布。
+// - 首页专属：HeroBackground / HeroCube / HeroTopicInfo / HeroScrollHint / HomeColumns
+// - 专栏页专属：TopicGrid（含 column.css）
+// - 文章 / 专题页专属：DocBreadcrumb（含 doc.css）
+// - 文档示例专属：@vcl/components（Button / Input / Select / Dialog 共用同一异步 chunk）
+const HeroBackground = defineAsyncComponent(() => import('./components/HeroBackground.vue'))
+const HeroCube = defineAsyncComponent(() => import('./components/HeroCube.vue'))
+const HeroTopicInfo = defineAsyncComponent(() => import('./components/HeroTopicInfo.vue'))
+const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrollHint.vue'))
+const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
+const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
+const DocBreadcrumb = defineAsyncComponent(() => import('./components/DocBreadcrumb.vue'))
+const loadVcl = () => import('@vcl/components')
+const Button = defineAsyncComponent(() => loadVcl().then((m) => m.Button))
+const Input = defineAsyncComponent(() => loadVcl().then((m) => m.Input))
+const Select = defineAsyncComponent(() => loadVcl().then((m) => m.Select))
+const Dialog = defineAsyncComponent(() => loadVcl().then((m) => m.Dialog))
 
 /**
  * 首页入场 / 故障动画结束后释放 will-change：
@@ -89,7 +100,22 @@ export default {
     // 首页入场 / 故障动画结束后释放 will-change 合成层
     setupHeroAnimLayerCleanup()
     // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待
-    if (router) setupRoutePrefetch(router)
+    if (router) {
+      setupRoutePrefetch(router)
+      // 首页首帧隐藏标记（构建期写入 <html> 的 home-page）只属于首页：SPA 跳离首页时移除，
+      // 避免其它页面导航被隐藏规则误伤；回到首页时重新加上（.home 规则同时生效）。
+      const prevAfterRouteChange = router.onAfterRouteChange
+      router.onAfterRouteChange = (to: string) => {
+        if (typeof document !== 'undefined') {
+          const base = import.meta.env.BASE_URL
+          const baseHref = typeof location !== 'undefined' ? location.href : 'http://localhost/'
+          const pathname = new URL(to, baseHref).pathname
+          const isHome = pathname === base || pathname === `${base}index.html`
+          document.documentElement.classList.toggle('home-page', isHome)
+        }
+        return prevAfterRouteChange?.(to)
+      }
+    }
     app.component('HomeColumns', HomeColumns)
     app.component('TopicGrid', TopicGrid)
     // 顶部导航的带二级菜单的一级菜单（导航配置里以 component: 'NavSubmenu' 引用）

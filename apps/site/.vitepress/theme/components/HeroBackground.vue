@@ -44,6 +44,18 @@ const MOUSE_RADIUS = 0.3
 const MOUSE_STRENGTH = 1.3
 const MOUSE_EASE = 0.08
 
+// 画质档位与帧率：
+// - 普通设备：DPR 上限 1.5，扫描 / 传导期 60fps，稳态 24fps，状态纹理更新 12fps；
+// - 低端设备（≤4 核 / ≤4GB / saveData）：DPR 上限 1，扫描期 30fps，稳态 20fps，状态纹理 10fps；
+// - prefers-reduced-motion：只渲染一帧静态完整背景并立即显示导航，不启动 rAF。
+const DPR_CAP = 1.5
+const LOW_END_DPR_CAP = 1
+const STEADY_FPS = 24
+const LOW_END_STEADY_FPS = 20
+const LOW_END_SCAN_FPS = 30
+const STEADY_STATE_FPS = 12
+const LOW_END_STEADY_STATE_FPS = 10
+
 const VERTEX_SHADER = `
 attribute vec2 aPos;
 void main() {
@@ -398,6 +410,9 @@ let clearFadeAt = 0
 // 背景作色波前原点：默认取第一屏底部中点，取到立方体后改为立方体底部视觉边缘下方
 const revealOrigin = { x: 0.5, y: 0.22 }
 let mountedAt = 0
+let lowEnd = false
+let reducedMotion = false
+let lastStateAt = 0
 
 // 首次进入首页时导航栏先隐藏，等背景波前扩散到导航下沿时再给 <html> 加 .nav-revealed 缓动下滑
 const NAV_REVEAL_FALLBACK_MS = 150
@@ -560,8 +575,11 @@ function setupGL() {
 
   if (!context) return false
   gl = context
-  // 支持并行编译时，shader 编译 / program 链接不再阻塞当前帧，由 tick 轮询完成后再开始渲染
-  parallelCompile = gl.getExtension('KHR_parallel_shader_compile') as ParallelCompileExt | null
+  // 支持并行编译时，shader 编译 / program 链接不再阻塞当前帧，由 tick 轮询完成后再开始渲染；
+  // 减少动态模式下不跑 tick，改为同步编译后只渲染一帧静态画面
+  parallelCompile = reducedMotion
+    ? null
+    : (gl.getExtension('KHR_parallel_shader_compile') as ParallelCompileExt | null)
 
   const stateProg = compileProgram(STATE_FRAGMENT_SHADER)
   const renderProg = compileProgram(RENDER_FRAGMENT_SHADER)
@@ -769,9 +787,9 @@ function resize() {
   hostWidth = rect.width
   hostHeight = rect.height
   navHeight = document.querySelector<HTMLElement>('.VPNavBar')?.offsetHeight || 64
-  // 合成 pass 逐屏片元着色，DPR 上限收到 1.5（1440×900@2x 下片元数从 518 万降到 292 万）；
-  // 方块是 20px 网格 + 细描边，1.5 与 2 的观感差异很小但 GPU 压力显著下降
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+  // 合成 pass 逐屏片元着色，普通设备 DPR 上限 1.5（1440×900@2x 下片元数从 518 万降到 292 万）；
+  // 低端设备进一步收到 1，方块 20px 网格 + 细描边观感差异有限，GPU 压力显著下降
+  const dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? LOW_END_DPR_CAP : DPR_CAP)
   const width = Math.max(1, Math.round(rect.width * dpr))
   const height = Math.max(1, Math.round(rect.height * dpr))
   if (canvas.width !== width || canvas.height !== height) {
@@ -796,7 +814,7 @@ function resize() {
   updateCubeMask()
 }
 
-function render(frameDt?: number) {
+function render(frameDt?: number, updateState = true) {
   if (!gl || !stateProgram || !renderProgram || !stateUniforms || !renderUniforms) return
   const canvas = canvasEl.value
   if (!canvas || !stateTextures || !stateFbos || !gridW || !gridH) return
@@ -805,73 +823,92 @@ function render(frameDt?: number) {
   mouse.x += (mouseTarget.x - mouse.x) * MOUSE_EASE
   mouse.y += (mouseTarget.y - mouse.y) * MOUSE_EASE
 
-  // 淡入淡出：按真实帧间隔做指数平滑；非 rAF 触发（resize）时取距上次渲染的间隔
+  // 淡入淡出：按真实帧间隔做指数平滑；非 rAF 触发（resize）时取距上次渲染的间隔；
+  // 减少动态模式只渲染一帧静态画面，直接取目标状态不做淡入
   const now = performance.now()
   const dt =
     frameDt ?? (lastRenderAt ? Math.min(Math.max((now - lastRenderAt) / 1000, 0), 0.1) : 1 / 60)
   lastRenderAt = now
-  const fade = 1 - Math.exp(-dt / FADE_TAU)
+  const fade = reducedMotion ? 1 : 1 - Math.exp(-dt / FADE_TAU)
 
-  // 立方体周围遮罩默认不显示，等背景小方块扫描动画结束（heroScanDone）后再淡入
-  if (!heroScanDone.value) {
-    clearFadeAt = 0
-  } else if (!clearFadeAt) {
-    clearFadeAt = now
+  // 立方体周围遮罩默认不显示，等背景小方块扫描动画结束（heroScanDone）后再淡入；
+  // 减少动态模式直接给完整遮罩
+  if (!reducedMotion) {
+    if (!heroScanDone.value) {
+      clearFadeAt = 0
+    } else if (!clearFadeAt) {
+      clearFadeAt = now
+    }
   }
-  const clearRaw = clearFadeAt ? Math.min((now - clearFadeAt) / CLEAR_FADE_MS, 1) : 0
+  const clearRaw = reducedMotion
+    ? 1
+    : clearFadeAt
+      ? Math.min((now - clearFadeAt) / CLEAR_FADE_MS, 1)
+      : 0
   const clearFade = clearRaw * clearRaw * (3 - 2 * clearRaw)
 
   // 传导计时：立方体扫描波前到达底部时（handoffAt）背景开始作色；
-  // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白
+  // 若 150ms 内没有收到扫描信号（无立方体的兜底场景）则直接完整显示，避免背景永久空白；
+  // 减少动态模式直接渲染波前已铺满的静态背景，也不顺延扫描结束时刻
   const handoffAt = getHeroScanHandoffAt()
-  if (handoffAt > 0 && !heroScanDone.value) {
+  if (!reducedMotion && handoffAt > 0 && !heroScanDone.value) {
     const endAt = revealEndAt(handoffAt)
     if (endAt > 0) extendHeroScanDone(endAt)
   }
-  const revealTime = handoffAt > 0 ? (now - handoffAt) / 1000 : now - mountedAt > 150 ? 60 : -1
+  const revealTime = reducedMotion
+    ? 60
+    : handoffAt > 0
+      ? (now - handoffAt) / 1000
+      : now - mountedAt > 150
+        ? 60
+        : -1
 
-  // 第一趟：读上一帧状态纹理、写另一张 FBO（乒乓切换），得到淡入淡出后的当前状态
-  const readTex = stateTextures[stateIndex]
-  const writeTex = stateTextures[1 - stateIndex]
-  const writeFbo = stateFbos[1 - stateIndex]
+  // 第一趟（状态纹理，可按 updateState 跳过）：稳态下流体变化很慢，
+  // 状态纹理只按 12/10fps 更新，合成仍按 24/20fps 重绘；扫描 / 传导期每帧更新
+  if (updateState) {
+    const readTex = stateTextures[stateIndex]
+    const writeFbo = stateFbos[1 - stateIndex]
 
-  gl.bindFramebuffer(gl.FRAMEBUFFER, writeFbo)
-  gl.viewport(0, 0, gridW, gridH)
-  gl.useProgram(stateProgram)
-  gl.uniform1f(stateUniforms.time, elapsed)
-  gl.uniform2f(stateUniforms.mouse, mouse.x, mouse.y)
-  gl.uniform1f(stateUniforms.clearActive, clearActive * clearFade)
-  gl.uniform2f(stateUniforms.clearCenter, clearCenter.x, clearCenter.y)
-  gl.uniform2f(stateUniforms.clearScale, clearScale.x, clearScale.y)
-  gl.uniform1f(stateUniforms.clearSeed, clearSeed)
-  gl.uniform2f(stateUniforms.revealOrigin, revealOrigin.x, revealOrigin.y)
-  gl.uniform1f(stateUniforms.revealTime, revealTime)
-  gl.uniform2f(stateUniforms.gridSize, gridW, gridH)
-  gl.uniform1f(stateUniforms.fade, fade)
-  gl.activeTexture(gl.TEXTURE0)
-  gl.bindTexture(gl.TEXTURE_2D, readTex)
-  gl.uniform1i(stateUniforms.state, 0)
-  drawFullScreen(stateProgram, statePosLoc)
-  stateIndex = 1 - stateIndex
+    gl.bindFramebuffer(gl.FRAMEBUFFER, writeFbo)
+    gl.viewport(0, 0, gridW, gridH)
+    gl.useProgram(stateProgram)
+    gl.uniform1f(stateUniforms.time, elapsed)
+    gl.uniform2f(stateUniforms.mouse, mouse.x, mouse.y)
+    gl.uniform1f(stateUniforms.clearActive, clearActive * clearFade)
+    gl.uniform2f(stateUniforms.clearCenter, clearCenter.x, clearCenter.y)
+    gl.uniform2f(stateUniforms.clearScale, clearScale.x, clearScale.y)
+    gl.uniform1f(stateUniforms.clearSeed, clearSeed)
+    gl.uniform2f(stateUniforms.revealOrigin, revealOrigin.x, revealOrigin.y)
+    gl.uniform1f(stateUniforms.revealTime, revealTime)
+    gl.uniform2f(stateUniforms.gridSize, gridW, gridH)
+    gl.uniform1f(stateUniforms.fade, fade)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, readTex)
+    gl.uniform1i(stateUniforms.state, 0)
+    drawFullScreen(stateProgram, statePosLoc)
+    stateIndex = 1 - stateIndex
+    lastStateAt = now
+  }
 
-  // 第二趟：把状态纹理画到屏幕，按不透明度混合背景；仅 hover 的格子整格填充
+  // 第二趟：把当前状态纹理画到屏幕，按不透明度混合背景；仅 hover 的格子整格填充
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.viewport(0, 0, canvas.width, canvas.height)
   gl.useProgram(renderProgram)
   gl.uniform2f(renderUniforms.gridSize, gridW, gridH)
   gl.uniform2f(renderUniforms.mouse, mouse.x, mouse.y)
-  gl.bindTexture(gl.TEXTURE_2D, writeTex)
+  gl.bindTexture(gl.TEXTURE_2D, stateTextures[stateIndex])
   gl.uniform1i(renderUniforms.state, 0)
   drawFullScreen(renderProgram, renderPosLoc)
 
-  maybeRevealNav(now)
+  if (!reducedMotion) maybeRevealNav(now)
 }
 
 function shouldAnimate() {
-  return intersecting && !document.hidden && Boolean(gl)
+  return !reducedMotion && intersecting && !document.hidden && Boolean(gl)
 }
 
-// 扫描 / 传导结束后的流体变化很慢，降到 30fps 渲染省 GPU；扫描期间保持 60fps
+// 扫描 / 传导期普通设备保持 60fps（低端 30fps）；结束后的稳态环境动画降到 24fps（低端 20fps），
+// 并把状态纹理（FBM 噪声）更新进一步降到 12/10fps，合成帧复用上一帧状态纹理
 let pendingDt = 0
 let lastRenderTs = 0
 
@@ -899,11 +936,18 @@ function tick(ts: number) {
   const dt = Math.min(Math.max((ts - lastTs) / 1000, 0), 0.1)
   lastTs = ts
   pendingDt += dt
-  const minInterval = heroScanDone.value ? 1000 / 30 : 0
+  const scanDone = heroScanDone.value
+  const minInterval = scanDone
+    ? 1000 / (lowEnd ? LOW_END_STEADY_FPS : STEADY_FPS)
+    : lowEnd
+      ? 1000 / LOW_END_SCAN_FPS
+      : 0
   if (ts - lastRenderTs >= minInterval - 1) {
     lastRenderTs = ts
     elapsed += pendingDt
-    render(pendingDt)
+    const stateInterval = 1000 / (lowEnd ? LOW_END_STEADY_STATE_FPS : STEADY_STATE_FPS)
+    const updateState = !scanDone || ts - lastStateAt >= stateInterval - 1
+    render(pendingDt, updateState)
     pendingDt = 0
   }
   if (shouldAnimate()) raf = requestAnimationFrame(tick)
@@ -944,7 +988,20 @@ watch(isScrolling, (scrolling) => {
   else syncAnimation()
 })
 
+function detectLowEndDevice() {
+  const nav = navigator as Navigator & {
+    deviceMemory?: number
+    connection?: { saveData?: boolean }
+  }
+  if (nav.connection?.saveData) return true
+  const cores = nav.hardwareConcurrency || 8
+  const memory = nav.deviceMemory ?? 8
+  return cores <= 4 || memory <= 4
+}
+
 function initGLScene() {
+  reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  lowEnd = detectLowEndDevice()
   if (!setupGL()) {
     // WebGL 不可用时背景直接缺席，导航不应一直隐藏
     revealNav()
@@ -953,11 +1010,12 @@ function initGLScene() {
 
   mountedAt = performance.now()
   lastRenderAt = 0
+  lastStateAt = 0
   clearFadeAt = 0
   resize()
   if (programsStatus === 'ready') {
     applyThemeColors()
-    render()
+    render(undefined, true)
   } else if (programsStatus === 'pending') {
     // 并行编译完成后由 tick 补首帧渲染
     needsFirstRender = true
@@ -965,8 +1023,9 @@ function initGLScene() {
 
   // HeroBackground 先于 VPHero 挂载，等一帧让立方体完成布局后再补一次透明区定位
   maskRaf = requestAnimationFrame(() => {
+    maskRaf = 0
     updateCubeMask()
-    render()
+    render(undefined, true)
   })
 
   const canvas = canvasEl.value
@@ -974,9 +1033,15 @@ function initGLScene() {
 
   resizeObserver = new ResizeObserver(() => {
     resize()
-    render()
+    render(undefined, true)
   })
   resizeObserver.observe(canvas.parentElement ?? canvas)
+
+  if (reducedMotion) {
+    // 减少动态：静态背景已由上面首帧 + maskRaf 画好，不挂指针 / 循环，导航立即可见
+    revealNav()
+    return
+  }
 
   if ('IntersectionObserver' in window) {
     intersectionObserver = new IntersectionObserver((entries) => {
@@ -1047,6 +1112,9 @@ onBeforeUnmount(() => {
   gridH = 0
   stateIndex = 0
   lastRenderAt = 0
+  lastStateAt = 0
+  lowEnd = false
+  reducedMotion = false
 })
 </script>
 

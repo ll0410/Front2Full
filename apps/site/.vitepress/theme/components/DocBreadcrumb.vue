@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { getColumn, getTopic, topicPath } from '../../data/catalog'
+// 面包屑样式随组件 chunk 加载，首页不下载
+import './doc.css'
 
 const { page } = useData()
 

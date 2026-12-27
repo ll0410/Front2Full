@@ -1,0 +1,131 @@
+/* 专栏页卡片网格与版心样式：仅由支持 SSR 的 TopicGrid.vue（异步 chunk）引入 */
+
+/* ---------- 专栏页专题卡片（复用首页卡片样式） ---------- */
+
+.topic-section__empty {
+  margin: 0;
+  padding: 20px;
+  border: 1px dashed var(--f2f-card-border);
+  font-size: 14px;
+  color: var(--vp-c-text-3);
+}
+
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+}
+
+/* 错落组合：仅在 ≥1024px 三列时跨行跨列（参考站 lg 断点），平板 2 列与手机 1 列不跨。
+   专栏页按 .topic-grid 的卡片数量映射；首页第二屏改用 HomeColumns 的不规则行布局，
+   不走这套 .topic-grid 规则 */
+@media (min-width: 1024px) {
+  /* 1 张：通栏，避免只占一格留下大片空位 */
+  .topic-grid:has(> :nth-child(1)):not(:has(> :nth-child(2))) > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+
+  /* 2 张：第 2 张横向跨两列，与第 1 张占满首行 */
+  .topic-grid:has(> :nth-child(2)):not(:has(> :nth-child(3))) > :nth-child(2) {
+    grid-column: span 2;
+  }
+
+  /* 3 张：首行「常规 + 宽卡」，第 3 张通栏，不再三张并排一行 */
+  .topic-grid:has(> :nth-child(3)):not(:has(> :nth-child(4))) > :nth-child(2) {
+    grid-column: span 2;
+  }
+
+  .topic-grid:has(> :nth-child(3)):not(:has(> :nth-child(4))) > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  /* 4 张：两行「常规 + 宽卡」 */
+  .topic-grid:has(> :nth-child(4)):not(:has(> :nth-child(5))) > :nth-child(2),
+  .topic-grid:has(> :nth-child(4)):not(:has(> :nth-child(5))) > :nth-child(4) {
+    grid-column: span 2;
+  }
+
+  /* 5 张：第 1 张 2×2 头条，第 5 张横向跨两列 */
+  .topic-grid:has(> :nth-child(5)):not(:has(> :nth-child(6))) > :nth-child(1) {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+
+  .topic-grid:has(> :nth-child(5)):not(:has(> :nth-child(6))) > :nth-child(5) {
+    grid-column: span 2;
+  }
+
+  /* 6 张：第 3 张纵向跨两行，第 4、6 张横向跨两列，其余常规 */
+  .topic-grid:has(> :nth-child(6)) > :nth-child(3) {
+    grid-row: span 2;
+  }
+
+  .topic-grid:has(> :nth-child(6)) > :nth-child(4) {
+    grid-column: span 2;
+  }
+
+  .topic-grid:has(> :nth-child(6)) > :nth-child(6) {
+    grid-column: span 2;
+  }
+}
+
+/* ---------- 专栏首页：名称 / 描述居中，卡片区拉开层次 ----------
+   用 :has(.topic-grid) 精确命中带专题卡片的专栏首页，不影响普通文档页。
+   vp-doc 内 markdown 内容还包了一层匿名 div，h1 / p 需下钻一层用子选择器，
+   避免影响将来正文里可能出现的嵌套元素。
+   卡片区与上方描述原间距只有描述段落的 margin-bottom 16px（.topic-section 无外边距）；
+   这里给 .topic-section 加 margin-top:80px，与段落 margin-bottom 折叠后取 80px
+   （为原先 40px 间距的 2 倍），让「名称 + 描述」和「卡片区」有清晰的区块划分。 */
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > h1,
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > p {
+  text-align: center;
+}
+
+/* 专栏名称放大到 50px（行高 58px，接近首页 Hero 站名档位），确立区块主标题层级 */
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > h1 {
+  font-size: 50px;
+  line-height: 58px;
+}
+
+/* 弱化标题下的专栏描述：降为主文字色之外的次级色，字号 / 行高与专题卡片描述
+   对齐（14px / 24px），字重 500，避免和 h1 抢视觉重心 */
+#VPContent .VPDoc .vp-doc:has(.topic-grid) > div > p {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--vp-c-text-2);
+}
+
+#VPContent .VPDoc .vp-doc:has(.topic-grid) .topic-section {
+  margin-top: 80px;
+}
+
+/* 专栏首页既没有侧边栏也没有目录，放开 VitePress 默认的 752px 正文上限。
+   版心与顶部导航栏内容宽度一致（与上方首页版心同一口径）：
+   .VPDoc 自身左右各留 32px，因此容器 max-width 取 calc(--vp-layout-max-width - 64px)
+   = 1376px，内容宽 = min(vw - 64px, 1376px)；同时去掉 .content 在 ≥960px 的
+   左右 32px padding（否则内容区会再缩 64px，宽屏下仅 1088px）。
+   选择器加上 #VPContent，用于压过 VitePress 组件样式里带 [data-v-*] 的同等规则 */
+@media (min-width: 960px) {
+  #VPContent .VPDoc:not(.has-sidebar) .container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+  }
+
+  #VPContent .VPDoc:not(.has-sidebar) .content {
+    max-width: 100%;
+    padding-right: 0;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+    .topic-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    .topic-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+}

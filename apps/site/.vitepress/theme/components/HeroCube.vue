@@ -13,6 +13,7 @@ import { useReadTopics } from '../composables/useReadTopics'
 import {
   HERO_SCAN_CLEANUP_MS,
   HERO_SCAN_FIRST_DELAY_MS,
+  HERO_SCAN_PULSE_MS,
   HERO_SCAN_STEP_MS,
   clearHeroScanHandoff,
   heroScanReplayMs,
@@ -98,12 +99,6 @@ const cells = computed(() => {
 const scanOrigin = ref<[number, number, number]>([-1, -1, -1])
 const scanFirstDelay = ref(HERO_SCAN_FIRST_DELAY_MS)
 
-function scanDelayOf(x: string, y: string, z: string) {
-  const [ox, oy, oz] = scanOrigin.value
-  const distance = Math.abs(Number(x) - ox) + Math.abs(Number(y) - oy) + Math.abs(Number(z) - oz)
-  return `${scanFirstDelay.value + distance * HERO_SCAN_STEP_MS}ms`
-}
-
 /**
  * 推入是「整条线一起走」：悬停方块沿推入方向若有相邻方块，相邻方块也要一起推，
  * 否则推入一个身位（--w = 50px）会压进邻居（网格步长 --t = 57px）产生重叠。
@@ -181,19 +176,60 @@ const spinEl = ref<HTMLElement | null>(null)
 const hitEl = ref<HTMLElement | null>(null)
 // 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
 const ready = ref(false)
-// 初始扫描 / 点击后的重播扫描共用：类名存在期间 162 个面按 --scan-delay 依次亮起，
-// 期间立方体不可交互；初始扫描用 HERO_SCAN_CLEANUP_MS（所有点亮脉冲最晚约 1.21s 结束，
-// 剩余时间留给背景传导兜底），点击重播按点击格算出的实际结束时刻移除类名并立即跳转
+// 初始扫描 / 点击后的重播扫描共用：类名存在期间扫描不可交互，格子按曼哈顿距离延迟依次挂
+// is-scan-lit（见 scheduleScanLights），初始扫描用 HERO_SCAN_CLEANUP_MS（所有点亮脉冲最晚约
+// 1.21s 结束，剩余时间留给背景传导兜底），点击重播按点击格算出的实际结束时刻移除类名并立即跳转
 const scanning = ref(true)
 let scanTimer = 0
+// 扫描点亮按「格子」驱动：同一格的 6 个面共享同一延迟，JS 只在波前到达时给该格挂
+// is-scan-lit（脉冲结束后摘掉）。相比 162 个面带 0% 延迟的 CSS animation-fill-mode:both，
+// 不再从扫描开始就为全部面维护 162 个动画层，任意时刻只有波前附近的少量格子参与合成。
+const scanLitCells = ref(new Set<string>())
+let scanPulseTimers: number[] = []
+
+function clearScanLights() {
+  for (const timer of scanPulseTimers) window.clearTimeout(timer)
+  scanPulseTimers = []
+  scanLitCells.value.clear()
+}
+
+function scheduleScanLights() {
+  clearScanLights()
+  const [ox, oy, oz] = scanOrigin.value
+  const firstDelay = scanFirstDelay.value
+  const readIds = readCellIds.value
+  for (const cell of cells.value) {
+    const distance =
+      Math.abs(Number(cell.x) - ox) +
+      Math.abs(Number(cell.y) - oy) +
+      Math.abs(Number(cell.z) - oz)
+    const delay = firstDelay + distance * HERO_SCAN_STEP_MS
+    const keepLit = readIds.has(cell.id)
+    scanPulseTimers.push(
+      window.setTimeout(() => {
+        scanLitCells.value.add(cell.id)
+        // 已读方块保持点亮到扫描结束；未读方块 0.3s 脉冲结束即摘掉，卸载伪元素动画层
+        if (!keepLit) {
+          scanPulseTimers.push(
+            window.setTimeout(() => {
+              scanLitCells.value.delete(cell.id)
+            }, HERO_SCAN_PULSE_MS)
+          )
+        }
+      }, delay)
+    )
+  }
+}
 
 // 启动（或重播）扫描动画；duration 为最后一格脉冲结束的时刻，after 在扫描结束、移除 is-scanning 后执行
 function startScan(duration = HERO_SCAN_CLEANUP_MS, after?: () => void) {
   if (scanTimer) window.clearTimeout(scanTimer)
   scanning.value = true
+  scheduleScanLights()
   scanTimer = window.setTimeout(() => {
     scanTimer = 0
     scanning.value = false
+    clearScanLights()
     after?.()
   }, duration)
 }
@@ -823,6 +859,7 @@ onBeforeUnmount(() => {
   }
   if (scanTimer) window.clearTimeout(scanTimer)
   scanTimer = 0
+  clearScanLights()
   clearHeroScanHandoff()
   stopSpin()
   intersectionObserver?.disconnect()
@@ -873,13 +910,12 @@ onBeforeUnmount(() => {
             v-for="cell in cells"
             :key="cell.id"
             class="hero-cube__cell"
-            :class="{ 'is-read': readCellIds.has(cell.id) }"
+            :class="{ 'is-read': readCellIds.has(cell.id), 'is-scan-lit': scanLitCells.has(cell.id) }"
             aria-hidden="true"
             :style="{
               '--x': cell.x,
               '--y': cell.y,
-              '--z': cell.z,
-              '--scan-delay': scanDelayOf(cell.x, cell.y, cell.z)
+              '--z': cell.z
             }"
           >
             <div

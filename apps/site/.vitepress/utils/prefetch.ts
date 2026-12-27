@@ -74,8 +74,51 @@ function prefetchPagerLinks() {
   }
 }
 
+// 首屏空闲时只预取 #VPContent 内「真实可见」的正文链接（替代 VitePress 内置 usePrefetch）：
+// - 不扫导航折叠子菜单（visibility:hidden 仍有几何盒，会被 IntersectionObserver 误判为可见）；
+// - 链接进入视口才预取，命中一次后立即 unobserve，没有可观察链接就断开 observer；
+// - hover / focus / pointerdown / 搜索选中仍由下方交互预取覆盖。
+function isLinkVisible(anchor: HTMLAnchorElement) {
+  if (anchor.closest('[hidden]')) return false
+  const style = getComputedStyle(anchor)
+  if (style.visibility === 'hidden' || style.display === 'none') return false
+  const rect = anchor.getBoundingClientRect()
+  return rect.width > 0 && rect.height > 0
+}
+
+function prefetchVisibleLinks() {
+  if (!('IntersectionObserver' in window)) return
+  const links = document.querySelectorAll<HTMLAnchorElement>('#VPContent a[href]')
+  if (!links.length) return
+
+  const targets = new Map<Element, string>()
+  let remaining = 0
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      observer.unobserve(entry.target)
+      remaining -= 1
+      const href = targets.get(entry.target)
+      if (href) prefetchChunk(href)
+      if (remaining <= 0) observer.disconnect()
+    }
+  })
+
+  for (const anchor of links) {
+    const href = linkTargetHref(anchor)
+    if (!href || !isLinkVisible(anchor)) continue
+    targets.set(anchor, href)
+    remaining += 1
+    observer.observe(anchor)
+  }
+  if (!remaining) observer.disconnect()
+}
+
 function schedulePrefetchPager() {
-  const run = () => prefetchPagerLinks()
+  const run = () => {
+    prefetchPagerLinks()
+    prefetchVisibleLinks()
+  }
   if (typeof window.requestIdleCallback === 'function') {
     // 空闲时执行，最多等待 IDLE_DELAY + 2s，避免被长时间占用的主线程无限推迟
     window.requestIdleCallback(run, { timeout: IDLE_DELAY + 2000 })

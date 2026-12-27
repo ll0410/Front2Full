@@ -4,7 +4,6 @@ import {
   MUSIC_TRACK_TITLE,
   navMusicBandCount,
   navMusicPlaying,
-  prefetchMusicIfDesktop,
   sampleAudioSpectrum,
   stopNavMusic
 } from '../composables/useNavMusic'
@@ -300,12 +299,11 @@ function initMusicBars() {
   drawBars()
   window.addEventListener('resize', onResize)
   if (navMusicPlaying.value) startVisualizer()
-  prefetchMusicIfDesktop()
 }
 
 onMounted(() => {
-  // 音柱默认被隐藏的版本号包裹、首屏不可见：配色读取 / 布局测量 / 音频预取都放到空闲时段，
-  // 避免音频预取在首屏加载期间抢带宽，也避免挂载时的同步测量挤占 hydration 主线程
+  // 音柱默认被隐藏的版本号包裹、首屏不可见：配色读取 / 布局测量放到空闲时段，
+  // 避免挂载时的同步测量挤占 hydration 主线程（音频只在悬停 / 按下版本号时才预取）
   cancelIdleInit = scheduleIdleTask(() => {
     cancelIdleInit = null
     initMusicBars()

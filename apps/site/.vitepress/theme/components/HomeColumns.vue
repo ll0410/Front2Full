@@ -64,9 +64,11 @@ const layoutCards = (() => {
 
 const mounted = ref(false)
 const listEl = ref<HTMLElement | null>(null)
+const placeholderEl = ref<HTMLElement | null>(null)
 const loadedBatches = ref<boolean[]>(visibleColumns.map(() => false))
 const inverted = ref<number[]>([])
 let observer: IntersectionObserver | null = null
+let mountObserver: IntersectionObserver | null = null
 
 const DESKTOP_QUERY = '(min-width: 1024px)'
 const TABLET_QUERY = '(min-width: 768px)'
@@ -121,16 +123,40 @@ const observeBatches = () => {
   items.forEach((item) => observer!.observe(item))
 }
 
-onMounted(async () => {
+async function mountColumns() {
+  if (mounted.value) return
+  mountObserver?.disconnect()
+  mountObserver = null
   mounted.value = true
   await nextTick()
   computeInverted()
   observeBatches()
+}
+
+onMounted(() => {
+  // 下屏内容（23 个占位 li + 骨架 + FEAT 字标）不再在 hydration 后立刻挂载：
+  // 观察第二屏顶部的占位锚点，向下滚动让它进入视口（预留 10% 视口余量，避免首屏
+  // 边界相切误触发）时再挂载，把首屏 DOM / 布局工作留到真正要看第二屏时再做。
+  const anchor = placeholderEl.value
+  if (!anchor || !('IntersectionObserver' in window)) {
+    void mountColumns()
+    return
+  }
+  mountObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      void mountColumns()
+    },
+    { rootMargin: '0px 0px -10% 0px' }
+  )
+  mountObserver.observe(anchor)
 })
 
 onBeforeUnmount(() => {
   observer?.disconnect()
   observer = null
+  mountObserver?.disconnect()
+  mountObserver = null
 })
 </script>
 
@@ -164,7 +190,7 @@ onBeforeUnmount(() => {
       </li>
     </ul>
   </div>
-  <div v-else class="home-columns-placeholder" aria-hidden="true"></div>
+  <div v-else ref="placeholderEl" class="home-columns-placeholder" aria-hidden="true"></div>
   <!-- 第二屏底部通栏 FEAT 字标（贴近视口才加载图片与畸变模块，不影响首屏） -->
   <FeatWordmark v-if="mounted" />
 </template>
