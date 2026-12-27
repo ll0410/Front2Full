@@ -563,32 +563,69 @@ body::-webkit-scrollbar {
   }
 }
 
-/* 导航品牌由 Canvas 绘制。原 Logo 不占布局，原文字保留尺寸与无障碍语义，
-   在 Canvas 完成首帧后只做视觉隐藏，因此滚动动画不会推动右侧菜单 */
-.VPNavBarTitle .title {
-  position: relative;
-}
-
+/* 导航品牌由内联 SVG 字标绘制（NavBrandMark）：FEAT 几何字标 ⇄ 等轴测立方体。
+   原生 logo 图片与文字 span 只保留无障碍语义与首帧兜底，不参与视觉；
+   字标本身即布局元素，宽度由 viewBox 比例推出，滚动动画不会推动右侧菜单 */
 .VPNavBarTitle .title > .logo {
   display: none;
 }
 
+/* 无障碍文字：视觉隐藏但保留语义（屏幕阅读器仍能读到 FEAT） */
 .VPNavBarTitle .title > span {
-  -webkit-text-stroke: 1px var(--vp-c-text-1);
-  font-size: 20px;
-}
-
-.VPNavBarTitle .title.nav-brand-canvas-ready > span {
-  opacity: 0;
-}
-
-.nav-brand-canvas {
   position: absolute;
-  inset: 0;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.nav-brand-mark {
   display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  /* viewBox 高度 37.673（含放大后的立方体）；20×(37.673/34)≈22.16 让 FEAT 字标本体
+     维持去留白时的像素尺寸不变，仅立方体相对变大 */
+  height: 22.16px;
+  width: auto;
+}
+
+/* 静止态字标与过渡态实心面取正文色 */
+.nav-brand-mark__letter,
+.nav-brand-mark__morph {
+  fill: var(--vp-c-text-1);
+}
+
+/* 过渡态描边 = 页面底色，与内部「Y」形棱线一致，共同勾出立方体的棱 */
+.nav-brand-mark__morph {
+  stroke: var(--vp-c-bg);
+  stroke-width: 1.6;
+  stroke-linejoin: miter;
+  stroke-linecap: butt;
+}
+
+/* 立方体终态：顶面与右面 E 字形取正文色 */
+.nav-brand-mark__face-top,
+.nav-brand-mark__glyph-light {
+  fill: var(--vp-c-text-1);
+}
+
+/* 两个侧面取页面底色，与导航背景融为一体（只留字母与棱线） */
+.nav-brand-mark__face-side {
+  fill: var(--vp-c-bg);
+}
+
+/* 左面 F 字形与 E 面中部菱形取品牌色 */
+.nav-brand-mark__glyph-brand {
+  fill: var(--f2f-brand-vivid);
+}
+
+.nav-brand-mark__edge {
+  fill: none;
+  stroke: var(--vp-c-bg);
+  stroke-width: 1.6;
+  stroke-linecap: square;
 }
 
 /* ---------- 首页首次进入：导航等背景波前到达顶部后再下滑出现 ---------- */
@@ -2164,10 +2201,10 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 /* ---- 默认态基础排版：居中上下布局，字号用 clamp 流体适配各视口 ----
-   文案区域与导航 LOGO 文字 FEAT（.VPNavBarTitle .title > span + NavBrandCanvas）
+   文案区域与导航 LOGO 文字 FEAT（.VPNavBarTitle .title > span，由 NavBrandMark 绘制字标）
    保持同一套品牌字形：font-family 用 --vp-font-family-base、font-weight 600、
-   letter-spacing normal、加 0.05em currentColor 描边（导航 span 是 20px + 1px 描边 ≈ 0.05em，
-   Canvas 同款笔画，等比放大后大字号也能得到与 LOGO 一致的加粗效果），
+   letter-spacing normal、加 0.05em currentColor 描边（等比放大后大字号也能得到与 LOGO
+   一致的加粗效果），
    标题不再用 700 + 负字距，否则大字号下会比 LOGO 更粗更挤。
    name（专题预览态标题）与 text（DEV MANUAL 主标题）字号分开：
    - name：clamp(24px, 4.5vw, 60px)，专题预览卡片标题；

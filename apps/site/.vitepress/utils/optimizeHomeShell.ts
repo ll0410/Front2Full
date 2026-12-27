@@ -197,7 +197,7 @@ function pruneUnusedRootVars(css: string, html: string): string {
   const blocks = parseCssBlocks(css)
   const definitions = new Map<string, Set<string>>()
   // 由 JS getComputedStyle 读取的变量（CSS 里没有 var() 引用），必须保留在首屏关键 CSS 里：
-  // loader 在 FCP 后立即 hydration，可能早于异步全量 CSS 应用，HeroBackground / NavBrandCanvas
+  // loader 在 FCP 后立即 hydration，可能早于异步全量 CSS 应用，HeroBackground
   // 挂载时会立刻读取这些变量，缺失会取到空值
   const used = new Set<string>([
     '--f2f-hero-block-accent',

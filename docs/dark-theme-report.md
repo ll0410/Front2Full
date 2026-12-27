@@ -34,7 +34,7 @@
 - **删除** `apps/site/.vitepress/theme/theme-color.ts`（`MutationObserver` 监听 `html.class` 并读 `--vp-c-bg` 的整套逻辑移除）；[theme/index.ts](../apps/site/.vitepress/theme/index.ts) 移除 `setupThemeColor` 导入与调用；窗口标题栏颜色改由静态 `theme-color` meta 保证。
 - [HeroBackground.vue](../apps/site/.vitepress/theme/components/HeroBackground.vue)：移除 `useData/isDark`、浅色兜底配色 `FALLBACK_COLORS.light`、`themeRaf` 与 `watch(isDark)` 重读 uniform 逻辑；初始化读取一次 CSS 变量即固定。
 - [HeroMusicBars.vue](../apps/site/.vitepress/theme/components/HeroMusicBars.vue)：移除 `useData/isDark` 与 `watch(isDark)` 重读配色，清理浅色相关注释。
-- [NavBrandCanvas.vue](../apps/site/.vitepress/theme/components/NavBrandCanvas.vue)：移除 `useData/isDark` 与 `watch(isDark)` 重绘。
+- 导航品牌字标：移除 `useData/isDark` 与 `watch(isDark)` 重绘（当时为 `NavBrandCanvas.vue`，后由内联 SVG 字标组件 [NavBrandMark.vue](../apps/site/.vitepress/theme/components/NavBrandMark.vue) 取代）。
 - [HeroGame.vue](../apps/site/.vitepress/theme/components/HeroGame.vue)：删除 `BUILDING_PALETTES.light`、`isDark` 分支与 `themeObserver`（`MutationObserver(class)`）；写字楼配色固定深色，`readPalette` 只保留一次初始化读取，默认色值与固定深色主题一致。
 - [useScrollActivity.ts](../apps/site/.vitepress/theme/composables/useScrollActivity.ts)：更新注释，移除对已删除 theme-color 观察器的引用。
 

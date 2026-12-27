@@ -5,7 +5,7 @@ import DocBreadcrumb from './components/DocBreadcrumb.vue'
 import NavGameEntry from './components/NavGameEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
 import NavMenuToggle from './components/NavMenuToggle.vue'
-import NavBrandCanvas from './components/NavBrandCanvas.vue'
+import NavBrandMark from './components/NavBrandMark.vue'
 import HomeColumns from './components/HomeColumns.vue'
 import HeroBackground from './components/HeroBackground.vue'
 import HeroCube from './components/HeroCube.vue'
@@ -66,7 +66,8 @@ export default {
   Layout: () =>
     h(DefaultTheme.Layout, null, {
       'doc-before': () => h(DocBreadcrumb),
-      'nav-bar-title-after': () => h(NavBrandCanvas),
+      // 导航品牌字标：FEAT 几何字标 ⇄ 等轴测立方体（滚动驱动）
+      'nav-bar-title-after': () => h(NavBrandMark),
       // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单
       'nav-bar-content-before': () => h(NavMenuToggle),
       // 挂在布局末尾的纯行为组件：游戏入口、专题阅读停留计时、首页两屏滚动吸附
