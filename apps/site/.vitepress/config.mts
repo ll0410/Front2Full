@@ -205,7 +205,8 @@ export default defineConfig({
     ['style', {}, EARLY_DARK_STYLE],
     ['meta', { name: 'theme-color', content: '#111214' }],
     ['link', { rel: 'manifest', href: `${base}manifest.webmanifest` }],
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }],
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: `${base}apple-touch-icon.png` }]
   ],
   // vp-icons.css 由 VitePress 在全部页面渲染后才写出，只能在这里判断是否为空
   async buildEnd(siteConfig) {
