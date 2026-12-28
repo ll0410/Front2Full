@@ -519,6 +519,59 @@ const viteQuickStart: Topic = {
   ]
 }
 
+const webPerformance: Topic = {
+  slug: 'web-performance',
+  column: 'engineering-practice',
+  title: 'Web 性能优化指南',
+  description:
+    '以本站真实的性能治理为底稿，从指标口径、测量定位到加载、渲染与工程化优化，建立一套可独立落地的性能分析与优化方法。',
+  parts: [
+    {
+      title: '建立性能坐标系',
+      articles: [
+        { title: '性能指标与用户体验', slug: 'metrics' },
+        { title: '一次页面访问的完整旅程', slug: 'loading-journey' },
+        { title: '测量口径：Lab、Field 与可复现基线', slug: 'measure' }
+      ]
+    },
+    {
+      title: '先测后改：定位与分诊',
+      articles: [
+        { title: '诊断工具链与归因方法', slug: 'toolchain' },
+        { title: '高频性能问题分诊手册', slug: 'triage' }
+      ]
+    },
+    {
+      title: '加载性能：更少、更早、更对',
+      articles: [
+        { title: '关键渲染路径：HTML、CSS 与阻塞资源', slug: 'critical-path' },
+        { title: '资源优先级与预取收敛', slug: 'priority-prefetch' },
+        { title: 'JavaScript 体积、拆分与按需加载', slug: 'js-split' },
+        { title: '图片、字体与媒体加载', slug: 'images-fonts-media' },
+        { title: '缓存、CDN 与部署策略', slug: 'caching-delivery' }
+      ]
+    },
+    {
+      title: '渲染与交互：少做事、稳住帧',
+      articles: [
+        { title: '渲染管线：重排、重绘与合成', slug: 'rendering-pipeline' },
+        { title: '动画与合成层：动对属性，别动树', slug: 'animation-layers' },
+        { title: '主线程、长任务与 INP', slug: 'main-thread' },
+        { title: '持续动画、WebGL 与内存治理', slug: 'continuous-animation' }
+      ]
+    },
+    {
+      title: '应用、工程化与综合实战',
+      articles: [
+        { title: '框架层渲染优化', slug: 'framework-rendering' },
+        { title: 'SSR/SSG、水合与首帧一致性', slug: 'ssr-hydration' },
+        { title: '性能工程化：预算、CI 与线上监控', slug: 'perf-engineering' },
+        { title: '综合实战：本站性能治理复盘', slug: 'case-study' }
+      ]
+    }
+  ]
+}
+
 export const columns: Column[] = [
   {
     slug: 'agent',
@@ -1429,6 +1482,7 @@ export const columns: Column[] = [
         ]
       },
       chromeExtension,
+      webPerformance,
       {
         slug: 'agent-coding',
         column: 'engineering-practice',

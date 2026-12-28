@@ -29,6 +29,16 @@ const Button = defineAsyncComponent(() => loadVcl().then((m) => m.Button))
 const Input = defineAsyncComponent(() => loadVcl().then((m) => m.Input))
 const Select = defineAsyncComponent(() => loadVcl().then((m) => m.Select))
 const Dialog = defineAsyncComponent(() => loadVcl().then((m) => m.Dialog))
+// 性能优化专题交互组件：仅专题内用到它们的页面按需加载（样式统一在 components/perf/perf.css）
+const PerfFigure = defineAsyncComponent(() => import('./components/perf/PerfFigure.vue'))
+const PerfMetricsLab = defineAsyncComponent(() => import('./components/perf/PerfMetricsLab.vue'))
+const PerfTimeline = defineAsyncComponent(() => import('./components/perf/PerfTimeline.vue'))
+const PerfTriage = defineAsyncComponent(() => import('./components/perf/PerfTriage.vue'))
+const RenderPipelineLab = defineAsyncComponent(() => import('./components/perf/RenderPipelineLab.vue'))
+const FrameBudgetLab = defineAsyncComponent(() => import('./components/perf/FrameBudgetLab.vue'))
+const MainThreadLab = defineAsyncComponent(() => import('./components/perf/MainThreadLab.vue'))
+const CacheLab = defineAsyncComponent(() => import('./components/perf/CacheLab.vue'))
+const PerfCaseBoard = defineAsyncComponent(() => import('./components/perf/PerfCaseBoard.vue'))
 
 /**
  * 首页入场 / 故障动画结束后释放 will-change：
@@ -124,5 +134,14 @@ export default {
     app.component('Input', Input)
     app.component('Select', Select)
     app.component('Dialog', Dialog)
+    app.component('PerfFigure', PerfFigure)
+    app.component('PerfMetricsLab', PerfMetricsLab)
+    app.component('PerfTimeline', PerfTimeline)
+    app.component('PerfTriage', PerfTriage)
+    app.component('RenderPipelineLab', RenderPipelineLab)
+    app.component('FrameBudgetLab', FrameBudgetLab)
+    app.component('MainThreadLab', MainThreadLab)
+    app.component('CacheLab', CacheLab)
+    app.component('PerfCaseBoard', PerfCaseBoard)
   }
 }

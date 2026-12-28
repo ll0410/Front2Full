@@ -48,6 +48,15 @@ export function injectSplitCssLinks(outDir: string, base: string) {
       continue
     }
 
+    // 性能优化专题组件与图卡样式（共享非 scoped CSS）：按页面是否出现 perf 命名空间类名注入
+    if (/^perf\./.test(file) || css.includes('.perf-widget')) {
+      rules.push({
+        file,
+        test: (html) => /class="[^"]*\bperf-(?:widget|figure)\b/.test(html)
+      })
+      continue
+    }
+
     const scopeIds = [...new Set(css.match(/data-v-[0-9a-f]{8}/g) || [])]
     if (scopeIds.length) {
       rules.push({ file, test: (html) => scopeIds.some((id) => html.includes(id)) })
