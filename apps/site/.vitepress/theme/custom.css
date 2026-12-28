@@ -2588,7 +2588,7 @@ html.nav-revealed #app .VPNavBar.home {
   display: block;
   margin-bottom: 16px;
   font-size: 22px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 28px;
   color: var(--vp-c-text-1);
   transition: transform 0.3s var(--f2f-hover-ease);
@@ -2617,6 +2617,7 @@ html.nav-revealed #app .VPNavBar.home {
   grid-template-rows: 0fr;
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
+  font-weight: 500;
   line-height: 20px;
   color: var(--vp-c-brand-1);
   transition: grid-template-rows 0.3s var(--f2f-hover-ease);
