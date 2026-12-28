@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import { columns, topicPath } from './data/catalog'
+import { resolveAcforgeSourceHref } from './data/acforgeRepo'
 import { buildSidebar } from './utils/sidebar'
 import { appVersion } from './utils/version'
 import { localSearchAsyncPlugin } from './utils/localSearchAsync'
@@ -209,6 +210,23 @@ export default defineConfig({
     theme: 'github-dark',
     config(md) {
       md.use(mathjax3)
+
+      // 「Agent Coding 前端工程实践」专题：正文里用行内代码指代 ACForge 仓库文件 / 目录时，
+      // 构建期解析成 GitHub 链接（规则同源站，见 data/acforgeRepo.ts）；只作用于该专题，
+      // 避免其他文章里通用的 `package.json`、`index.ts` 等被误链接到 ACForge。
+      const defaultCodeInline = md.renderer.rules.code_inline
+      md.renderer.rules.code_inline = (tokens, idx, options, env, self) => {
+        const token = tokens[idx]
+        const code = `<code${self.renderAttrs(token)}>${md.utils.escapeHtml(token.content)}</code>`
+        const relativePath = typeof env?.relativePath === 'string' ? env.relativePath : ''
+        if (!relativePath.startsWith('manual/engineering-practice/agent-coding/')) {
+          return defaultCodeInline ? defaultCodeInline(tokens, idx, options, env, self) : code
+        }
+        const href = resolveAcforgeSourceHref(token.content)
+        return href
+          ? `<a class="source-link" href="${href}" target="_blank" rel="noreferrer">${code}</a>`
+          : code
+      }
     }
   },
   // 固定深色主题：VitePress 直接注入加 dark 类的脚本，isDark 恒为 true，

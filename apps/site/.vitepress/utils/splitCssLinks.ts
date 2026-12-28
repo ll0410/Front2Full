@@ -62,7 +62,7 @@ export function injectSplitCssLinks(outDir: string, base: string) {
       rules.push({
         file,
         test: (html) =>
-          /class="[^"]*(?:\b(?:apc|lp|ud|cm)__|\bsource-ref\b|\bmermaid-figure\b|\blearning-paths\b)/.test(html)
+          /class="[^"]*(?:\b(?:apc|lp|ud|cm)__|\bsource-ref\b|\bsource-link\b|\bmermaid-figure\b|\blearning-paths\b)/.test(html)
       })
       continue
     }
