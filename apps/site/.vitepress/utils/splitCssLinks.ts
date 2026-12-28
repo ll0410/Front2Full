@@ -57,6 +57,16 @@ export function injectSplitCssLinks(outDir: string, base: string) {
       continue
     }
 
+    // Agent Coding 专题组件与图卡样式（共享非 scoped CSS）：按页面是否出现 acforge 命名空间类名注入
+    if (/^acforge\./.test(file) || css.includes('.apc__tabs')) {
+      rules.push({
+        file,
+        test: (html) =>
+          /class="[^"]*(?:\b(?:apc|lp|ud|cm)__|\bsource-ref\b|\bmermaid-figure\b|\blearning-paths\b)/.test(html)
+      })
+      continue
+    }
+
     const scopeIds = [...new Set(css.match(/data-v-[0-9a-f]{8}/g) || [])]
     if (scopeIds.length) {
       rules.push({ file, test: (html) => scopeIds.some((id) => html.includes(id)) })

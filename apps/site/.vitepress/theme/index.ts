@@ -39,6 +39,13 @@ const FrameBudgetLab = defineAsyncComponent(() => import('./components/perf/Fram
 const MainThreadLab = defineAsyncComponent(() => import('./components/perf/MainThreadLab.vue'))
 const CacheLab = defineAsyncComponent(() => import('./components/perf/CacheLab.vue'))
 const PerfCaseBoard = defineAsyncComponent(() => import('./components/perf/PerfCaseBoard.vue'))
+// Agent Coding 专题交互组件：仅专题内用到它们的页面按需加载（样式统一在 components/acforge/acforge.css）
+const AntiPatternCompare = defineAsyncComponent(() => import('./components/acforge/AntiPatternCompare.vue'))
+const ConstraintMatrix = defineAsyncComponent(() => import('./components/acforge/ConstraintMatrix.vue'))
+const LayerPyramid = defineAsyncComponent(() => import('./components/acforge/LayerPyramid.vue'))
+const MermaidDiagram = defineAsyncComponent(() => import('./components/acforge/MermaidDiagram.vue'))
+const SourceRef = defineAsyncComponent(() => import('./components/acforge/SourceRef.vue'))
+const UrlStateDemo = defineAsyncComponent(() => import('./components/acforge/UrlStateDemo.vue'))
 
 /**
  * 首页入场 / 故障动画结束后释放 will-change：
@@ -143,5 +150,11 @@ export default {
     app.component('MainThreadLab', MainThreadLab)
     app.component('CacheLab', CacheLab)
     app.component('PerfCaseBoard', PerfCaseBoard)
+    app.component('AntiPatternCompare', AntiPatternCompare)
+    app.component('ConstraintMatrix', ConstraintMatrix)
+    app.component('LayerPyramid', LayerPyramid)
+    app.component('MermaidDiagram', MermaidDiagram)
+    app.component('SourceRef', SourceRef)
+    app.component('UrlStateDemo', UrlStateDemo)
   }
 }

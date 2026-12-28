@@ -572,6 +572,71 @@ const webPerformance: Topic = {
   ]
 }
 
+const agentCoding: Topic = {
+  slug: 'agent-coding',
+  column: 'engineering-practice',
+  title: 'Agent Coding 前端工程实践',
+  description:
+    '以一个可运行的 Vue 3 示例，逐层拆解 Agent Coding 的前端落地方案：约束即代码、证据驱动评审、先内循环后外循环。',
+  parts: [
+    {
+      title: '开始',
+      articles: [{ title: '建立全局模型', slug: 'overview' }]
+    },
+    {
+      title: 'L1 · 代码库与架构设计',
+      articles: [
+        { title: '分层与依赖方向', slug: 'l1-architecture' },
+        { title: '内部 UI Kit 与组合式 API', slug: 'l1-ui-kit' }
+      ]
+    },
+    {
+      title: 'L2 · 约束即代码',
+      articles: [
+        { title: '类型与 ESLint 约束', slug: 'l2-types-lint' },
+        { title: '架构边界', slug: 'l2-boundaries' },
+        { title: '棘轮：只拦新增', slug: 'l2-ratchet' }
+      ]
+    },
+    {
+      title: 'L3 · 验证与证据',
+      articles: [
+        { title: '单元测试', slug: 'l3-unit' },
+        { title: 'E2E 与证据', slug: 'l3-e2e' },
+        { title: '状态机与不变量', slug: 'l3-statechart' }
+      ]
+    },
+    {
+      title: 'L4 · 散文治理',
+      articles: [{ title: 'AGENTS.md 与 skills', slug: 'l4-agents' }]
+    },
+    {
+      title: 'L5 · 外循环自动化',
+      articles: [{ title: 'CI、风险分级与熔断', slug: 'l5-ci' }]
+    },
+    {
+      title: '工程治理',
+      articles: [
+        { title: '度量与规则生命周期', slug: 'metrics' },
+        { title: '常见坑与反模式', slug: 'pitfalls' },
+        { title: '落地路线', slug: 'roadmap' }
+      ]
+    },
+    {
+      title: '练习',
+      articles: [{ title: '动手实验', slug: 'exercises' }]
+    },
+    {
+      title: '参考',
+      articles: [
+        { title: '约束矩阵', slug: 'constraint-matrix' },
+        { title: '命令速查', slug: 'commands' },
+        { title: '文件地图', slug: 'file-map' }
+      ]
+    }
+  ]
+}
+
 export const columns: Column[] = [
   {
     slug: 'agent',
@@ -1483,14 +1548,7 @@ export const columns: Column[] = [
       },
       chromeExtension,
       webPerformance,
-      {
-        slug: 'agent-coding',
-        column: 'engineering-practice',
-        title: 'Agent Coding 前端工程实践',
-        description:
-          '以一个可运行的 Vue 3 示例，逐层拆解 Agent Coding 的前端落地方案：约束即代码、证据驱动评审、先内循环后外循环。',
-        externalUrl: 'https://ll0410.github.io/ACForge/'
-      }
+      agentCoding
     ]
   }
 ]

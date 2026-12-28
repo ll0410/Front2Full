@@ -291,6 +291,8 @@ hr_re = re.compile(r'^ {0,3}([-*_])\1\1+\s*$')   # 匹配 --- / *** / ___ 主题
 | h2 上方出现两条分割线 | 正文里 `---` 紧邻 `##`，与 h2 自带 `border-top` 叠加 | 删除 h2 前的 `---`，保留一个空行；按 6.8 用脚本批量清理（排除 frontmatter / 代码块 / setext） |
 | 构建报 `http://localhost:xxxx` 死链 | 教程里的本地 demo 地址被 VitePress 当作内部链接校验 | 在 `config.mts` 增加 `ignoreDeadLinks: [/^http:\/\/localhost/]`，不要改写原文链接 |
 | 开发页报 `[plugin:vitepress] Shiki instance has been disposed` | `config.mts` 通过 `configDeps` 依赖 `data/catalog.ts`，运行中改动它（或并发启动多个 dev/build）会触发 HMR 重启并销毁旧 Shiki 实例，残留的 markdown transform 继续用旧实例报错 | 属于 dev 服务状态损坏，重启 dev server 即可恢复；改动 `catalog.ts` / `config.mts` 后若见页面报错，先重启再验收 |
+| 源站 Markdown 直接复制后组件区域空白或报未注册组件 | 误以为 GitHub 仓库的 Markdown 可直接复制；真实根因：源站 Markdown 依赖自定义 Vue 组件（slots、数据驱动、`<script setup>` 变量）与第三方渲染库（如 mermaid），目标站没有这些组件 | 将源站组件原样移植到目标站 `theme/components/<topic>/` 并异步全局注册；共享 CSS 由组件引入，同时在 `utils/splitCssLinks.ts` 按命名空间类名补首帧注入；组件依赖的渲染库（如 `mermaid`）同步加入目标站依赖，并把组件用到的数据状态完整迁移 |
+| 子路径部署后正文里手写 HTML 的内部链接 404 | 误以为 VitePress 会给所有内链补 `base`；真实根因：VitePress 只给 Markdown 链接注入 `base`，不会处理原生 `<a href="/...">` | 原生 HTML 内链改成相对链接（如 `./<slug>`）或统一在配置中为根路径 `href` 补 `base`；验收时分别在根路径与 `SITE_BASE` 子路径下检查 |
 
 ## 10. 一页版 Checklist
 
