@@ -9,7 +9,7 @@ import path from 'node:path'
  * 的组件补 link —— 直接访问专栏页 / 文档页 / 组件示例页会先无样式渲染再被 JS 注入样式（FOUC）。
  *
  * 这里在 buildEnd 扫描产物：
- * - TopicGrid / DocBreadcrumb 的全局 CSS 按 HTML 中的类名标记匹配；
+ * - TopicGrid 的全局 CSS 按 HTML 中的类名标记匹配；
  * - VCL 组件共享 CSS（src.*.css）按 ml- 组件类名匹配；
  * - 其余页面 scoped CSS 按 CSS 内容里的 data-v-xxxx 作用域 id 是否出现在 HTML 中匹配；
  * - HeroGame / VPLocalSearchBox 等纯客户端异步 CSS 不注入（随各自 chunk 按需加载）。
@@ -34,10 +34,6 @@ export function injectSplitCssLinks(outDir: string, base: string) {
     const css = fs.readFileSync(path.join(assetsDir, file), 'utf8')
     if (/^TopicGrid\./.test(file)) {
       rules.push({ file, test: (html) => html.includes('topic-grid') })
-      continue
-    }
-    if (/^DocBreadcrumb\./.test(file)) {
-      rules.push({ file, test: (html) => html.includes('doc-breadcrumb') })
       continue
     }
     if (/^src\./.test(file)) {

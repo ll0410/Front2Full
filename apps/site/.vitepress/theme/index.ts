@@ -15,7 +15,6 @@ import './custom.css'
 // VitePress 会为其注入 modulepreload（含独立 CSS chunk），不增加首屏请求瀑布。
 // - 首页专属：HeroBackground / HeroCube / HeroTopicInfo / HeroScrollHint / HomeColumns
 // - 专栏页专属：TopicGrid（含 column.css）
-// - 文章 / 专题页专属：DocBreadcrumb（含 doc.css）
 // - 文档示例专属：@vcl/components（Button / Input / Select / Dialog 共用同一异步 chunk）
 const HeroBackground = defineAsyncComponent(() => import('./components/HeroBackground.vue'))
 const HeroCube = defineAsyncComponent(() => import('./components/HeroCube.vue'))
@@ -23,7 +22,6 @@ const HeroTopicInfo = defineAsyncComponent(() => import('./components/HeroTopicI
 const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrollHint.vue'))
 const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
 const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
-const DocBreadcrumb = defineAsyncComponent(() => import('./components/DocBreadcrumb.vue'))
 const loadVcl = () => import('@vcl/components')
 const Button = defineAsyncComponent(() => loadVcl().then((m) => m.Button))
 const Input = defineAsyncComponent(() => loadVcl().then((m) => m.Input))
@@ -93,7 +91,6 @@ export default {
   extends: DefaultTheme,
   Layout: () =>
     h(DefaultTheme.Layout, null, {
-      'doc-before': () => h(DocBreadcrumb),
       // 导航品牌字标：FEAT 几何字标 ⇄ 等轴测立方体（滚动驱动）
       'nav-bar-title-after': () => h(NavBrandMark),
       // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单

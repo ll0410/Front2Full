@@ -251,7 +251,7 @@ export default defineConfig({
     logo: '/logo.svg',
     outline: {
       level: [2, 3],
-      label: '本页目录'
+      label: '目录'
     },
     // 各专栏平铺在顶部导航；每个专栏悬停展开二级菜单，列出该专栏下的专题。
     nav: columns.map(column => ({
@@ -293,8 +293,8 @@ export default defineConfig({
       next: '下一篇'
     },
     lastUpdatedText: '更新于',
-    sidebarMenuLabel: '目录',
+    sidebarMenuLabel: '菜单',
     returnToTopLabel: '回到顶部',
-    outlineTitle: '本页目录'
+    outlineTitle: '目录'
   }
 })

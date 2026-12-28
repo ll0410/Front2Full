@@ -512,7 +512,7 @@ HeroCube 与 HeroTopicInfo 互不 import；「哪个面显示哪个专题」的�
 
 | 文件 | 职责 |
 | --- | --- |
-| [custom.css](../apps/site/.vitepress/theme/custom.css) | 全局 `html { scrollbar-width: none; -ms-overflow-style: none }` + `html::-webkit-scrollbar, body::-webkit-scrollbar { display: none }` 隐藏页面滚动条（所有路由生效，只隐藏视觉，滚轮 / 触摸 / 键盘滚动保留） |
+| [custom.css](../apps/site/.vitepress/theme/custom.css) | 全局 `html { scrollbar-width: none; -ms-overflow-style: none }` + `html::-webkit-scrollbar, body::-webkit-scrollbar { display: none }` 隐藏页面滚动条（所有路由生效，只隐藏视觉，滚轮 / 触摸 / 键盘滚动保留）；侧边栏 `<aside class="VPSidebar">`（`#app .VPSidebar` 及 `::-webkit-scrollbar`）同样隐藏滚动条 |
 | [HomeScrollSnap.vue](../apps/site/.vitepress/theme/components/HomeScrollSnap.vue) | 挂在 [theme/index.ts](../apps/site/.vitepress/theme/index.ts) 的 `layout-bottom` 纯行为组件，仅 `frontmatter.layout === 'home'` 生效；吸附点（第二屏顶部 = `.VPHome .VPHero` 的 `rect.bottom + scrollY`，`100svh` 不写死 `innerHeight`，并 clamp 到最大可滚动距离）在挂载 / resize / 路由切换 / `ResizeObserver(documentElement)` 文档尺寸变化时测量并缓存，滚轮、键盘、触摸与滚动回调不再触发 `getBoundingClientRect` / `scrollHeight` 布局读取 |
 | [HomeColumns.vue](../apps/site/.vitepress/theme/components/HomeColumns.vue) | SSR 仍只输出占位；客户端在首屏空闲时用 `requestIdleCallback`（`timeout: 1800ms`，不支持时回退 1200ms `setTimeout`）预挂载第二屏全部卡片，滚动到附近时仍由 `IntersectionObserver` 立即挂载。避免吸附滚动途中集中挂载 23 张卡片造成主线程长任务卡顿 / 抖动 |
 

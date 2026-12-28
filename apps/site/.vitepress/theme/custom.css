@@ -1,7 +1,7 @@
 /**
  * Front2Full 主题变量与组件样式
  * 配色取自参考站（VibeFather AI 工具目录 Demo）的暗色设计：
- * 画布 #111214、浮层 #1b1d20、高浮层 #25282d，主文字米白 #f5f6f2、次要文字 #b5b9c1，
+ * 画布 #111214、浮层 #1b1d20、高浮层 #25282d，主文字米白 #f5f6f2、次要文字 #8d9097，
  * 分割线 #3d424a，荧光青柠 #c8f560（hover #d5f87f）、淡紫 #b9a6ff、
  * 青柠块上的墨绿文字 #17210d，错误色 #ff9e9e。
  * 全站固定深色主题（appearance: 'force-dark'），不再提供浅色主题与主题切换。
@@ -20,6 +20,23 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
+/* 侧边栏（VPSidebar 渲染为 <aside>）隐藏滚动条（仅视觉隐藏，滚动能力保留） */
+#app .VPSidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#app .VPSidebar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 侧边栏分组移除顶部分割线（VitePress 默认给 .group + .group 加 1px 顶边框，仅保留分组间距） */
+#app .VPSidebar .group + .group {
+  border-top-color: transparent;
+}
+
 :root {
   /* 全站固定深色主题（已移除浅色主题与主题切换）：参考站原色阶，画布 → 浮层 → 高浮层逐级提亮 */
 
@@ -29,7 +46,7 @@ body::-webkit-scrollbar {
   --vp-c-bg-soft: #1b1d20;
   --vp-c-bg-elv: #25282d;
   --vp-c-text-1: #f5f6f2;
-  --vp-c-text-2: #b5b9c1;
+  --vp-c-text-2: #8d9097;
   --vp-c-text-3: #8a909a;
   --vp-c-border: #3d424a;
   --vp-c-divider: #2a2d32;
@@ -822,6 +839,32 @@ html.nav-revealed #app .VPNavBar.home {
 
 #app .VPNavBar:not(.has-sidebar) {
   border-bottom-color: transparent;
+}
+
+/* 导航品牌链接移除底部边框（VitePress 在带侧边栏的文章页给 .VPNavBarTitle.has-sidebar .title 加底线） */
+#app .VPNavBarTitle .title {
+  border-bottom-color: transparent;
+}
+
+/* ---------- 宽屏右侧文章目录：隐藏「本页目录」标题，仅保留目录项 ---------- */
+/* 目录仅在 ≥1280px 显示 */
+#app .VPDocAsideOutline .outline-title {
+  display: none;
+}
+/* 左侧高亮指示条 top 由 VitePress 内联写成 activeLink.offsetTop + 39px，
+   其中的 39 = 标题占位 32 + 链接半行高 16 - 指示条半高 9；标题隐藏后目录项整体上移 32px，
+   指示条必须同步上移 32px 才能对准当前目录项 */
+#app .VPDocAsideOutline .outline-marker {
+  transform: translateY(-32px);
+}
+/* 移除目录左侧轨道线，仅保留高亮指示条（保留 1px 边框宽度，避免指示条水平位移） */
+#app .VPDocAsideOutline .content {
+  border-left-color: transparent;
+}
+
+/* ---------- 窄屏顶部本地导航：「本页目录」下拉按钮右对齐（无侧边栏菜单时不再贴左） ---------- */
+#app .VPLocalNav .container .VPLocalNavOutlineDropdown {
+  margin-left: auto;
 }
 
 .vp-doc {
