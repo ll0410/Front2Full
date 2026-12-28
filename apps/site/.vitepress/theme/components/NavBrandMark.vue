@@ -15,13 +15,19 @@
  * - 路径插值用 getTotalLength / getPointAtLength 采样等距点，并按最佳相位对齐，避免变形扭转；
  * - 不用 canvas：SVG 本身即布局元素，尺寸由 custom.css 的 .nav-brand-mark 控制；
  * - 服务端渲染的静态标记就是静止态字标，hydrate 前不会闪变；
+ * - 首页：进度直接由 scrollY 在第一屏顶部 → 第二屏顶部之间映射，随滚动实时跟随、可逆；
+ *   不在 scroll 回调里重开补间，避免吸附平滑滚动期间每帧重启导致动画延迟 / 卡住；
+ * - 非首页：仅当跨越阈值的状态变化时启动一次补间，重复 scroll 事件不重启，反向从当前进度过渡；
  * - prefers-reduced-motion 下不做插值，直接切换到目标形态。
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useData } from 'vitepress'
 
 const DURATION = 760
 const SCROLL_THRESHOLD = 20
 const SAMPLES = 200
+const { frontmatter, page } = useData()
+const isHome = () => frontmatter.value.layout === 'home'
 
 /** 字母 E 的外轮廓（去掉中部菱形镂空），变形起点 */
 const E_OUTER = 'M125.035 8.098h-16.52v17.795h16.52v6.098h-23.052V2h23.052z'
@@ -46,10 +52,17 @@ const tEl = ref<SVGPathElement>()
 
 let ePoints: Point[] = []
 let hexPoints: Point[] = []
+/** 当前展示进度：首页由 scrollY 直接映射，非首页由补间驱动 */
 let current = 0
+/** 非首页补间的目标进度（0 或 1），用于判断状态是否真的发生变化 */
+let tweenTarget = 0
 let frame = 0
+let homeFrame = 0
+/** 首页第二屏顶部位置（px），仅在挂载 / resize / 路由切换时测量 */
+let secondTop = 0
 let reduceMotion = false
 let disposed = false
+let resizeObserver: ResizeObserver | null = null
 
 const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value)
 const easeInOutCubic = (value: number) =>
@@ -144,19 +157,38 @@ function setProgress(t: number) {
   if (cubeEdgesEl.value) cubeEdgesEl.value.style.opacity = String(clamp01((t - 0.62) / 0.38))
 }
 
-function animateTo(target: number) {
-  target = clamp01(target)
-  cancelAnimationFrame(frame)
-  frame = 0
+/** 测量首页第二屏顶部（VPHero 底部）；滚动帧内不读布局 */
+function measureSecondTop() {
+  if (!isHome()) {
+    secondTop = 0
+    return 0
+  }
+  const hero = document.querySelector<HTMLElement>('.VPHome .VPHero')
+  secondTop = hero ? Math.max(0, hero.getBoundingClientRect().bottom + window.scrollY) : 0
+  return secondTop
+}
 
-  if (reduceMotion || Math.abs(target - current) < 0.001) {
-    current = target
-    setProgress(target)
+function cancelTween() {
+  if (frame) {
+    cancelAnimationFrame(frame)
+    frame = 0
+  }
+}
+
+/** 非首页：状态变化时启动一次补间；重复 scroll 事件不重启，中途反向从当前进度过渡 */
+function animateTo(next: number) {
+  tweenTarget = clamp01(next)
+  cancelTween()
+
+  if (reduceMotion || Math.abs(tweenTarget - current) < 0.001) {
+    current = tweenTarget
+    setProgress(tweenTarget)
     return
   }
 
   const from = current
-  const delta = target - from
+  const to = tweenTarget
+  const delta = to - from
   let start: number | null = null
 
   const step = (timestamp: number) => {
@@ -167,32 +199,119 @@ function animateTo(target: number) {
     if (k < 1) {
       frame = requestAnimationFrame(step)
     } else {
-      current = target
-      setProgress(target)
+      current = to
+      setProgress(to)
       frame = 0
     }
   }
   frame = requestAnimationFrame(step)
 }
 
-function syncToScroll() {
-  animateTo(window.scrollY > SCROLL_THRESHOLD ? 1 : 0)
+function syncDiscrete() {
+  const next = window.scrollY > SCROLL_THRESHOLD ? 1 : 0
+  if (next === tweenTarget) return
+  animateTo(next)
 }
+
+/** 首页：变形进度直接由 scrollY 在第一屏顶部（0）与第二屏顶部（1）之间映射 */
+function applyHomeProgress() {
+  cancelTween()
+  if (secondTop <= 0) measureSecondTop()
+  let p: number
+  if (reduceMotion || secondTop <= 0) {
+    p = window.scrollY > SCROLL_THRESHOLD ? 1 : 0
+  } else {
+    p = clamp01(window.scrollY / secondTop)
+  }
+  const prev = current
+  current = p
+  tweenTarget = p
+  if (Math.abs(p - prev) < 0.0001) return
+  setProgress(p)
+}
+
+/** 把同一帧内的多次 scroll 事件合并到一次 rAF 更新 */
+function scheduleHomeSync() {
+  if (homeFrame) return
+  homeFrame = requestAnimationFrame(() => {
+    homeFrame = 0
+    if (!disposed && isHome()) applyHomeProgress()
+  })
+}
+
+function onScroll() {
+  if (isHome()) {
+    scheduleHomeSync()
+  } else {
+    syncDiscrete()
+  }
+}
+
+function onResize() {
+  if (!isHome()) return
+  measureSecondTop()
+  applyHomeProgress()
+}
+
+/** 路由切换 / 初始挂载时重新按当前页面与滚动位置对齐形态 */
+function resync() {
+  if (homeFrame) {
+    cancelAnimationFrame(homeFrame)
+    homeFrame = 0
+  }
+  cancelTween()
+  if (isHome()) {
+    measureSecondTop()
+    applyHomeProgress()
+    return
+  }
+  secondTop = 0
+  const state = window.scrollY > SCROLL_THRESHOLD ? 1 : 0
+  current = state
+  tweenTarget = state
+  setProgress(state)
+}
+
+watch(
+  () => page.value.relativePath,
+  () => {
+    void nextTick(() => {
+      if (disposed) return
+      resync()
+    })
+  }
+)
 
 onMounted(() => {
   if (disposed) return
   ePoints = samplePoints(E_OUTER, SAMPLES)
   hexPoints = alignTo(ePoints, samplePoints(CUBE_HEX, SAMPLES))
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  current = window.scrollY > SCROLL_THRESHOLD ? 1 : 0
-  setProgress(current)
-  window.addEventListener('scroll', syncToScroll, { passive: true })
+  resync()
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onResize)
+  if ('ResizeObserver' in window) {
+    resizeObserver = new ResizeObserver(() => {
+      if (!isHome()) return
+      const prev = secondTop
+      measureSecondTop()
+      if (secondTop !== prev) scheduleHomeSync()
+    })
+    resizeObserver.observe(document.documentElement)
+  }
 })
 
 onBeforeUnmount(() => {
   disposed = true
-  cancelAnimationFrame(frame)
-  window.removeEventListener('scroll', syncToScroll)
+  cancelTween()
+  if (homeFrame) {
+    cancelAnimationFrame(homeFrame)
+    homeFrame = 0
+  }
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onResize)
+  resizeObserver?.disconnect()
+  resizeObserver = null
 })
 </script>
 

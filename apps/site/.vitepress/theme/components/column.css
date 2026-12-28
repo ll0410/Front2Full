@@ -118,6 +118,19 @@
   }
 }
 
+/* 专栏页内容未超出视口时不应出现滚动条：VitePress 默认给 .VPDoc（<960px）与
+   .content（≥960px）加了 96/128px 底部留白，且 .VPDocFooter 即使为空也带
+   margin-top: 64px；两者都会把内容总高撑过视口。仅对含专题卡片的专栏页在全部断点
+   去掉这些留白，不影响普通文档页 */
+#VPContent .VPDoc:has(.topic-grid),
+#VPContent .VPDoc:has(.topic-grid) .content {
+  padding-bottom: 0;
+}
+
+#VPContent .VPDoc:has(.topic-grid) .VPDocFooter {
+  margin-top: 0;
+}
+
 @media (max-width: 1023px) {
     .topic-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
