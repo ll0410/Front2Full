@@ -1,0 +1,117 @@
+name: Deploy RUM Receiver (Cloudflare Worker)
+
+# 自建 RUM 上报接收端（workers/rum/src/index.js）：
+# - 复用仓库已有的 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 密钥；
+# - 自动确保 workers.dev 子域名、KV namespace（front2full-rum）存在，生成临时 wrangler 配置后部署；
+# - 从仓库 Secret RUM_ADMIN_TOKEN 写入 Worker Secret RUM_TOKEN，用于访问 /stats 聚合统计；
+# - 部署完成后打印 Worker 地址（https://front2full-rum.<subdomain>.workers.dev），
+#   将该地址 + /rum 配置为仓库 Variables 的 RUM_ENDPOINT 即可启用站点上报。
+# 手动触发：Actions → Deploy RUM Receiver → Run workflow。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'workers/rum/**'
+      - '.github/workflows/deploy-rum-receiver.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: rum-receiver
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Ensure workers.dev subdomain
+        id: subdomain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then
+            for cand in front2full ll0410-front2full front2full-rum; do
+              resp=$(curl -sS -X PUT -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
+                -d "{\"subdomain\":\"${cand}\"}" "${api}/workers/subdomain")
+              if [ "$(echo "$resp" | jq -r '.success // false')" = "true" ]; then
+                sub=$(echo "$resp" | jq -r '.result.subdomain // empty')
+                [ -n "$sub" ] && break
+              fi
+            done
+          fi
+          if [ -z "$sub" ]; then
+            echo "::error::无法获取或注册 workers.dev 子域名，请检查 CLOUDFLARE_API_TOKEN 权限"
+            exit 1
+          fi
+          echo "subdomain=${sub}" >> "$GITHUB_OUTPUT"
+          echo "workers.dev subdomain: ${sub}"
+
+      - name: Ensure KV namespace
+        id: kv
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces"
+          id=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}?per_page=100" | jq -r '.result[] | select(.title=="front2full-rum") | .id' | head -n1)
+          if [ -z "$id" ]; then
+            id=$(curl -fsS -X POST -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
+              -d '{"title":"front2full-rum"}' "${api}" | jq -r '.result.id // empty')
+          fi
+          if [ -z "$id" ]; then
+            echo "::error::无法创建 KV namespace，请检查 API Token 是否包含 Workers KV Storage 权限"
+            exit 1
+          fi
+          echo "id=${id}" >> "$GITHUB_OUTPUT"
+          echo "KV namespace id: ${id}"
+
+      - name: Generate wrangler config
+        run: |
+          cat > workers/rum/wrangler.ci.toml <<'EOF'
+          name = "front2full-rum"
+          main = "src/index.js"
+          compatibility_date = "2026-12-29"
+          workers_dev = true
+          [[kv_namespaces]]
+          binding = "RUM_KV"
+          id = "__KV_ID__"
+          EOF
+          sed -i "s/__KV_ID__/${{ steps.kv.outputs.id }}/" workers/rum/wrangler.ci.toml
+
+      - name: Deploy worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@4 deploy --config workers/rum/wrangler.ci.toml
+
+      - name: Set stats token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RUM_ADMIN_TOKEN: ${{ secrets.RUM_ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RUM_ADMIN_TOKEN" ]; then
+            echo "::error::缺少仓库 Secret RUM_ADMIN_TOKEN（/stats 查看统计用的 token）"
+            exit 1
+          fi
+          printf '%s' "$RUM_ADMIN_TOKEN" | npx -y wrangler@4 secret put RUM_TOKEN --config workers/rum/wrangler.ci.toml
+
+      - name: Smoke check
+        run: |
+          set -euo pipefail
+          url="https://front2full-rum.${{ steps.subdomain.outputs.subdomain }}.workers.dev"
+          echo "RUM receiver URL: ${url}/rum"
+          curl -fsS "${url}/healthz"; echo
