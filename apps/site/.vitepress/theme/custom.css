@@ -2577,6 +2577,8 @@ html.nav-revealed #app .VPNavBar.home {
 /* ---------- 专题卡片（首页与专栏页共用，布局与交互参考 source.network/use-cases） ---------- */
 
 .topic-card {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2591,7 +2593,6 @@ html.nav-revealed #app .VPNavBar.home {
   border: 1px solid var(--vp-c-bg);
   background: var(--vp-c-bg);
   -webkit-tap-highlight-color: transparent;
-  transition: border-color 0.3s var(--f2f-hover-ease);
 }
 
 /* 卡片是链接，需要抵消 vp-doc 对正文链接的下划线、品牌色与 transition */
@@ -2599,11 +2600,47 @@ html.nav-revealed #app .VPNavBar.home {
   color: inherit;
   font-weight: inherit;
   text-decoration: none;
-  transition: border-color 0.3s var(--f2f-hover-ease);
 }
 
-.vp-doc a.topic-card:hover {
-  border-color: var(--vp-c-brand-1);
+/* 光标光晕（复刻 docus.dev 首页卡片，即 Nuxt UI PageCard 的 spotlight）：
+   ::before 是中心跟随鼠标的径向渐变；::after 用 90% 卡片底色遮住内部，只留 10% 微光。
+   透明卡片（默认卡，与画布同色、无可见边框）::before 不外扩，只在卡片内发光；
+   有底色的反色卡片才外扩 1px 盖住边框，让光标附近的边框透出品牌色。
+   坐标 --f2f-spotlight-x/y 由 composables/useCardSpotlight.ts 在 rAF 内写入。
+   z-index 分层：卡片底色 < ::before 光晕 < ::after 遮罩 < 内容（见下方 __index / __body） */
+.topic-card::before,
+.topic-card::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.topic-card::before {
+  inset: 0;
+  background: radial-gradient(
+    400px 400px at var(--f2f-spotlight-x, 0px) var(--f2f-spotlight-y, 0px),
+    var(--vp-c-brand-1),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.3s var(--f2f-hover-ease);
+}
+
+.topic-card.is-spotlight::before {
+  opacity: 1;
+}
+
+.topic-card::after {
+  inset: 0;
+  background: color-mix(in srgb, var(--vp-c-bg) 90%, transparent);
+}
+
+/* 内容压在光晕与遮罩之上 */
+.topic-card__index,
+.topic-card__body {
+  position: relative;
+  z-index: 1;
 }
 
 .topic-card__index {
@@ -2614,11 +2651,13 @@ html.nav-revealed #app .VPNavBar.home {
   opacity: 0.3;
   transition:
     opacity 0.3s var(--f2f-hover-ease),
-    transform 0.3s var(--f2f-hover-ease);
+    transform 0.3s var(--f2f-hover-ease),
+    color 0.3s var(--f2f-hover-ease);
 }
 
 .topic-card:hover .topic-card__index {
   opacity: 0.5;
+  color: var(--vp-c-brand-1);
   transform: translateY(-8px);
 }
 
@@ -2691,6 +2730,14 @@ html.nav-revealed #app .VPNavBar.home {
   background: var(--vp-c-bg-soft);
 }
 
+.topic-card--inverted::before {
+  inset: -1px;
+}
+
+.topic-card--inverted::after {
+  background: color-mix(in srgb, var(--vp-c-bg-soft) 90%, transparent);
+}
+
 /* 懒加载骨架：仅铺满槽位撑起网格高度，不显示背景与边框 */
 .topic-card--skeleton {
   position: absolute;
@@ -2698,6 +2745,12 @@ html.nav-revealed #app .VPNavBar.home {
   border-color: transparent;
   background: transparent;
   pointer-events: none;
+}
+
+/* 骨架不参与光晕与遮罩，否则 90% 底色会把透明槽位画成一块深色 */
+.topic-card--skeleton::before,
+.topic-card--skeleton::after {
+  content: none;
 }
 
 /* 真实卡片进入时骨架淡出，与卡片淡入形成交叉渐隐 */
@@ -2738,6 +2791,10 @@ html.nav-revealed #app .VPNavBar.home {
   .topic-card--enter,
   .topic-card--skeleton-out {
     animation: none;
+  }
+
+  .topic-card::before {
+    transition: none;
   }
 
   .topic-card--skeleton-out {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useCardSpotlight } from '../composables/useCardSpotlight'
 
 const props = withDefaults(
   defineProps<{
@@ -23,10 +24,15 @@ const metaChars = computed(() => Array.from(props.meta))
 // 中文 meta 较短，固定上限 20ms/字，避免按 0.6s 均摊时每字间隔被拉长显得拖沓
 const charDelay = (i: number) =>
   `${(i * Math.min(0.02, 0.6 / metaChars.value.length)).toFixed(4)}s`
+
+// 跟随鼠标的 spotlight 光晕（hover 边框变化的替代效果）
+const cardEl = ref<HTMLElement | null>(null)
+useCardSpotlight(cardEl)
 </script>
 
 <template>
   <a
+    ref="cardEl"
     class="topic-card"
     :class="{ 'topic-card--inverted': inverted }"
     :href="href"
