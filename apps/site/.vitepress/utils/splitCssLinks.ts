@@ -9,6 +9,9 @@ import path from 'node:path'
  * 的组件补 link —— 直接访问专栏页 / 文档页 / 组件示例页会先无样式渲染再被 JS 注入样式（FOUC）。
  *
  * 这里在 buildEnd 扫描产物：
+ * - DocStyles 的文档页专属 CSS（doc.css + VitePress 文档默认样式）按 HTML 中的
+ *   doc-styles-anchor 锚点（theme/index.ts 挂在 doc-before 槽位，仅 VPDoc 页面渲染）
+ *   或 VPDoc 根节点匹配，首页不注入；
  * - TopicGrid 的全局 CSS 按 HTML 中的类名标记匹配；
  * - VCL 组件共享 CSS（src.*.css）按 ml- 组件类名匹配；
  * - 其余页面 scoped CSS 按 CSS 内容里的 data-v-xxxx 作用域 id 是否出现在 HTML 中匹配；
@@ -32,6 +35,15 @@ export function injectSplitCssLinks(outDir: string, base: string) {
     if (/^(?:HeroGame|VPLocalSearchBox)\./.test(file)) continue
 
     const css = fs.readFileSync(path.join(assetsDir, file), 'utf8')
+    // 文档页专属样式（文章页 / 专栏页都是 VPDoc）：首页与 404 不渲染 doc-before 槽位，
+    // HTML 里既没有 doc-styles-anchor 也没有 .VPDoc，因此不会注入
+    if (/^DocStyles\./.test(file)) {
+      rules.push({
+        file,
+        test: (html) => html.includes('doc-styles-anchor') || html.includes('class="VPDoc')
+      })
+      continue
+    }
     if (/^TopicGrid\./.test(file)) {
       rules.push({ file, test: (html) => html.includes('topic-grid') })
       continue
@@ -94,5 +106,10 @@ export function injectSplitCssLinks(outDir: string, base: string) {
   walk(outDir)
   console.log(
     `[split-css] page css links: ${rules.map((r) => r.file).join(', ') || 'none'}`
+  )
+  const docRule = rules.find((r) => /^DocStyles\./.test(r.file))
+  console.log(
+    `[split-css] doc css: ${docRule ? docRule.file : 'none'} ` +
+      '(inject on html with doc-styles-anchor or .VPDoc)'
   )
 }

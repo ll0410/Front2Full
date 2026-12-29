@@ -1,0 +1,56 @@
+/**
+ * 文档页（VPDoc）专属样式，仅由 components/DocStyles.vue 引入：
+ * - 首页（VPHome）不渲染 DocStyles，这些规则不再随全量 theme.css 下载；
+ * - 直访文档 / 专栏页由 utils/splitCssLinks.ts 在 buildEnd 注入首帧 <link rel="stylesheet">；
+ * - SPA 跳转由 Vite 对 DocStyles 异步 chunk 的动态 import 接管。
+ * 引入顺序见 DocStyles.vue：先 VitePress 默认主题的文档样式，再本文件，保证覆盖规则在后
+ * （与拆分前 custom.css 位于末尾的层叠顺序一致）。
+ */
+
+/* 侧边栏（VPSidebar 渲染为 <aside>）隐藏滚动条（仅视觉隐藏，滚动能力保留） */
+#app .VPSidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#app .VPSidebar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 侧边栏分组移除顶部分割线（VitePress 默认给 .group + .group 加 1px 顶边框，仅保留分组间距） */
+#app .VPSidebar .group + .group {
+  border-top-color: transparent;
+}
+
+/* ---------- 宽屏右侧文章目录：隐藏「本页目录」标题，仅保留目录项 ---------- */
+/* 目录仅在 ≥1280px 显示 */
+#app .VPDocAsideOutline .outline-title {
+  display: none;
+}
+/* 左侧高亮指示条 top 由 VitePress 内联写成 activeLink.offsetTop + 39px，
+   其中的 39 = 标题占位 32 + 链接半行高 16 - 指示条半高 9；标题隐藏后目录项整体上移 32px，
+   指示条必须同步上移 32px 才能对准当前目录项 */
+#app .VPDocAsideOutline .outline-marker {
+  transform: translateY(-32px);
+}
+/* 移除目录左侧轨道线，仅保留高亮指示条（保留 1px 边框宽度，避免指示条水平位移） */
+#app .VPDocAsideOutline .content {
+  border-left-color: transparent;
+}
+
+/* ---------- 窄屏顶部本地导航：「本页目录」下拉按钮右对齐（无侧边栏菜单时不再贴左） ---------- */
+#app .VPLocalNav .container .VPLocalNavOutlineDropdown {
+  margin-left: auto;
+}
+
+/* 正文排版：只作用于文档正文（首页第二屏的 .vp-doc.container 初始只剩占位块，
+   卡片区样式全部由 custom.css 的 .home-column__list / .topic-card 规则自洽定义） */
+.vp-doc {
+  line-height: 1.75;
+}
+
+.vp-doc h1 {
+  letter-spacing: -0.01em;
+}

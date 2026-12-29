@@ -1,4 +1,14 @@
-import DefaultTheme from 'vitepress/theme-without-fonts'
+// 不再从 'vitepress/theme-without-fonts' 引入默认主题：它的入口会把全部默认主题样式
+// （含只有文档正文用到的 vp-doc / 代码块 / 自定义容器）一起静态打进 theme.css，首页无用
+// 约 70%。这里改为直接引用默认主题的 Layout 组件，只静态引入全站共用的基础样式；
+// 文档专属样式改由 components/DocStyles.vue 随文档页异步加载（见 utils/splitCssLinks.ts）。
+// 引入顺序与原来一致：基础样式 → 组件 scoped 样式 → custom.css（最后覆盖）。
+import 'vitepress/dist/client/theme-default/styles/vars.css'
+import 'vitepress/dist/client/theme-default/styles/base.css'
+import 'vitepress/dist/client/theme-default/styles/icons.css'
+import 'vitepress/dist/client/theme-default/styles/utils.css'
+import Layout from 'vitepress/dist/client/theme-default/Layout.vue'
+import VPBadge from 'vitepress/dist/client/theme-default/components/VPBadge.vue'
 import type { Router } from 'vitepress'
 import { defineAsyncComponent, h } from 'vue'
 import NavGameEntry from './components/NavGameEntry.vue'
@@ -18,6 +28,7 @@ import './custom.css'
 // VitePress 会为其注入 modulepreload（含独立 CSS chunk），不增加首屏请求瀑布。
 // - 首页专属：HeroBackground / HeroCube / HeroTopicInfo / HeroScrollHint / HomeColumns
 // - 专栏页专属：TopicGrid（含 column.css）
+// - 文档页专属样式：DocStyles（VitePress 文档默认样式 + doc.css，不含 DOM 视觉）
 // - 文档示例专属：@vcl/components（Button / Input / Select / Dialog 共用同一异步 chunk）
 const HeroBackground = defineAsyncComponent(() => import('./components/HeroBackground.vue'))
 const HeroCube = defineAsyncComponent(() => import('./components/HeroCube.vue'))
@@ -26,6 +37,7 @@ const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrol
 const HomeStats = defineAsyncComponent(() => import('./components/HomeStats.vue'))
 const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
 const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
+const DocStyles = defineAsyncComponent(() => import('./components/DocStyles.vue'))
 const loadVcl = () => import('@vcl/components')
 const Button = defineAsyncComponent(() => loadVcl().then((m) => m.Button))
 const Input = defineAsyncComponent(() => loadVcl().then((m) => m.Input))
@@ -92,9 +104,8 @@ function setupHeroAnimLayerCleanup() {
 }
 
 export default {
-  extends: DefaultTheme,
   Layout: () =>
-    h(DefaultTheme.Layout, null, {
+    h(Layout, null, {
       // 导航品牌字标：FEAT 几何字标 ⇄ 等轴测立方体（滚动驱动）
       'nav-bar-title-after': () => h(NavBrandMark),
       // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单
@@ -112,7 +123,10 @@ export default {
       // 首页第一屏底部：数据条与鼠标滚动提示图标
       'home-hero-info-after': () => [h(HomeStats), h(HeroScrollHint)],
       // 首页 hero 右侧的装饰性 3D 立方体（仅首页会渲染 VPHero）
-      'home-hero-image': () => h(HeroCube)
+      'home-hero-image': () => h(HeroCube),
+      // 文档页专属样式锚点：doc-before 只在 VPDoc 页面渲染（首页 / 404 不会输出），
+      // 首页因此不下载文档样式；专栏页也是 VPDoc，会一并加载
+      'doc-before': () => h(DocStyles)
     }),
   enhanceApp({ app, router }: { app: import('vue').App; router?: Router }) {
     // GitHub Pages 子路径部署启用 hashed assets 的 Service Worker 缓存
@@ -140,6 +154,9 @@ export default {
         return prevAfterRouteChange?.(to)
       }
     }
+    // 原 extends 默认主题时由 DefaultTheme.enhanceApp 注册；不再 extends 后需要自己注册，
+    // 供 Markdown 中的 <Badge /> 使用
+    app.component('Badge', VPBadge)
     app.component('HomeColumns', HomeColumns)
     app.component('TopicGrid', TopicGrid)
     // 顶部导航的带二级菜单的一级菜单（导航配置里以 component: 'NavSubmenu' 引用）

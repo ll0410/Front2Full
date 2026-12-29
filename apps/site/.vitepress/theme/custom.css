@@ -20,22 +20,8 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
-/* 侧边栏（VPSidebar 渲染为 <aside>）隐藏滚动条（仅视觉隐藏，滚动能力保留） */
-#app .VPSidebar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-#app .VPSidebar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-/* 侧边栏分组移除顶部分割线（VitePress 默认给 .group + .group 加 1px 顶边框，仅保留分组间距） */
-#app .VPSidebar .group + .group {
-  border-top-color: transparent;
-}
+/* 文档页专属样式（VPSidebar / VPDocAsideOutline / VPLocalNav / .vp-doc 正文排版）已拆到
+   components/doc.css，随文档页按需加载，首页全量 CSS 不再包含（加载链路见 utils/splitCssLinks.ts） */
 
 :root {
   /* 全站固定深色主题（已移除浅色主题与主题切换）：参考站原色阶，画布 → 浮层 → 高浮层逐级提亮 */
@@ -905,35 +891,6 @@ html.nav-revealed #app .VPNavBar.home {
 /* 导航品牌链接移除底部边框（VitePress 在带侧边栏的文章页给 .VPNavBarTitle.has-sidebar .title 加底线） */
 #app .VPNavBarTitle .title {
   border-bottom-color: transparent;
-}
-
-/* ---------- 宽屏右侧文章目录：隐藏「本页目录」标题，仅保留目录项 ---------- */
-/* 目录仅在 ≥1280px 显示 */
-#app .VPDocAsideOutline .outline-title {
-  display: none;
-}
-/* 左侧高亮指示条 top 由 VitePress 内联写成 activeLink.offsetTop + 39px，
-   其中的 39 = 标题占位 32 + 链接半行高 16 - 指示条半高 9；标题隐藏后目录项整体上移 32px，
-   指示条必须同步上移 32px 才能对准当前目录项 */
-#app .VPDocAsideOutline .outline-marker {
-  transform: translateY(-32px);
-}
-/* 移除目录左侧轨道线，仅保留高亮指示条（保留 1px 边框宽度，避免指示条水平位移） */
-#app .VPDocAsideOutline .content {
-  border-left-color: transparent;
-}
-
-/* ---------- 窄屏顶部本地导航：「本页目录」下拉按钮右对齐（无侧边栏菜单时不再贴左） ---------- */
-#app .VPLocalNav .container .VPLocalNavOutlineDropdown {
-  margin-left: auto;
-}
-
-.vp-doc {
-  line-height: 1.75;
-}
-
-.vp-doc h1 {
-  letter-spacing: -0.01em;
 }
 
 /* ---------- 导航栏游戏手柄入口（与搜索框、性能指标入口同级并排） ---------- */
