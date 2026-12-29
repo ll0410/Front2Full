@@ -7,6 +7,7 @@ import NavSubmenu from './components/NavSubmenu.vue'
 import NavMenuToggle from './components/NavMenuToggle.vue'
 import NavBrandMark from './components/NavBrandMark.vue'
 import HomeScrollSnap from './components/HomeScrollSnap.vue'
+import SitePerfPanelHost from './components/SitePerfPanelHost.vue'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
 import { setupReadTracker } from '../utils/readTracker'
@@ -24,7 +25,6 @@ const HeroTopicInfo = defineAsyncComponent(() => import('./components/HeroTopicI
 const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrollHint.vue'))
 const HomeStats = defineAsyncComponent(() => import('./components/HomeStats.vue'))
 const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
-const SitePerfPanel = defineAsyncComponent(() => import('./components/SitePerfPanel.vue'))
 const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
 const loadVcl = () => import('@vcl/components')
 const Button = defineAsyncComponent(() => loadVcl().then((m) => m.Button))
@@ -101,8 +101,10 @@ export default {
       'nav-bar-content-before': () => h(NavMenuToggle),
       // 导航栏右侧操作区：游戏入口、性能指标入口（与搜索框同级并排，顺序/间距见 custom.css）
       'nav-bar-content-after': () => [h(NavGameEntry), h(NavPerfEntry)],
-      // 挂在布局末尾的纯行为组件：首页两屏滚动吸附、全局性能指标浮层面板
-      'layout-bottom': () => [h(HomeScrollSnap), h(SitePerfPanel)],
+      // 挂在布局末尾的纯行为组件：首页两屏滚动吸附、性能指标浮层宿主
+      // （面板默认关闭、首屏用不到，故只挂极小宿主，首次打开面板时才异步加载 SitePerfPanel，
+      //  避免 SSR 把面板 chunk 与 CSS 注入首屏）
+      'layout-bottom': () => [h(HomeScrollSnap), h(SitePerfPanelHost)],
       // 首页第一屏的背景动画层（仅首页渲染 VPHome）
       'home-hero-before': () => h(HeroBackground),
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）
