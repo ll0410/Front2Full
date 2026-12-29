@@ -7,7 +7,7 @@
 .perf-figure {
   margin: 20px 0;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--vp-c-bg-soft);
   overflow: hidden;
 }
@@ -58,7 +58,7 @@
   margin: 20px 0;
   padding: 14px 16px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--vp-c-bg-soft);
   font-size: 14px;
   line-height: 1.6;
@@ -106,7 +106,7 @@
   display: inline-block;
   padding: 1px 8px;
   border: 1px solid var(--vp-c-border);
-  border-radius: 999px;
+  border-radius: 0;
   font-size: 11px;
   line-height: 1.6;
   color: var(--vp-c-text-2);
@@ -127,7 +127,7 @@
   appearance: none;
   margin: 0;
   border: 1px solid var(--vp-c-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--vp-c-text-2);
   font-family: inherit;
@@ -143,7 +143,7 @@
 
 .perf-btn {
   padding: 6px 14px;
-  border-radius: 8px;
+  border-radius: 0;
 }
 
 .perf-pill:hover,
@@ -202,7 +202,7 @@
 .perf-card {
   padding: 10px 12px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.02);
   min-width: 0;
 }
@@ -248,7 +248,7 @@
 .perf-tag {
   display: inline-block;
   padding: 0 7px;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 12px;
   line-height: 1.7;
   white-space: nowrap;
@@ -337,14 +337,14 @@
 .perf-bar {
   position: relative;
   height: 8px;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 
 .perf-bar__fill {
   height: 100%;
-  border-radius: inherit;
+  border-radius: 0;
   background: var(--vp-c-brand-1);
   transition: width 0.2s ease;
 }
@@ -361,7 +361,7 @@
   position: relative;
   display: flex;
   height: 10px;
-  border-radius: 999px;
+  border-radius: 0;
   overflow: hidden;
   margin: 8px 0 4px;
 }
@@ -387,7 +387,7 @@
   top: -2px;
   width: 2px;
   height: 14px;
-  border-radius: 1px;
+  border-radius: 0;
   background: var(--vp-c-text-1);
   transform: translateX(-1px);
   transition: left 0.12s ease;
@@ -483,7 +483,7 @@
   top: 6px;
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--vp-c-border);
 }
 
@@ -532,7 +532,7 @@
   position: relative;
   height: 6px;
   margin-top: 5px;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
 }
@@ -542,7 +542,7 @@
   left: 0;
   top: 0;
   bottom: 0;
-  border-radius: inherit;
+  border-radius: 0;
   background: linear-gradient(90deg, rgba(200, 245, 96, 0.35), rgba(200, 245, 96, 0.9));
 }
 
@@ -572,7 +572,7 @@
 .perf-triage__block {
   padding: 10px 12px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -605,7 +605,7 @@
   min-width: 86px;
   padding: 8px 10px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.02);
   text-align: center;
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -678,7 +678,7 @@
 .perf-lane__track {
   position: relative;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--vp-c-divider);
   overflow: hidden;
@@ -690,7 +690,7 @@
   left: 6px;
   width: 40px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: 0;
   background: rgba(200, 245, 96, 0.85);
 }
 
@@ -761,7 +761,7 @@
 .perf-cache__visit {
   padding: 8px 6px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   text-align: center;
   font-size: 11px;
   line-height: 1.5;
@@ -815,7 +815,7 @@
 
 .perf-case__item {
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -831,7 +831,7 @@
   width: 100%;
   padding: 9px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   color: var(--vp-c-text-1);
   font: inherit;

@@ -28,7 +28,7 @@
   left: 50%;
   bottom: 10px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 0;
   font-family: var(--vp-font-family-mono);
   font-size: 10px;
   line-height: 16px;
@@ -61,7 +61,7 @@
   height: 30px;
   padding: 0;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--vp-c-bg) 78%, transparent);
   color: var(--vp-c-text-2);
   cursor: pointer;
@@ -99,7 +99,7 @@
   height: 30px;
   padding: 0 10px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 8px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--vp-c-bg) 78%, transparent);
   color: var(--vp-c-text-2);
   font-family: var(--vp-font-family-mono);
@@ -261,7 +261,7 @@
      父级 flex 居中盒子后，可见组合反而偏向画布左侧。 */
   padding: 0 0 0 calc(var(--mode-cursor-w) + var(--mode-col-gap));
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   appearance: none;
   background: transparent;
   color: var(--vp-c-text-2);

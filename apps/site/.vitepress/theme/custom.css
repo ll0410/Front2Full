@@ -158,6 +158,16 @@ body::-webkit-scrollbar {
   --f2f-hover-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* ---------- 全站直角风格 ----------
+   按钮 / 面板 / 卡片 / 标签 / 输入框 / 弹层（含 VitePress 默认组件与 Teleport 到 body 的搜索弹层）
+   一律取消圆角，统一为直角。用通配 + !important 覆盖 VitePress scoped 样式与组件库的圆角声明，
+   后续新增组件无需逐个设置圆角。 */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+}
+
 /* 文本选中：参考站的亮青柠标签效果 */
 ::selection {
   background: #c8f560;
@@ -291,7 +301,7 @@ body::-webkit-scrollbar {
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   /* 按钮默认 font-size 为浏览器 UA 的 13.333px，会破坏 .16em / .134em 与主标题字号的比例；
      显式继承外层（主标题）字号，让滑移量与版本号 / L 对齐完全一致 */
@@ -774,7 +784,7 @@ html.nav-revealed #app .VPNavBar.home {
   height: 36px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   color: var(--vp-c-text-2);
   cursor: pointer;
@@ -807,7 +817,7 @@ html.nav-revealed #app .VPNavBar.home {
 /* ---------- 导航栏右侧操作区：游戏入口 / 性能指标入口 / 搜索框同级并排 ----------
    游戏入口（NavGameEntry）与性能指标入口（NavPerfEntry）通过 nav-bar-content-after
    插槽渲染为 .content-body 的直接 flex 子项，与搜索框同级，不再固定定位叠加在搜索框上。
-   用 order 排成「游戏 → 指标 → 搜索（→ 汉堡）」，三个组件之间统一 8px 间距。
+   用 order 排成「游戏 → 指标 → 搜索（→ 汉堡）」，三个组件之间统一 16px 间距。
    收起态专栏菜单（opacity: 0 的占位）允许收缩到 min-width: 0，避免窄桌面下被挤溢出。 */
 .VPNavBar .content {
   min-width: 0;
@@ -823,12 +833,12 @@ html.nav-revealed #app .VPNavBar.home {
 
 .VPNavBar .content-body > .nav-game-entry {
   order: 1;
-  margin-right: 8px;
+  margin-right: 16px;
 }
 
 .VPNavBar .content-body > .site-perf-entry {
   order: 2;
-  margin-right: 8px;
+  margin-right: 16px;
 }
 
 .VPNavBar .content-body > .VPNavBarSearch {
@@ -937,7 +947,7 @@ html.nav-revealed #app .VPNavBar.home {
   flex: none;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   cursor: pointer;
   transition: background-color var(--f2f-hover-duration) var(--f2f-hover-ease);
@@ -994,7 +1004,7 @@ html.nav-revealed #app .VPNavBar.home {
   width: min(1040px, 100%);
   overflow: hidden;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 16px;
+  border-radius: 0;
   background: var(--vp-c-bg-elv);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
 }
@@ -1110,7 +1120,7 @@ html.nav-revealed #app .VPNavBar.home {
   width: 116px;
   height: 2px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--vp-c-divider);
 }
 
@@ -1121,7 +1131,7 @@ html.nav-revealed #app .VPNavBar.home {
   left: 0;
   width: 42%;
   height: 100%;
-  border-radius: inherit;
+  border-radius: 0;
   background: linear-gradient(
     90deg,
     transparent,

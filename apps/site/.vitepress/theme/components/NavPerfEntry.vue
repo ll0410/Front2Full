@@ -74,7 +74,7 @@ const toggle = () => {
   padding: 0;
   flex: none;
   border: none;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   cursor: pointer;
   transition:

@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
   width: 316px;
   max-width: calc(100vw - 24px);
   padding: 18px 20px 16px;
-  border-radius: 14px;
+  border-radius: 0;
   background: rgba(24, 26, 29, 0.94);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
   color: var(--vp-c-text-1);
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   color: var(--vp-c-text-3);
   font-size: 18px;
@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
 .site-perf__badge {
   width: 52px;
   padding: 3px 0;
-  border-radius: 999px;
+  border-radius: 0;
   font-size: 11px;
   line-height: 1.4;
   text-align: center;
@@ -656,7 +656,7 @@ onBeforeUnmount(() => {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 999px;
+  border-radius: 0;
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
   transition: background 0.2s ease;
@@ -677,7 +677,7 @@ onBeforeUnmount(() => {
   left: 2px;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--vp-c-text-3);
   transition:
     transform 0.2s ease,

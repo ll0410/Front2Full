@@ -102,7 +102,7 @@ const href = (item: NavSubmenuItem) => (item.external ? item.link : withBase(ite
   list-style: none;
   min-width: 220px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
+  border-radius: 0;
   background-color: var(--vp-c-bg-elv);
   box-shadow: var(--vp-shadow-3);
   transition: background-color 0.5s;
@@ -111,7 +111,7 @@ const href = (item: NavSubmenuItem) => (item.external ? item.link : withBase(ite
 .nav-submenu__item {
   display: block;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 14px;
   font-weight: 500;
   color: var(--vp-c-text-1);
