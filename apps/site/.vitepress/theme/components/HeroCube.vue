@@ -20,32 +20,28 @@ import {
   markHeroScanHandoff
 } from '../composables/useHeroScan'
 import { prefetchRoute } from '../../utils/prefetch'
+import {
+  HeroCubeRenderer,
+  SPIN_DIAG_X_DEG,
+  SPIN_DIAG_Z_DEG,
+  readCubePalette
+} from './heroCube/renderer'
+import type { CubeFrameState } from './heroCube/renderer'
 
 /**
  * 首页 hero 右侧的 3D 立方体（Uiverse polite-dingo-53）。
  * 源码是 162 个静态 div = 27 个网格位置（x/y/z 各取 -1/0/1）× 6 个面。
- * 这里把每个网格位置的 6 个面包进一个 cell：cell 承载整体自转，
- * 面只做局部朝向与推入位移，这样面的 transform 不被动画占用，才能用 transition 做推入/回位。
+ * 现改为单张 WebGL canvas 渲染（方案 3c，见 ./heroCube/renderer.ts）：几何 / 透视 / 玻璃线框 /
+ * 扫描脉冲 / 柔光与旧 162 个 3D DOM 面等价，但稳态不再每帧重建 / 提交 162 个 3D 图层；
+ * DOM 里只保留根节点、canvas（pointer-events: none）与 300×300 命中区。
  *
- * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进 `.hero-cube__intro` 的整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 6 倍峰值速度 0.4s、再用 0.5s 线性减速回到常速（总时长 0.9s）；上下浮动 1.5s 一个周期、振幅 ±12px；
- * 悬停命中后按下小方块：已推入的线再向推入方向多推半个身位（共 1.5w），整块大立方体同步朝该方向轻推（.hero-cube__nudge，0.25w）；
+ * 默认即持续自动旋转并上下浮动，由 JS rAF 每帧推进整体角度与位移：绕体对角线（对齐画布 Y 轴）6.8s 一圈，入场第 0 帧即保持 6 倍峰值速度 0.4s、再用 0.5s 线性减速回到常速（总时长 0.9s）；上下浮动 1.5s 一个周期、振幅 ±12px；
+ * 悬停命中后按下小方块：已推入的线再向推入方向多推半个身位（共 1.5w），整块大立方体同步朝该方向轻推（0.25w）；
  * 点击释放：小方块与大立方体回弹归位，重播扫描改为从被点击的方块出发向四周扩散，扫描结束后跳转到该面映射的专题文章。
  */
 
-// 立方体的 6 个面：上下两片用 --fz 区分，四个侧面用 --rx/--ry 旋转后平移补齐
-// orient 用于玻璃线框的受光差异：顶面最亮、侧面次之、前后底面更暗
-type Face = Partial<Record<'fz' | 'rx' | 'fx' | 'ry' | 'fy', string>> & { orient: string }
-
-const FACES: Face[] = [
-  { orient: 'front', fz: '0' },
-  { orient: 'back', fz: '1' },
-  { orient: 'bottom', rx: '1', fx: '-1' },
-  { orient: 'top', rx: '1', fx: '1' },
-  { orient: 'right', ry: '1', fy: '-1' },
-  { orient: 'left', ry: '1', fy: '1' }
-]
-
-// 与 FACES 一一对应的推入单位向量：悬停某个面时，小立方体朝相对面方向推入，即指向立方体内部
+// 立方体 6 个面的推入单位向量（与 FACES 顺序 0 前 / 1 后 / 2 下 / 3 上 / 4 右 / 5 左一一对应）：
+// 悬停某个面时，小立方体朝相对面方向推入，即指向立方体内部
 const PUSH: Array<[number, number, number]> = [
   [0, 0, -1],
   [0, 0, 1],
@@ -55,42 +51,17 @@ const PUSH: Array<[number, number, number]> = [
   [1, 0, 0]
 ]
 
-const cells = computed(() => {
-  const list: Array<{
-    id: string
-    x: string
-    y: string
-    z: string
-    faces: Array<{ key: string; orient: string; style: Record<string, string> }>
-  }> = []
+const CELL_COUNT = 27
 
-  for (let x = -1; x <= 1; x += 1) {
-    for (let y = -1; y <= 1; y += 1) {
-      for (let z = -1; z <= 1; z += 1) {
-        const id = `${x},${y},${z}`
-        list.push({
-          id,
-          x: String(x),
-          y: String(y),
-          z: String(z),
-          faces: FACES.map((face, index) => ({
-            key: `${id}#${index}`,
-            orient: face.orient,
-            style: {
-              '--fz': face.fz ?? '0',
-              '--rx': face.rx ?? '0',
-              '--fx': face.fx ?? '0',
-              '--ry': face.ry ?? '0',
-              '--fy': face.fy ?? '0'
-            }
-          }))
-        })
-      }
-    }
-  }
+// 网格坐标 → cell 序号，与 heroCubeMap 的 cellIndex 公式（x 外层 → y → z 内层）一致
+function cellIndex(x: number, y: number, z: number) {
+  return ((x + 1) * 3 + (y + 1)) * 3 + (z + 1)
+}
 
-  return list
-})
+function cellIndexFromId(id: string) {
+  const [x, y, z] = id.split(',').map(Number)
+  return cellIndex(x, y, z)
+}
 
 // 扫描波前原点（网格坐标）与前置延迟：
 // 初始扫描从 (-1,-1,-1) 出发，按曼哈顿距离错峰，等价于沿 (1,1,1) 斜切波前扫过网格
@@ -101,8 +72,8 @@ const scanFirstDelay = ref(HERO_SCAN_FIRST_DELAY_MS)
 
 /**
  * 推入是「整条线一起走」：悬停方块沿推入方向若有相邻方块，相邻方块也要一起推，
- * 否则推入一个身位（--w = 50px）会压进邻居（网格步长 --t = 57px）产生重叠。
- * 从起点沿推入方向一直延伸到网格边缘，得到需要同步平移的格子集合；
+ * 否则推入一个身位（--w = 56px）会压进邻居（网格步长 --t = 64px）产生重叠。
+ * 从起点沿推入方向一直延伸到网格边缘，得到需要同步平移的格子集合（返回 cell 序号）；
  * 推入方向上没有相邻方块（起点已在边缘）时返回空数组，不推入。
  */
 function lineCells(cell: string, face: number) {
@@ -111,16 +82,16 @@ function lineCells(cell: string, face: number) {
   const inGrid = (value: number) => Math.abs(value) <= 1
   if (!inGrid(x + px) || !inGrid(y + py) || !inGrid(z + pz)) return []
 
-  const ids: string[] = []
+  const indices: number[] = []
   for (let k = 0; ; k += 1) {
     const cx = x + px * k
     const cy = y + py * k
     const cz = z + pz * k
     if (!inGrid(cx) || !inGrid(cy) || !inGrid(cz)) break
-    ids.push(`${cx},${cy},${cz}`)
+    indices.push(cellIndex(cx, cy, cz))
   }
 
-  return ids
+  return indices
 }
 
 // 最近悬停的「面」：指针仍在立方体范围内就一直保持，取最近一次命中
@@ -131,13 +102,6 @@ const activeKey = computed(() => (active.value ? `${active.value.cell}#${active.
 // 按压态：hover 命中方块后按下鼠标，已推入的线再多推半个身位，整块大立方体也朝推入方向轻推；
 // 松开、指针离开立方体范围或窗口失焦时撤销，按过渡平滑回到 hover 态 / 归位
 const pressed = ref(false)
-
-// 大立方体轻推方向：与当前悬停面的推入方向一致（立方体本地坐标系）
-const nudgeStyle = computed(() => {
-  if (!pressed.value || !active.value) return null
-  const [nx, ny, nz] = PUSH[active.value.face]
-  return { '--nx': String(nx), '--ny': String(ny), '--nz': String(nz) }
-})
 
 // 把当前悬停面同步给左侧 Hero 文案联动总线（HeroTopicInfo 消费）。
 // 所有清空路径（移出圆区、window pointermove 兜底、点击回位、跨断点、卸载）都只改 active，
@@ -151,85 +115,36 @@ watch(active, (value) => {
   // 立方体面不是 <a>，不会触发站内链接的悬停预取：悬停命中时就提前取回目标页面 chunk
   const topic = resolveHeroFaceTopic(key)
   if (topic && !topic.externalUrl) prefetchRoute(withBase(topic.path))
+  requestFrame()
 })
 
-const hoverCells = computed(() => new Set(active.value ? lineCells(active.value.cell, active.value.face) : []))
-
-const cellPush = computed(() => {
-  const map = new Map<string, [number, number, number]>()
-  if (active.value) {
-    const dir = PUSH[active.value.face]
-    for (const id of hoverCells.value) map.set(id, dir)
-  }
-  return map
+watch(pressed, () => {
+  requestFrame()
 })
-
-function pushStyleOf(cellId: string) {
-  const dir = cellPush.value.get(cellId)
-  if (!dir) return null
-  return { '--px': String(dir[0]), '--py': String(dir[1]), '--pz': String(dir[2]) }
-}
 
 const rootEl = ref<HTMLElement | null>(null)
-const tiltEl = ref<HTMLElement | null>(null)
-const spinEl = ref<HTMLElement | null>(null)
+const canvasEl = ref<HTMLCanvasElement | null>(null)
 const hitEl = ref<HTMLElement | null>(null)
-// 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再渲染 162 个面
+// 立方体不进入首屏 HTML：SSR 只输出同尺寸占位，hydration 后再挂载 canvas
 const ready = ref(false)
-// 初始扫描 / 点击后的重播扫描共用：类名存在期间扫描不可交互，格子按曼哈顿距离延迟依次挂
-// is-scan-lit（见 scheduleScanLights），初始扫描用 HERO_SCAN_CLEANUP_MS（所有点亮脉冲最晚约
-// 1.21s 结束，剩余时间留给背景传导兜底），点击重播按点击格算出的实际结束时刻移除类名并立即跳转
+// 初始扫描 / 点击后的重播扫描共用：类名存在期间扫描不可交互，波前按曼哈顿距离错峰点亮
+// （着色器按 elapsed - (firstDelay + 距离 × step) 计算脉冲），初始扫描用 HERO_SCAN_CLEANUP_MS
+// （所有点亮脉冲最晚约 1.21s 结束，剩余时间留给背景传导兜底），点击重播按点击格算出的实际结束
+// 时刻移除类名并立即跳转
 const scanning = ref(true)
 let scanTimer = 0
-// 扫描点亮按「格子」驱动：同一格的 6 个面共享同一延迟，JS 只在波前到达时给该格挂
-// is-scan-lit（脉冲结束后摘掉）。相比 162 个面带 0% 延迟的 CSS animation-fill-mode:both，
-// 不再从扫描开始就为全部面维护 162 个动画层，任意时刻只有波前附近的少量格子参与合成。
-const scanLitCells = ref(new Set<string>())
-let scanPulseTimers: number[] = []
-
-function clearScanLights() {
-  for (const timer of scanPulseTimers) window.clearTimeout(timer)
-  scanPulseTimers = []
-  scanLitCells.value.clear()
-}
-
-function scheduleScanLights() {
-  clearScanLights()
-  const [ox, oy, oz] = scanOrigin.value
-  const firstDelay = scanFirstDelay.value
-  const readIds = readCellIds.value
-  for (const cell of cells.value) {
-    const distance =
-      Math.abs(Number(cell.x) - ox) +
-      Math.abs(Number(cell.y) - oy) +
-      Math.abs(Number(cell.z) - oz)
-    const delay = firstDelay + distance * HERO_SCAN_STEP_MS
-    const keepLit = readIds.has(cell.id)
-    scanPulseTimers.push(
-      window.setTimeout(() => {
-        scanLitCells.value.add(cell.id)
-        // 已读方块保持点亮到扫描结束；未读方块 0.3s 脉冲结束即摘掉，卸载伪元素动画层
-        if (!keepLit) {
-          scanPulseTimers.push(
-            window.setTimeout(() => {
-              scanLitCells.value.delete(cell.id)
-            }, HERO_SCAN_PULSE_MS)
-          )
-        }
-      }, delay)
-    )
-  }
-}
+// 本次扫描开始时刻（performance.now 时间轴），着色器按它算波前进度
+let scanStartMs = 0
 
 // 启动（或重播）扫描动画；duration 为最后一格脉冲结束的时刻，after 在扫描结束、移除 is-scanning 后执行
 function startScan(duration = HERO_SCAN_CLEANUP_MS, after?: () => void) {
   if (scanTimer) window.clearTimeout(scanTimer)
   scanning.value = true
-  scheduleScanLights()
+  scanStartMs = performance.now()
+  requestFrame()
   scanTimer = window.setTimeout(() => {
     scanTimer = 0
     scanning.value = false
-    clearScanLights()
     after?.()
   }, duration)
 }
@@ -237,10 +152,24 @@ function startScan(duration = HERO_SCAN_CLEANUP_MS, after?: () => void) {
 // 已读专题对应的面（每个已读专题点亮一个代表面，容量 162，超限顶替最早点亮面）
 const { readRecords, loadReadTopics } = useReadTopics()
 const readFaceKeys = computed(() => assignReadTopicsToFaces(readRecords.value))
-// 含已读面的小方块：扫描阶段这些格保持 is-scan-lit 到扫描结束，由面级 is-read 常驻样式接管
-const readCellIds = computed(
-  () => new Set([...readFaceKeys.value].map((faceKey) => faceKey.split('#')[0]))
-)
+// 162 个面的已读标记（按面序号 = cellIndex * 6 + 面索引），渲染器按它做常驻高亮
+const readFlags = new Float32Array(162)
+
+function syncReadFlags() {
+  readFlags.fill(0)
+  for (const key of readFaceKeys.value) {
+    const [cell, faceText] = key.split('#')
+    const face = Number(faceText)
+    if (!Number.isFinite(face)) continue
+    readFlags[cellIndexFromId(cell) * 6 + face] = 1
+  }
+  renderer?.markDynamicDirty()
+  requestFrame()
+}
+
+watch(readFaceKeys, () => {
+  syncReadFlags()
+})
 
 // 自转与上下浮动整体由 JS 每帧推进角度（参考 Dribbble 悬浮立方体：绕体对角线匀速自转 + 正弦上下浮动）：
 // 1. 旋转轴取立方体的一条体对角线（局部 (1,1,1) 方向），并让这条对角线竖直对齐画布 Y 轴：
@@ -248,7 +177,7 @@ const readCellIds = computed(
 //    绕画布 Y 轴旋转（等价于绕体对角线自转），立方体的两个对角顶点始终落在竖直中线上；
 // 2. 参考视频节奏：原视频约 6s 转一圈，观感偏快后放慢到 6.8s 转一圈（约 52.9°/s）；上下浮动周期 1.5s、振幅约立方体边长的 6%；
 //    入场 0.9s 变速自转期间不悬浮（停在最低点），旋转减速回到常速后才开始上下浮动；
-// 3. 用单层 transform 驱动，所有小方块共用同一角度与浮动量，避免 CSS 动画 / WAAPI 调速的交接顿挫。
+// 3. 所有小方块共用同一角度与浮动量，避免 CSS 动画 / WAAPI 调速的交接顿挫。
 const SPIN_PERIOD_SEC = 6.8 // 常速：6.8s 一圈
 const BASE_SPIN_DEG_PER_SEC = 360 / SPIN_PERIOD_SEC
 // 入场节奏：第 0 帧即以峰值速度旋转并保持 0.4s，再用 0.5s 线性减速回到常速（总时长 0.9s）
@@ -256,14 +185,10 @@ const INTRO_SPIN_HOLD_MS = 400
 const INTRO_SPIN_DECEL_MS = 500
 const INTRO_SPIN_MS = INTRO_SPIN_HOLD_MS + INTRO_SPIN_DECEL_MS
 const INTRO_SPIN_PEAK_RATE = 6
-// 体对角线对齐画布 Y 轴的预处理角：rotateX(-atan(1/√2) ≈ -35.264°) rotateZ(45°) 把 (1,1,1) 映射到 (0,√3,0)
-const SPIN_DIAG_X_DEG = -35.26438968
-const SPIN_DIAG_Z_DEG = 45
 // 上下浮动：周期 1.5s、振幅 ±12px（相对整块立方体约 184px 边长约 6%）
 const FLOAT_PERIOD_MS = 1500
 const FLOAT_AMP_PX = 12
-let spinFrame = 0
-let spinRunning = false
+let spinActive = false
 let spinElapsed = 0
 let spinAngle = 0
 let spinLastNow = 0
@@ -277,43 +202,19 @@ function introSpinRate(elapsed: number) {
   return INTRO_SPIN_PEAK_RATE - (INTRO_SPIN_PEAK_RATE - 1) * u
 }
 
-function renderSpin() {
-  const el = spinEl.value
-  if (!el) return
-  // 入场自转（0.9s 变速段）结束后才开始上下悬浮；期间停在最低点，之后余弦从最低点起步
-  // 减弱动态时不做上下浮动，只渲染当前静态角度
-  const floatElapsed = Math.max(0, spinElapsed - INTRO_SPIN_MS)
-  floatY = reducedMotion ? 0 : FLOAT_AMP_PX * Math.cos((floatElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
-  // 最外层 rotateY 绕画布 Y 轴转；内层固定角把立方体的体对角线对齐到画布 Y 轴
-  el.style.transform = `translate3d(0, ${floatY.toFixed(2)}px, 0) rotateY(${spinAngle}deg) rotateX(${SPIN_DIAG_X_DEG}deg) rotateZ(${SPIN_DIAG_Z_DEG}deg)`
-}
-
 function startSpin() {
-  if (spinRunning || !spinEl.value || reducedMotion) return
-  spinRunning = true
+  if (spinActive || reducedMotion) return
+  spinActive = true
   if (!spinElapsed) spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
-  renderSpin()
   spinLastNow = performance.now()
-  const step = (now: number) => {
-    if (!spinRunning) return
-    const dt = Math.max(0, Math.min(50, now - spinLastNow))
-    spinLastNow = now
-    // 用区间中点的瞬时速率积分，帧率波动时角度推进仍保持平滑
-    spinAngle += (dt / 1000) * BASE_SPIN_DEG_PER_SEC * introSpinRate(spinElapsed + dt / 2)
-    spinElapsed += dt
-    renderSpin()
-    spinFrame = requestAnimationFrame(step)
-  }
-  spinFrame = requestAnimationFrame(step)
+  requestFrame()
 }
 
 function stopSpin() {
-  spinRunning = false
-  if (spinFrame) cancelAnimationFrame(spinFrame)
-  spinFrame = 0
+  spinActive = false
 }
 
-// 可见性 / 减弱动态 / 滚动 / 悬停暂停统一入口：只有真正需要时才跑自转 rAF
+// 可见性 / 减弱动态 / 滚动 / 悬停暂停统一入口：只有真正需要时才跑 rAF
 let isVisible = true
 let reducedMotion = false
 const motionMql =
@@ -325,6 +226,7 @@ function syncSpinState() {
     !reducedMotion && isVisible && !document.hidden && !isScrolling.value && !hoverPaused
   if (shouldSpin) startSpin()
   else stopSpin()
+  if (shouldSpin) requestFrame()
 }
 
 function onVisibilityChange() {
@@ -335,18 +237,14 @@ function onMotionChange() {
   reducedMotion = motionMql?.matches ?? false
   if (reducedMotion) {
     stopSpin()
-    if (tiltFrame) {
-      cancelAnimationFrame(tiltFrame)
-      tiltFrame = 0
-    }
     tiltX = 0
     tiltY = 0
     targetTiltX = 0
     targetTiltY = 0
-    applyTilt()
     spinElapsed = 0
     spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
-    renderSpin()
+    floatY = 0
+    renderScene(performance.now())
   } else {
     syncSpinState()
   }
@@ -362,6 +260,7 @@ let lastPointer: { x: number; y: number } | null = null
 let rootRect: DOMRect | null = null
 let canvasRect: DOMRect | null = null
 let cubeW = 56
+let cubeG = 8
 let cubeT = 64
 let cubeD = 560
 
@@ -379,8 +278,10 @@ function refreshMetrics() {
   const g = parseFloat(cs.getPropertyValue('--g'))
   const d = parseFloat(cs.perspective)
   cubeW = Number.isFinite(w) && w > 0 ? w : 56
-  cubeT = cubeW + (Number.isFinite(g) && g > 0 ? g : 8)
+  cubeG = Number.isFinite(g) && g > 0 ? g : 8
+  cubeT = cubeW + cubeG
   cubeD = Number.isFinite(d) && d > 0 ? d : cubeW * 10
+  syncRenderer()
 }
 
 function isInsideCanvas(x: number, y: number) {
@@ -402,26 +303,18 @@ function syncHoverPause(x: number, y: number) {
 watch(isScrolling, (scrolling) => {
   if (scrolling) {
     stopSpin()
-    if (tiltFrame) {
-      cancelAnimationFrame(tiltFrame)
-      tiltFrame = 0
-    }
     return
   }
   refreshMetrics()
   if (lastPointer) syncHoverPause(lastPointer.x, lastPointer.y)
   syncSpinState()
-  if (
-    !reducedMotion &&
-    (Math.abs(targetTiltX - tiltX) > 0.01 || Math.abs(targetTiltY - tiltY) > 0.01)
-  ) {
-    startTiltLoop()
-  }
+  requestFrame()
 })
 
 // 扫描结束瞬间指针可能已经停在画布内（静止指针不会产生新的 pointermove），补一次判定
 watch(scanning, (value) => {
   if (!value && lastPointer) syncHoverPause(lastPointer.x, lastPointer.y)
+  requestFrame()
 })
 
 // 初始自转角（秒，按 360° / SPIN_PERIOD_SEC 换算）。在一整圈内随机取一个角度，保证默认就能看到立体棱角，
@@ -451,12 +344,12 @@ function isInsideCube(event: PointerEvent) {
 }
 
 /**
- * 数学拾取：不再渲染 162 个透明命中面，而是把指针反投影到立方体本地坐标系，
+ * 数学拾取：渲染视觉不再提供可命中的 DOM 面，把指针反投影到立方体本地坐标系，
  * 与 27 个轴对齐小立方体做射线求交，取最近命中盒子的入射面。
  *
  * 关键：拾取用的是「未推入」的基准网格（与旧命中层几何一致），所以推入动画移动视觉面
  * 不会让指针下的命中面滑走，从结构上避免 hover 反馈环与抖动。
- * 矩阵链与 CSS 完全对应：tilt（origin 右下角）→ intro（origin 50% 50% -w/2）→ nudge 平移
+ * 矩阵链与渲染器 / 原 CSS 完全对应：tilt（origin 右下角）→ intro（origin 50% 50% -w/2）→ nudge 平移
  * → 网格中心对齐平移 (w/2, w/2, -w/2)。
  */
 function pickAt(clientX: number, clientY: number): { cell: string; face: number } | null {
@@ -578,37 +471,22 @@ let tiltX = 0
 let tiltY = 0
 let targetTiltX = 0
 let targetTiltY = 0
-let tiltFrame = 0
 
-// 直接写 .hero-cube__tilt 的 transform，不再改根节点 CSS 变量：
-// 自定义属性会继承，写根节点会让整棵 324 节点子树样式失效
-function applyTilt() {
-  const el = tiltEl.value
-  if (el) el.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`
-}
-
-function tiltTick() {
-  if (isScrolling.value) {
-    tiltFrame = 0
-    return
+// 每帧推进倾斜角（由统一帧循环调用）；返回 true 表示仍在逼近目标，需要继续出帧
+function updateTilt() {
+  if (isScrolling.value || reducedMotion) return false
+  const dx = targetTiltX - tiltX
+  const dy = targetTiltY - tiltY
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
+    if (tiltX !== targetTiltX || tiltY !== targetTiltY) {
+      tiltX = targetTiltX
+      tiltY = targetTiltY
+    }
+    return false
   }
-  tiltX += (targetTiltX - tiltX) * TILT_EASE
-  tiltY += (targetTiltY - tiltY) * TILT_EASE
-  const done = Math.abs(targetTiltX - tiltX) < 0.01 && Math.abs(targetTiltY - tiltY) < 0.01
-  if (done) {
-    tiltX = targetTiltX
-    tiltY = targetTiltY
-  }
-  applyTilt()
-  if (done) {
-    tiltFrame = 0
-    return
-  }
-  tiltFrame = requestAnimationFrame(tiltTick)
-}
-
-function startTiltLoop() {
-  if (!tiltFrame) tiltFrame = requestAnimationFrame(tiltTick)
+  tiltX += dx * TILT_EASE
+  tiltY += dy * TILT_EASE
+  return true
 }
 
 // 指针相对立方体中心的位置 → 目标倾斜角。
@@ -630,14 +508,14 @@ function trackTilt(event: PointerEvent) {
   // 指针在右 → 右侧面朝观察者转出；指针在下 → 底面朝观察者转出
   targetTiltY = -nx * TILT_MAX
   targetTiltX = ny * TILT_MAX
-  startTiltLoop()
+  requestFrame()
 }
 
 // 指针离开视口时回正
 function resetTilt() {
   targetTiltX = 0
   targetTiltY = 0
-  if (!reducedMotion) startTiltLoop()
+  if (!reducedMotion) requestFrame()
 }
 
 function playDing() {
@@ -684,11 +562,13 @@ function onPointerDown(event: PointerEvent) {
   if (scanning.value || !desktopMql?.matches) return
   if (!active.value) return
   pressed.value = true
+  requestFrame()
 }
 
 // 松开 / 取消按压：大小方块开始回弹归位（点击的扫描与跳转仍由 click 处理）
 function releasePress() {
   pressed.value = false
+  requestFrame()
 }
 
 // 用 pointermove 而非 mouseover：自转与推入会让面片从静止指针下滑过，mouseover 会连环触发推入
@@ -789,6 +669,288 @@ function onCubeClick(event: MouseEvent) {
   })
 }
 
+// ---------- 渲染驱动：单个 rAF 帧循环 ----------
+// 自转、磁吸倾斜、推入 / 回弹 / 高亮过渡都在同一帧循环里推进并提交一帧绘制；
+// 稳态（无交互）只有自转一帧一次 rAF；离屏 / 标签页隐藏 / 滚动 / 悬停画布内时不自转也不出帧。
+const TRANSITION_MS = 300
+const PUSH_FWD_EASE = 1
+const PUSH_BACK_EASE = 0
+
+// 复刻 CSS cubic-bezier：ease = (0.25, 0.1, 0.25, 1)，回弹 = (0.34, 1.56, 0.64, 1)（y>1 产生过冲）
+function makeBezier(x1: number, y1: number, x2: number, y2: number) {
+  const bezier = (t: number, a: number, b: number) => {
+    const mt = 1 - t
+    return 3 * mt * mt * t * a + 3 * mt * t * t * b + t * t * t
+  }
+  const samples = new Float32Array(33)
+  for (let i = 0; i <= 32; i += 1) {
+    const x = i / 32
+    let lo = 0
+    let hi = 1
+    let t = x
+    for (let k = 0; k < 20; k += 1) {
+      t = (lo + hi) / 2
+      if (bezier(t, x1, x2) < x) lo = t
+      else hi = t
+    }
+    samples[i] = bezier(t, y1, y2)
+  }
+  return (x: number) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    const p = x * 32
+    const i = Math.floor(p)
+    return samples[i] + (samples[i + 1] - samples[i]) * (p - i)
+  }
+}
+const EASE_FORWARD = makeBezier(0.25, 0.1, 0.25, 1)
+const EASE_BACK = makeBezier(0.34, 1.56, 0.64, 1)
+
+// 推入：每格独立记录起止量 / 方向 / 起始时刻，悬停线切换时旧线回弹与新线推入可同时进行
+const pushVec = new Float32Array(CELL_COUNT * 3)
+const pushDir = new Float32Array(CELL_COUNT * 3)
+const pushAmt = new Float32Array(CELL_COUNT)
+const pushFrom = new Float32Array(CELL_COUNT)
+const pushTo = new Float32Array(CELL_COUNT)
+const pushFace = new Int8Array(CELL_COUNT).fill(-1)
+const pushStart = new Float64Array(CELL_COUNT)
+const pushEase = new Uint8Array(CELL_COUNT)
+const pushTarget = new Float32Array(CELL_COUNT)
+const pushTargetFace = new Int8Array(CELL_COUNT)
+
+// 悬停高亮：整格 0→1 过渡
+const hotAmt = new Float32Array(CELL_COUNT)
+const hotFrom = new Float32Array(CELL_COUNT)
+const hotTo = new Float32Array(CELL_COUNT)
+const hotStart = new Float64Array(CELL_COUNT)
+
+// 整块轻推（按下 0.25w）
+const nudgeCur = new Float32Array(3)
+const nudgeFrom = new Float32Array(3)
+const nudgeTo = new Float32Array(3)
+let nudgeStart = 0
+let nudgeEase = PUSH_BACK_EASE
+
+let renderer: HeroCubeRenderer | null = null
+let rendererMetricsKey = ''
+let frameHandle = 0
+let cubeActive = false
+
+const frameState: CubeFrameState = {
+  spinAngle: 0,
+  floatY: 0,
+  tiltX: 0,
+  tiltY: 0,
+  nudge: nudgeCur,
+  pushVec,
+  hot: hotAmt,
+  read: readFlags,
+  scanning: false,
+  scanElapsed: 0,
+  scanOrigin: [0, 0, 0],
+  scanFirstDelay: 0,
+  scanStepMs: HERO_SCAN_STEP_MS,
+  scanPulseMs: HERO_SCAN_PULSE_MS
+}
+
+function requestFrame() {
+  if (!cubeActive || frameHandle) return
+  frameHandle = requestAnimationFrame(frame)
+}
+
+function frame(now: number) {
+  frameHandle = 0
+  // 滚动期间不出帧（滚动静默后由 watch(isScrolling) 重新请求）
+  if (!cubeActive || isScrolling.value) return
+  if (spinActive) {
+    const dt = Math.max(0, Math.min(50, now - spinLastNow))
+    spinLastNow = now
+    // 用区间中点的瞬时速率积分，帧率波动时角度推进仍保持平滑
+    spinAngle += (dt / 1000) * BASE_SPIN_DEG_PER_SEC * introSpinRate(spinElapsed + dt / 2)
+    spinElapsed += dt
+  }
+  // 入场自转（0.9s 变速段）结束后才开始上下悬浮；期间停在最低点，之后余弦从最低点起步
+  // 减弱动态时不做上下浮动，只渲染当前静态角度
+  const floatElapsed = Math.max(0, spinElapsed - INTRO_SPIN_MS)
+  floatY = reducedMotion
+    ? 0
+    : FLOAT_AMP_PX * Math.cos((floatElapsed / FLOAT_PERIOD_MS) * Math.PI * 2)
+
+  const tiltMoving = updateTilt()
+  const interacting = updateInteraction(now)
+  renderScene(now)
+
+  if (
+    spinActive ||
+    tiltMoving ||
+    interacting ||
+    (!reducedMotion && scanning.value && isVisible && !document.hidden)
+  ) {
+    frameHandle = requestAnimationFrame(frame)
+  }
+}
+
+// 推进推入 / 回弹 / 高亮 / 轻推的过渡；返回是否仍有过渡在跑
+function updateInteraction(now: number): boolean {
+  const current = active.value
+  const activeCell = current ? cellIndexFromId(current.cell) : -1
+  const pressedNow = pressed.value && !!current
+
+  // 推入目标：悬停线整条推 1 个身位，按压再推 0.5 个身位；已贴边（lineCells 为空）时只高亮不推
+  pushTarget.fill(0)
+  pushTargetFace.fill(-1)
+  if (current) {
+    const amount = pressedNow ? 1.5 : 1
+    for (const ci of lineCells(current.cell, current.face)) {
+      pushTarget[ci] = amount
+      pushTargetFace[ci] = current.face
+    }
+  }
+  for (let ci = 0; ci < CELL_COUNT; ci += 1) {
+    const target = pushTarget[ci]
+    const face = pushTargetFace[ci]
+    if (target !== pushTo[ci] || (target > 0 && face !== pushFace[ci])) {
+      pushFrom[ci] = pushAmt[ci]
+      pushTo[ci] = target
+      pushFace[ci] = face
+      pushStart[ci] = now
+      pushEase[ci] = target > 0 ? PUSH_FWD_EASE : PUSH_BACK_EASE
+      if (target > 0) {
+        const dir = PUSH[face]
+        pushDir[ci * 3] = dir[0]
+        pushDir[ci * 3 + 1] = dir[1]
+        pushDir[ci * 3 + 2] = dir[2]
+      }
+    }
+  }
+
+  let animating = false
+  let dynamicChanged = false
+  for (let ci = 0; ci < CELL_COUNT; ci += 1) {
+    const from = pushFrom[ci]
+    const to = pushTo[ci]
+    let amount = to
+    if (from !== to) {
+      const u = (now - pushStart[ci]) / TRANSITION_MS
+      if (u < 1) {
+        animating = true
+        const ease = pushEase[ci] === PUSH_FWD_EASE ? EASE_FORWARD : EASE_BACK
+        amount = from + (to - from) * ease(Math.max(0, u))
+      }
+    }
+    if (amount !== pushAmt[ci]) {
+      pushAmt[ci] = amount
+      dynamicChanged = true
+    }
+    const px = pushDir[ci * 3] * amount * cubeW
+    const py = pushDir[ci * 3 + 1] * amount * cubeW
+    const pz = pushDir[ci * 3 + 2] * amount * cubeW
+    if (pushVec[ci * 3] !== px || pushVec[ci * 3 + 1] !== py || pushVec[ci * 3 + 2] !== pz) {
+      pushVec[ci * 3] = px
+      pushVec[ci * 3 + 1] = py
+      pushVec[ci * 3 + 2] = pz
+      dynamicChanged = true
+    }
+  }
+
+  // 悬停高亮：整格 6 面 0→1（对应旧 .is-hot 的 0.3s ease 颜色过渡）
+  for (let ci = 0; ci < CELL_COUNT; ci += 1) {
+    const target = ci === activeCell ? 1 : 0
+    if (target !== hotTo[ci]) {
+      hotFrom[ci] = hotAmt[ci]
+      hotTo[ci] = target
+      hotStart[ci] = now
+    }
+    const from = hotFrom[ci]
+    const to = hotTo[ci]
+    let value = to
+    if (from !== to) {
+      const u = (now - hotStart[ci]) / TRANSITION_MS
+      if (u < 1) {
+        animating = true
+        value = from + (to - from) * EASE_FORWARD(Math.max(0, u))
+      }
+    }
+    if (value !== hotAmt[ci]) {
+      hotAmt[ci] = value
+      dynamicChanged = true
+    }
+  }
+
+  // 整块轻推：按下时沿推入方向 0.25w，松开回弹归位
+  const dir = current && pressedNow ? PUSH[current.face] : null
+  const ntx = dir ? dir[0] * cubeW * 0.25 : 0
+  const nty = dir ? dir[1] * cubeW * 0.25 : 0
+  const ntz = dir ? dir[2] * cubeW * 0.25 : 0
+  if (ntx !== nudgeTo[0] || nty !== nudgeTo[1] || ntz !== nudgeTo[2]) {
+    nudgeFrom[0] = nudgeCur[0]
+    nudgeFrom[1] = nudgeCur[1]
+    nudgeFrom[2] = nudgeCur[2]
+    nudgeTo[0] = ntx
+    nudgeTo[1] = nty
+    nudgeTo[2] = ntz
+    nudgeStart = now
+    nudgeEase = pressedNow ? PUSH_FWD_EASE : PUSH_BACK_EASE
+  }
+  for (let k = 0; k < 3; k += 1) {
+    const from = nudgeFrom[k]
+    const to = nudgeTo[k]
+    let value = to
+    if (from !== to) {
+      const u = (now - nudgeStart) / TRANSITION_MS
+      if (u < 1) {
+        animating = true
+        const ease = nudgeEase === PUSH_FWD_EASE ? EASE_FORWARD : EASE_BACK
+        value = from + (to - from) * ease(Math.max(0, u))
+      }
+    }
+    nudgeCur[k] = value
+  }
+
+  if (dynamicChanged) renderer?.markDynamicDirty()
+  return animating
+}
+
+function renderScene(now: number) {
+  const r = renderer
+  if (!r) return
+  frameState.spinAngle = spinAngle
+  frameState.floatY = floatY
+  frameState.tiltX = tiltX
+  frameState.tiltY = tiltY
+  frameState.scanning = scanning.value
+  frameState.scanElapsed = scanning.value ? now - scanStartMs : -1
+  frameState.scanOrigin = scanOrigin.value
+  frameState.scanFirstDelay = scanFirstDelay.value
+  r.draw(frameState)
+}
+
+function syncRenderer() {
+  const r = renderer
+  const el = rootEl.value
+  if (!r || !el) return
+  if (!r.setup()) return
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const key = `${cubeW}|${cubeG}|${cubeD}|${dpr}`
+  if (key === rendererMetricsKey) return
+  rendererMetricsKey = key
+  r.configure({ w: cubeW, g: cubeG, d: cubeD, dpr }, readCubePalette(el))
+  requestFrame()
+}
+
+function setupRenderer() {
+  const canvas = canvasEl.value
+  const el = rootEl.value
+  if (!canvas || !el) return
+  if (!renderer) {
+    renderer = new HeroCubeRenderer(canvas)
+    renderer.onContextRestored = () => {
+      requestFrame()
+    }
+  }
+  syncRenderer()
+}
+
 let cancelIdleStart: (() => void) | null = null
 let resizeRaf = 0
 
@@ -801,7 +963,9 @@ function onResize() {
 }
 
 function initCube() {
+  cubeActive = true
   loadReadTopics()
+  syncReadFlags()
   ready.value = true
   spinOffset.value = randomSpinOffset()
   // 启动扫描并登记传导时刻：波前到达底部顶点时由背景小方块接力作色
@@ -823,25 +987,26 @@ function initCube() {
   motionMql?.addEventListener?.('change', onMotionChange)
   void nextTick(() => {
     refreshMetrics()
+    setupRenderer()
     if (rootEl.value && 'IntersectionObserver' in window) {
-      // 离屏（滚到第二屏）即停自转 rAF，避免不可见时仍每帧写 3D transform
+      // 离屏（滚到第二屏）即停自转 rAF，避免不可见时仍每帧绘制
       intersectionObserver = new IntersectionObserver((entries) => {
         isVisible = entries.some((entry) => entry.isIntersecting)
         syncSpinState()
       })
       intersectionObserver.observe(rootEl.value)
     }
-    if (reducedMotion) {
-      spinElapsed = 0
-      spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
-      renderSpin()
-    }
+    spinElapsed = 0
+    spinAngle = spinOffset.value * BASE_SPIN_DEG_PER_SEC
+    floatY = reducedMotion ? 0 : FLOAT_AMP_PX
+    renderScene(performance.now())
     syncSpinState()
+    requestFrame()
   })
 }
 
 onMounted(() => {
-  // 162 个面片的 3D DOM 挂载与扫描启动推迟到 hydration 后的空闲时段，
+  // 挂载与扫描启动推迟到 hydration 后的空闲时段，
   // 期间 SSR 占位进度条继续展示；避免和主标题 / tagline 的首屏绘制挤在同一帧
   cancelIdleStart = scheduleIdleTask(() => {
     cancelIdleStart = null
@@ -850,13 +1015,15 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cubeActive = false
   if (cancelIdleStart) {
     cancelIdleStart()
     cancelIdleStart = null
   }
+  if (frameHandle) cancelAnimationFrame(frameHandle)
+  frameHandle = 0
   if (scanTimer) window.clearTimeout(scanTimer)
   scanTimer = 0
-  clearScanLights()
   clearHeroScanHandoff()
   stopSpin()
   intersectionObserver?.disconnect()
@@ -875,8 +1042,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', unlockAudio)
   desktopMql?.removeEventListener('change', onDesktopQueryChange)
   desktopMql = null
-  if (tiltFrame) cancelAnimationFrame(tiltFrame)
-  tiltFrame = 0
+  renderer?.dispose()
+  renderer = null
+  rendererMetricsKey = ''
   // 清空悬停面并显式清空总线，保证跨页面后总线上无残留
   active.value = null
   clearHeroPreview()
@@ -898,45 +1066,8 @@ onBeforeUnmount(() => {
     @pointerleave="onPointerLeave"
     @click="onCubeClick"
   >
-    <div ref="tiltEl" class="hero-cube__tilt">
-      <div ref="spinEl" class="hero-cube__intro">
-        <!-- 整体轻推层：按下小方块时整块大立方体朝推入方向轻推；独立于 intro 才能用 CSS 过渡，
-             不与应用每帧写入的 intro transform 互相覆盖 -->
-        <div class="hero-cube__nudge" :class="{ 'is-nudged': pressed }" :style="nudgeStyle">
-          <div
-            v-for="cell in cells"
-            :key="cell.id"
-            class="hero-cube__cell"
-            :class="{ 'is-scan-lit': scanLitCells.has(cell.id) }"
-            aria-hidden="true"
-            :style="{
-              '--x': cell.x,
-              '--y': cell.y,
-              '--z': cell.z
-            }"
-          >
-            <div
-              class="hero-cube__push"
-              :class="{ 'is-pushed': cellPush.has(cell.id) }"
-              :style="pushStyleOf(cell.id)"
-            >
-              <div
-                v-for="face in cell.faces"
-                :key="`visual-${face.key}`"
-                class="hero-cube__cube hero-cube__cube--visual"
-                :class="[
-                  `hero-cube__cube--${face.orient}`,
-                  { 'is-hot': active?.cell === cell.id, 'is-read': readFaceKeys.has(face.key) }
-                ]"
-                :style="face.style"
-                :data-key="face.key"
-                aria-hidden="true"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- 视觉全部画在单张 canvas 上（pointer-events: none），不再渲染 162 个 3D DOM 面 -->
+    <canvas ref="canvasEl" class="hero-cube__canvas" aria-hidden="true" />
     <!-- 命中区：只负责接指针事件，具体命中哪个面由 JS 对基准网格做数学拾取（不再渲染 162 个透明命中面） -->
     <div ref="hitEl" class="hero-cube__hit" aria-hidden="true" />
   </div>
@@ -944,3 +1075,15 @@ onBeforeUnmount(() => {
     <span class="hero-cube-placeholder__track"></span>
   </div>
 </template>
+
+<style scoped>
+/* 画布以根节点中心（= 透视原点）为中心铺开，尺寸由渲染器按 --w 写入内联样式（覆盖全部投影 + 柔光） */
+.hero-cube__canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: block;
+  pointer-events: none;
+}
+</style>
