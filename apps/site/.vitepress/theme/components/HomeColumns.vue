@@ -202,7 +202,9 @@ onBeforeUnmount(() => {
       </li>
     </ul>
   </div>
-  <div v-else ref="placeholderEl" class="home-columns-placeholder" aria-hidden="true"></div>
+  <!-- 占位与 .home-columns 用相同 margin-top: 60px（全断点一致）：外层 wrapper 无边框/内边距，
+       两者都会与父级发生 margin collapse，挂载前后 wrapper 顶部位置一致，避免 CLS；高度仍由 CSS 保持 1px 供 IO 命中 -->
+  <div v-else ref="placeholderEl" class="home-columns-placeholder" style="margin-top: 60px" aria-hidden="true"></div>
   <!-- 第二屏底部通栏 FEAT 字标（贴近视口才加载图片与畸变模块，不影响首屏） -->
   <FeatWordmark v-if="mounted" />
 </template>
