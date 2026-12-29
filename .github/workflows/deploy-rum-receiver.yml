@@ -31,6 +31,20 @@ jobs:
         with:
           node-version: 24
 
+      - name: Inspect Cloudflare token access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          api="https://api.cloudflare.com/client/v4"
+          echo "== token verify =="
+          curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/user/tokens/verify" | jq -c '{success, errors, status: .result.status}'
+          echo "== workers.dev subdomain =="
+          curl -sS -w "\nhttp=%{http_code}\n" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | head -c 600; echo
+          echo "== kv namespaces =="
+          curl -sS -w "\nhttp=%{http_code}\n" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces?per_page=5" | head -c 600; echo
+
       - name: Ensure workers.dev subdomain
         id: subdomain
         env:
@@ -39,23 +53,23 @@ jobs:
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
-          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/workers/subdomain" | jq -r '.result.subdomain // empty')
+          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/workers/subdomain" | jq -r '.result.subdomain // empty' 2>/dev/null || true)
           if [ -z "$sub" ]; then
             for cand in front2full ll0410-front2full front2full-rum; do
               resp=$(curl -sS -X PUT -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
                 -d "{\"subdomain\":\"${cand}\"}" "${api}/workers/subdomain")
-              if [ "$(echo "$resp" | jq -r '.success // false')" = "true" ]; then
+              if [ "$(echo "$resp" | jq -r '.success // false' 2>/dev/null)" = "true" ]; then
                 sub=$(echo "$resp" | jq -r '.result.subdomain // empty')
                 [ -n "$sub" ] && break
               fi
             done
           fi
-          if [ -z "$sub" ]; then
-            echo "::error::无法获取或注册 workers.dev 子域名，请检查 CLOUDFLARE_API_TOKEN 权限"
-            exit 1
-          fi
           echo "subdomain=${sub}" >> "$GITHUB_OUTPUT"
-          echo "workers.dev subdomain: ${sub}"
+          if [ -z "$sub" ]; then
+            echo "::warning::未能获取 workers.dev 子域名（API Token 可能缺少 Workers Scripts 权限），将尝试直接部署并从 wrangler 输出读取地址"
+          else
+            echo "workers.dev subdomain: ${sub}"
+          fi
 
       - name: Ensure KV namespace
         id: kv
@@ -65,36 +79,48 @@ jobs:
         run: |
           set -euo pipefail
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces"
-          id=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}?per_page=100" | jq -r '.result[] | select(.title=="front2full-rum") | .id' | head -n1)
+          list=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}?per_page=100")
+          id=$(echo "$list" | jq -r '.result[]? | select(.title=="front2full-rum") | .id' 2>/dev/null | head -n1 || true)
           if [ -z "$id" ]; then
-            id=$(curl -fsS -X POST -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
-              -d '{"title":"front2full-rum"}' "${api}" | jq -r '.result.id // empty')
-          fi
-          if [ -z "$id" ]; then
-            echo "::error::无法创建 KV namespace，请检查 API Token 是否包含 Workers KV Storage 权限"
-            exit 1
+            created=$(curl -sS -X POST -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" \
+              -d '{"title":"front2full-rum"}' "${api}")
+            id=$(echo "$created" | jq -r '.result.id // empty' 2>/dev/null || true)
+            if [ -z "$id" ]; then
+              echo "::warning::无法创建 KV namespace（响应: $(echo "$created" | head -c 300)），将不绑定 RUM_KV 继续尝试部署"
+            fi
           fi
           echo "id=${id}" >> "$GITHUB_OUTPUT"
-          echo "KV namespace id: ${id}"
+          echo "KV namespace id: ${id:-<none>}"
 
       - name: Generate wrangler config
         run: |
-          cat > workers/rum/wrangler.ci.toml <<'EOF'
-          name = "front2full-rum"
-          main = "src/index.js"
-          compatibility_date = "2026-12-29"
-          workers_dev = true
-          [[kv_namespaces]]
-          binding = "RUM_KV"
-          id = "__KV_ID__"
-          EOF
-          sed -i "s/__KV_ID__/${{ steps.kv.outputs.id }}/" workers/rum/wrangler.ci.toml
+          set -euo pipefail
+          {
+            echo 'name = "front2full-rum"'
+            echo 'main = "src/index.js"'
+            echo 'compatibility_date = "2026-12-29"'
+            echo 'workers_dev = true'
+            if [ -n "${{ steps.kv.outputs.id }}" ]; then
+              echo '[[kv_namespaces]]'
+              echo 'binding = "RUM_KV"'
+              echo "id = \"${{ steps.kv.outputs.id }}\""
+            fi
+          } > workers/rum/wrangler.ci.toml
+          cat workers/rum/wrangler.ci.toml
 
       - name: Deploy worker
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx -y wrangler@4 deploy --config workers/rum/wrangler.ci.toml
+        run: |
+          set -euo pipefail
+          npx -y wrangler@4 deploy --config workers/rum/wrangler.ci.toml | tee /tmp/wrangler-deploy.log
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' /tmp/wrangler-deploy.log | head -n1 || true)
+          if [ -n "$url" ]; then
+            echo "url=${url}" >> "$GITHUB_OUTPUT"
+            echo "RUM receiver URL: ${url}/rum"
+          fi
 
       - name: Set stats token
         env:
@@ -110,8 +136,11 @@ jobs:
           printf '%s' "$RUM_ADMIN_TOKEN" | npx -y wrangler@4 secret put RUM_TOKEN --config workers/rum/wrangler.ci.toml
 
       - name: Smoke check
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+          SUBDOMAIN: ${{ steps.subdomain.outputs.subdomain }}
         run: |
           set -euo pipefail
-          url="https://front2full-rum.${{ steps.subdomain.outputs.subdomain }}.workers.dev"
+          url="${DEPLOY_URL:-https://front2full-rum.${SUBDOMAIN}.workers.dev}"
           echo "RUM receiver URL: ${url}/rum"
           curl -fsS "${url}/healthz"; echo
