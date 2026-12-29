@@ -31,20 +31,6 @@ jobs:
         with:
           node-version: 24
 
-      - name: Inspect Cloudflare token access
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -uo pipefail
-          api="https://api.cloudflare.com/client/v4"
-          echo "== token verify =="
-          curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/user/tokens/verify" | jq -c '{success, errors, status: .result.status}'
-          echo "== workers.dev subdomain =="
-          curl -sS -w "\nhttp=%{http_code}\n" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | head -c 600; echo
-          echo "== kv namespaces =="
-          curl -sS -w "\nhttp=%{http_code}\n" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "${api}/accounts/${CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces?per_page=5" | head -c 600; echo
-
       - name: Ensure workers.dev subdomain
         id: subdomain
         env:
@@ -143,4 +129,14 @@ jobs:
           set -euo pipefail
           url="${DEPLOY_URL:-https://front2full-rum.${SUBDOMAIN}.workers.dev}"
           echo "RUM receiver URL: ${url}/rum"
-          curl -fsS "${url}/healthz"; echo
+          # 首次注册 workers.dev 子域名后证书/路由可能需 1–3 分钟生效，这里重试最多 3 分钟
+          for i in $(seq 1 36); do
+            if curl -fsS --max-time 10 "${url}/healthz"; then
+              echo
+              exit 0
+            fi
+            echo "健康检查尚未通过（第 ${i} 次），5 秒后重试…"
+            sleep 5
+          done
+          echo "::error::RUM 接收端健康检查失败：${url}/healthz"
+          exit 1
