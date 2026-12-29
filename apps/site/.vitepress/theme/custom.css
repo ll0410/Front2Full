@@ -1655,7 +1655,9 @@ html.nav-revealed #app .VPNavBar.home {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* 不能用 justify-content:center：第二屏列表是滚动时懒挂载的，挂载前只有 1px 占位会被垂直居中，
+     挂载后内容溢出退化为顶对齐，起点瞬间上跳 300+px 造成 CLS 0.16；固定从顶部起排保证挂载前后位置一致 */
+  justify-content: flex-start;
   box-sizing: border-box;
   min-height: 100vh;
   min-height: 100svh;
