@@ -1585,7 +1585,8 @@ html.nav-revealed #app .VPNavBar.home {
   height: 100vh;
   height: 100svh;
   padding-top: calc(var(--vp-nav-height) + 16px);
-  padding-bottom: clamp(16px, 4vh, 40px);
+  /* 底部留白让「文案 + 立方体 + 数据条」整体居中并略偏上，立方体与文案相对原底部贴条位置上移 */
+  padding-bottom: clamp(56px, 10vh, 104px);
   /* 音柱脉冲环放大 / 立方体倾斜等视觉溢出不得撑出横向滚动；clip 不创建滚动容器 */
   overflow-x: clip;
 }
@@ -1599,14 +1600,15 @@ html.nav-revealed #app .VPNavBar.home {
   width: 100%;
 }
 
+/* .main 不生成盒子（display:contents），其子项直接参与 .container 的纵向 flex：
+   hero-info（order 1）→ 立方体 .image（order 2）→ 数据条 .home-stats（order 3），
+   这样数据条在文档流内紧跟立方体底部，并随整组内容一起垂直居中，不遮挡指针 */
 #VPContent .VPHome .VPHero .main {
-  position: static;
-  /* VitePress 给 .main 设了 z-index:10（flex item 即生效），不置 auto 会把整屏文字
-     压在 .image（z-index:3）之上，立方体就盖不住 DEV MANUAL 了 */
-  z-index: auto;
-  flex: 0 1 auto;
-  align-self: center;
-  width: 100%;
+  display: contents;
+}
+
+#VPContent .VPHome .VPHero .main > .hero-info-stack {
+  order: 1;
   max-width: 100%;
   text-align: center;
 }
@@ -2477,6 +2479,113 @@ html.nav-revealed #app .VPNavBar.home {
 /* 第二屏未挂载时的滚动锚点：至少 1px 高度让 IntersectionObserver 可靠触发 */
 .home-columns-placeholder {
   min-height: 1px;
+}
+
+/* ---------- 首页第一屏底部数据条（参考指标卡片：四列数据 + 细分隔线） ----------
+   挂在 home-hero-info-after 插槽；.main 为 display:contents，数据条以 order:3 参与
+   .container 纵向 flex，处于立方体下方并随整组内容居中（不再绝对定位贴视口底部）。
+   无边框、无内部分割线，半透明深色底 + backdrop-filter 毛玻璃。
+   四列在窄屏也保持一行不折行；pointer-events:none 避免遮挡鼠标指针与立方体 hover。 */
+.home-stats {
+  position: relative;
+  top: 20px;
+  z-index: 30;
+  order: 3;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  width: min(540px, calc(100% - 48px));
+  height: clamp(64px, 9vh, 88px);
+  margin: clamp(14px, 2.4vh, 24px) 0 0;
+  border: 0;
+  background: rgba(16, 18, 22, 0.06);
+  -webkit-backdrop-filter: blur(4px) saturate(140%);
+  backdrop-filter: blur(4px) saturate(140%);
+  /* 纯展示信息：不拦截鼠标指针与立方体拾取 */
+  pointer-events: none;
+  user-select: none;
+}
+
+.home-stats__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  background: transparent;
+  text-align: center;
+}
+
+.home-stats__value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--vp-font-family-base);
+  font-size: clamp(16px, 3.8vw, 28px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+/* 数据条数字滚动结构：1ch × 1em 窗口 + 竖排 0..9（末尾补位 0）数字带，
+   静止位置由内联 --d 经 calc 锁定，滚动由 utils/digitRoll.ts 的 WAAPI 驱动 */
+.home-stats__value .f2f-digit {
+  flex: none;
+  display: inline-block;
+  width: 1ch;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+}
+
+.home-stats__value .f2f-digit__strip {
+  display: block;
+  transform: translateY(calc(var(--d, 0) * -1em));
+  will-change: transform;
+}
+
+.home-stats__value .f2f-digit__strip > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+}
+
+.home-stats__label {
+  font-family: var(--vp-font-family-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  overflow: hidden;
+  max-width: 100%;
+  /* 末字后同样带字距，向左补偿保证视觉居中 */
+  text-indent: 0.14em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vp-c-text-3);
+}
+
+@media (max-width: 640px) {
+  .home-stats {
+    width: calc(100% - 32px);
+  }
+
+  .home-stats__item {
+    gap: 3px;
+    padding: 0 4px;
+  }
+
+  .home-stats__label {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+    text-indent: 0.08em;
+  }
 }
 
 /* ---------- 首页第二屏底部：FEAT 字标 + 网格畸变动效（复刻 trae.ai 页脚） ----------

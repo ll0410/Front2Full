@@ -22,6 +22,7 @@ const HeroBackground = defineAsyncComponent(() => import('./components/HeroBackg
 const HeroCube = defineAsyncComponent(() => import('./components/HeroCube.vue'))
 const HeroTopicInfo = defineAsyncComponent(() => import('./components/HeroTopicInfo.vue'))
 const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrollHint.vue'))
+const HomeStats = defineAsyncComponent(() => import('./components/HomeStats.vue'))
 const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
 const SitePerfPanel = defineAsyncComponent(() => import('./components/SitePerfPanel.vue'))
 const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
@@ -106,8 +107,8 @@ export default {
       'home-hero-before': () => h(HeroBackground),
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）
       'home-hero-info': () => h(HeroTopicInfo),
-      // 首页第一屏底部的鼠标滚动提示图标
-      'home-hero-info-after': () => h(HeroScrollHint),
+      // 首页第一屏底部：数据条与鼠标滚动提示图标
+      'home-hero-info-after': () => [h(HomeStats), h(HeroScrollHint)],
       // 首页 hero 右侧的装饰性 3D 立方体（仅首页会渲染 VPHero）
       'home-hero-image': () => h(HeroCube)
     }),
