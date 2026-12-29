@@ -4,14 +4,18 @@
  * - 导航入口按钮独立为 NavPerfEntry（挂在 nav-bar-content-after 插槽，与搜索框同级），
  *   二者通过 composables/usePerfPanel.ts 的 perfPanelOpen 共享开关状态；
  * - 等页面 load 完成后的空闲时段才渲染面板，默认收起（不抢首屏主线程，不产生 CLS）；
- * - 指标全部来自浏览器原生 Performance API（不引第三方库、不发请求）：
+ * - 性能指标全部来自浏览器原生 Performance API（不引第三方库）：
  *   LCP / INP / CLS（核心 Web Vitals）+ FCP / TTFB / TBT，评级阈值与
  *   web-vitals / Lighthouse 口径一致；底部附带 DOMContentLoaded 与 Load 耗时；
+ * - 网络信息来自 Network Information API（浏览器估算值）；面板打开且浏览器支持
+ *   Fetch Streams 时，流式下载同源探针文件做实时测速并绘制下行速度波动趋势图，
+ *   关闭面板、标签页隐藏或离线时停止请求与采样；
  * - 数据对应本次文档的首次加载；SPA 路由切换不会重新产生 FCP / LCP / TTFB，
  *   面板保持挂载，指标也不随路由重置；
  * - 浮层 fixed 定位、不参与文档流，出现与展开都不会造成布局偏移。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { withBase } from 'vitepress'
 import { perfPanelOpen } from '../composables/usePerfPanel'
 
 type Rating = 'good' | 'needs-improvement' | 'poor'
@@ -302,6 +306,7 @@ const finalizeLcp = () => {
 
 const onVisibilityChange = () => {
   if (document.visibilityState === 'hidden') lcpFinal.value = true
+  syncSpeedTest()
 }
 
 const onKeydown = (event: KeyboardEvent) => {
@@ -363,12 +368,221 @@ watch(open, (isOpen) => {
   }
 })
 
+/* ---------- 实时测速 ----------
+ * 面板打开期间，在支持 Fetch Streams 的浏览器里周期流式下载同源探针文件统计吞吐；
+ * 复用站点已有的 straight.mp3 而不新增探测资源：每次取最多 1s 的下载窗口后主动取消，
+ * 慢网由超时兜底；唯一 query + no-store 绕过浏览器缓存，保证测到真实网络。 */
+const SPEED_PROBE_PATH = '/straight.mp3'
+const SPEED_INTERVAL = 3000
+const SPEED_WINDOW = 1000
+const SPEED_TIMEOUT = 8000
+const SPEED_HISTORY = 30
+const SPEED_CHART_W = 276
+const SPEED_CHART_H = 54
+const SPEED_CHART_PAD = 6
+
+const speedTestSupported =
+  typeof window !== 'undefined' &&
+  typeof fetch === 'function' &&
+  typeof AbortController !== 'undefined' &&
+  typeof ReadableStream !== 'undefined' &&
+  typeof performance !== 'undefined'
+
+interface SpeedSample {
+  /** 下行速度（Mbps） */
+  value: number
+  /** 首包延迟（ms），未拿到首包时为 undefined */
+  latency?: number
+  /** 采样完成时间戳 */
+  at: number
+}
+
+const speedSamples = ref<SpeedSample[]>([])
+const speedTesting = ref(false)
+const speedFailed = ref(false)
+let speedActive = false
+let speedTimer = 0
+let speedAbort: AbortController | undefined
+let speedRun = 0
+let speedSeq = 0
+
+const formatMbps = (value: number) =>
+  value >= 100 ? `${value.toFixed(0)} Mbps` : value >= 10 ? `${value.toFixed(1)} Mbps` : `${value.toFixed(2)} Mbps`
+
+const measureDownloadSpeed = async (): Promise<SpeedSample | undefined> => {
+  if (!speedTestSupported) return undefined
+  const controller = new AbortController()
+  speedAbort = controller
+  const startedAt = performance.now()
+  const abortTimer = window.setTimeout(() => controller.abort(), SPEED_TIMEOUT)
+  const url = `${withBase(SPEED_PROBE_PATH)}?probe=${Date.now()}-${++speedSeq}`
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal })
+    if (!response.ok || !response.body) return undefined
+    const reader = response.body.getReader()
+    let bytes = 0
+    let firstByteAt = 0
+    let lastByteAt = startedAt
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value?.byteLength) continue
+      const now = performance.now()
+      if (!firstByteAt) firstByteAt = now
+      lastByteAt = now
+      bytes += value.byteLength
+      // 到达采样窗口即主动断开，不把整个探针文件下载完
+      if (now - startedAt >= SPEED_WINDOW) {
+        void reader.cancel().catch(() => undefined)
+        controller.abort()
+        break
+      }
+    }
+    const elapsed = lastByteAt - startedAt
+    if (bytes <= 0 || elapsed <= 0) return undefined
+    return {
+      value: (bytes * 8) / (elapsed / 1000) / 1_000_000,
+      latency: firstByteAt > 0 ? Math.max(0, firstByteAt - startedAt) : undefined,
+      at: Date.now()
+    }
+  } catch {
+    // 测速失败（离线 / 超时 / 主动中断）不写入趋势，等待下一轮重试
+    return undefined
+  } finally {
+    window.clearTimeout(abortTimer)
+    if (speedAbort === controller) speedAbort = undefined
+  }
+}
+
+const runSpeedSample = async (run: number) => {
+  if (!speedActive || run !== speedRun) return
+  speedTesting.value = true
+  const sample = await measureDownloadSpeed()
+  if (!speedActive || run !== speedRun) return
+  speedTesting.value = false
+  speedFailed.value = !sample
+  if (sample) {
+    speedSamples.value = [...speedSamples.value, sample].slice(-SPEED_HISTORY)
+  }
+  speedTimer = window.setTimeout(() => void runSpeedSample(run), SPEED_INTERVAL)
+}
+
+const startSpeedTest = () => {
+  if (speedActive || !speedTestSupported || !open.value || !ready.value) return
+  if (document.hidden || !navigator.onLine) return
+  speedActive = true
+  speedFailed.value = false
+  const run = ++speedRun
+  void runSpeedSample(run)
+}
+
+const stopSpeedTest = (clear: boolean) => {
+  speedActive = false
+  speedRun += 1
+  if (speedTimer) {
+    window.clearTimeout(speedTimer)
+    speedTimer = 0
+  }
+  speedAbort?.abort()
+  speedAbort = undefined
+  speedTesting.value = false
+  if (clear) {
+    speedSamples.value = []
+    speedFailed.value = false
+  }
+}
+
+const syncSpeedTest = () => {
+  if (open.value && ready.value && speedTestSupported && !document.hidden && navigator.onLine) {
+    startSpeedTest()
+  } else {
+    stopSpeedTest(!open.value)
+  }
+}
+
+const speedEmptyText = computed(() => {
+  if (!online.value) return '当前离线，等待网络恢复'
+  if (speedFailed.value) return '测速失败，稍后重试'
+  if (speedSamples.value.length === 1) return '已采样 1 次，继续采样生成趋势…'
+  return '正在测速…'
+})
+
+const speedValueText = computed(() => {
+  if (!speedTestSupported) return '—'
+  if (!online.value) return '离线'
+  const latest = speedSamples.value[speedSamples.value.length - 1]
+  if (latest) return formatMbps(latest.value)
+  if (speedTesting.value) return '测速中…'
+  return speedFailed.value ? '测速失败' : '—'
+})
+
+const speedMeta = computed(() => {
+  const list = speedSamples.value
+  if (!list.length) return ''
+  let min = list[0].value
+  let max = list[0].value
+  let latencySum = 0
+  let latencyCount = 0
+  for (const sample of list) {
+    if (sample.value < min) min = sample.value
+    if (sample.value > max) max = sample.value
+    if (sample.latency !== undefined) {
+      latencySum += sample.latency
+      latencyCount += 1
+    }
+  }
+  const parts = [`最低 ${formatMbps(min)}`, `最高 ${formatMbps(max)}`]
+  if (latencyCount) parts.push(`延迟 ${Math.round(latencySum / latencyCount)} ms`)
+  return parts.join(' · ')
+})
+
+/** 折线 + 面积图坐标：按当前采样窗口的 min/max 自适应 y 轴，放大波动便于观察趋势 */
+const speedChart = computed(() => {
+  const list = speedSamples.value
+  if (list.length < 2) return undefined
+  const values = list.map((sample) => sample.value)
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const span = max - min
+  const pad = span > 0 ? span * 0.15 : Math.max(max * 0.15, 0.1)
+  const hi = max + pad
+  const lo = Math.max(0, min - pad)
+  const range = hi - lo || 1
+  const innerW = SPEED_CHART_W - SPEED_CHART_PAD * 2
+  const innerH = SPEED_CHART_H - SPEED_CHART_PAD * 2
+  const step = innerW / (list.length - 1)
+  const coords = list.map((sample, index) => {
+    const x = SPEED_CHART_PAD + step * index
+    const y = SPEED_CHART_PAD + (1 - (sample.value - lo) / range) * innerH
+    return [Number(x.toFixed(1)), Number(y.toFixed(1))] as const
+  })
+  const line = coords.map(([x, y]) => `${x},${y}`).join(' ')
+  const first = coords[0]
+  const last = coords[coords.length - 1]
+  return {
+    line,
+    area: `${first[0]},${SPEED_CHART_H} ${line} ${last[0]},${SPEED_CHART_H}`,
+    lastX: last[0],
+    lastY: last[1]
+  }
+})
+
+// 面板打开（且 DOM 就绪）时启动实时测速；收起时停止并清空趋势，避免隐藏状态下继续发请求
+watch([open, ready], () => {
+  syncSpeedTest()
+})
+
+const onNetworkChange = () => {
+  syncNetwork()
+  syncSpeedTest()
+}
+
 onMounted(() => {
   collectMetrics()
   syncNetwork()
-  getConnection()?.addEventListener('change', syncNetwork)
-  window.addEventListener('online', syncNetwork)
-  window.addEventListener('offline', syncNetwork)
+  getConnection()?.addEventListener('change', onNetworkChange)
+  window.addEventListener('online', onNetworkChange)
+  window.addEventListener('offline', onNetworkChange)
   window.addEventListener('pointerdown', finalizeLcp, { once: true, passive: true })
   window.addEventListener('keydown', finalizeLcp, { once: true })
   window.addEventListener('keydown', onKeydown)
@@ -381,6 +595,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   disposed = true
   stopFpsSampling()
+  stopSpeedTest(true)
   observers.forEach((observer) => observer.disconnect())
   observers.length = 0
   if (idleHandle && typeof window.cancelIdleCallback === 'function') {
@@ -392,9 +607,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', finalizeLcp)
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('visibilitychange', onVisibilityChange)
-  getConnection()?.removeEventListener('change', syncNetwork)
-  window.removeEventListener('online', syncNetwork)
-  window.removeEventListener('offline', syncNetwork)
+  getConnection()?.removeEventListener('change', onNetworkChange)
+  window.removeEventListener('online', onNetworkChange)
+  window.removeEventListener('offline', onNetworkChange)
 })
 </script>
 
@@ -405,11 +620,11 @@ onBeforeUnmount(() => {
     class="site-perf__panel"
     :class="{ 'is-open': open }"
     role="region"
-    aria-label="页面性能指标"
+    aria-label="Core Web Vitals"
   >
       <header class="site-perf__head">
         <div>
-          <p class="site-perf__title">页面性能指标</p>
+          <p class="site-perf__title">Core Web Vitals</p>
         </div>
         <button
           type="button"
@@ -477,6 +692,35 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+      <div class="site-perf__speed" role="group" aria-label="实时测速">
+        <div class="site-perf__speed-head">
+          <span class="site-perf__speed-title">实时测速</span>
+          <span class="site-perf__speed-value">{{ speedValueText }}</span>
+        </div>
+        <template v-if="speedTestSupported">
+          <div v-if="speedChart" class="site-perf__speed-chart">
+            <svg viewBox="0 0 276 54" preserveAspectRatio="none" role="img" aria-label="实时下行速度波动趋势">
+              <polygon class="site-perf__speed-area" :points="speedChart.area" />
+              <polyline
+                class="site-perf__speed-line"
+                :points="speedChart.line"
+                vector-effect="non-scaling-stroke"
+              />
+              <circle
+                class="site-perf__speed-dot"
+                :cx="speedChart.lastX"
+                :cy="speedChart.lastY"
+                r="2.5"
+              />
+            </svg>
+          </div>
+          <div v-else class="site-perf__speed-chart site-perf__speed-chart--empty">
+            {{ speedEmptyText }}
+          </div>
+          <p v-if="speedMeta" class="site-perf__speed-meta">{{ speedMeta }}</p>
+        </template>
+        <p v-else class="site-perf__speed-note">当前浏览器不支持实时测速</p>
+      </div>
   </section>
 </template>
 
@@ -489,6 +733,8 @@ onBeforeUnmount(() => {
   z-index: 50;
   width: 316px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - var(--vp-nav-height, 64px) - 16px);
+  overflow-y: auto;
   padding: 18px 20px 16px;
   border-radius: 0;
   background: rgba(24, 26, 29, 0.94);
@@ -735,6 +981,88 @@ onBeforeUnmount(() => {
 
 .site-perf__foot + .site-perf__foot {
   margin-top: 4px;
+}
+
+/* 实时测速：与上方网络信息用分割线隔开，折线图自适应面板宽度 */
+.site-perf__speed {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.site-perf__speed-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.site-perf__speed-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-text-3);
+}
+
+.site-perf__speed-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-c-text-1);
+}
+
+.site-perf__speed-chart {
+  height: 54px;
+  margin-top: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.site-perf__speed-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.site-perf__speed-chart--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--vp-c-text-3);
+  text-align: center;
+}
+
+.site-perf__speed-area {
+  fill: var(--vp-c-brand-soft);
+}
+
+.site-perf__speed-line {
+  fill: none;
+  stroke: var(--vp-c-brand-1);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.site-perf__speed-dot {
+  fill: var(--vp-c-brand-1);
+}
+
+.site-perf__speed-meta {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-c-text-3);
+}
+
+.site-perf__speed-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--vp-c-text-3);
 }
 
 @media (max-width: 767px) {

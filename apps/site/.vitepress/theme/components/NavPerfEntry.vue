@@ -3,7 +3,7 @@
  * 顶部导航栏性能指标入口（挂在 nav-bar-content-after 插槽，与搜索框同级并排）：
  * - 默认样式与游戏按钮（NavGameEntry）一致：透明底 + 次要文字色图标（与专栏一级菜单
  *   按钮一致），悬停反转为品牌实心青柠底 + 墨绿图标并放大 1.08 倍；
- * - 点击展开面板时按钮变为品牌实心青柠底并横向展开，显示「Core Web Vitals」文案，
+ * - 点击展开面板时按钮变为品牌实心青柠底并横向展开，显示「Performance」文案，
  *   图标切换为柱状图；
  * - 尺寸与游戏按钮、搜索框、专栏菜单按钮统一为 36px；
  * - 宽度不足 1180px 时导航栏没有展开空间，始终保持 36px 纯图标态；
@@ -58,7 +58,7 @@ const toggle = () => {
         />
       </svg>
     </span>
-    <span class="site-perf-entry__label">Core Web Vitals</span>
+    <span class="site-perf-entry__label">Performance</span>
   </button>
 </template>
 
@@ -168,16 +168,16 @@ const toggle = () => {
 
 /* 面板展开时按钮同步横向展开并露出文案：
    左侧保留与收起态一致的 36px 图标区（图标中心在 5+13=18px），文案从图标区右侧开始，
-   整体内容（26 图标 + 6 间距 + 103 文案）在 148px 按钮内左右留白 5/8px，保持居中 */
+   整体内容（26 图标 + 6 间距 + 约 83 文案）在 130px 按钮内左右留白 5/8px，保持居中 */
 .site-perf-entry.is-open {
   justify-content: center;
   gap: 6px;
-  width: 148px;
+  width: 130px;
   padding: 0 8px 0 5px;
 }
 
 .site-perf-entry.is-open .site-perf-entry__label {
-  max-width: 110px;
+  max-width: 86px;
   opacity: 1;
 }
 
