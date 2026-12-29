@@ -34,6 +34,12 @@ const componentsEntry = fileURLToPath(
   new URL('../../../practices/vue-component-library/packages/components/src/index.ts', import.meta.url)
 )
 
+// 替换 VitePress 内置 VPHomeContent：内置用 useWindowSize 在客户端 setup 即读取 innerWidth，
+// 与 SSR vw=0 输出不一致会导致首页 style hydration mismatch（详见该组件内注释）。
+const homeContentOverride = fileURLToPath(
+  new URL('./theme/components/VPHomeContent.vue', import.meta.url)
+)
+
 /**
  * 把版本号（如 `0.1.101`）渲染成主标题右侧的「逐位滚动数字」结构。
  *
@@ -131,6 +137,20 @@ export default defineConfig({
     },
     plugins: [
       localSearchAsyncPlugin(),
+      // 内置 VPHome.vue 用相对路径导入 ./VPHomeContent.vue，alias 不生效；
+      // 按 importer 精确拦截该相对导入，指向 theme/components/VPHomeContent.vue
+      {
+        name: 'f2f-override-vp-home-content',
+        enforce: 'pre',
+        resolveId(source, importer) {
+          if (source !== './VPHomeContent.vue' || !importer) return null
+          const normalized = importer.replace(/\\/g, '/')
+          if (/\/vitepress\/dist\/client\/theme-default\/components\/VPHome\.vue$/.test(normalized)) {
+            return homeContentOverride
+          }
+          return null
+        }
+      },
       // VitePress 默认强制 build.cssCodeSplit: false，把全站样式打进单个 style.css；
       // 通过 config 钩子覆盖回 true，让异步组件 / 页面 scoped 样式拆成独立 CSS chunk，
       // 首页不再下载小游戏 / 专栏页 / 文档页专属样式（SSR 首帧兜底见 utils/splitCssLinks.ts）

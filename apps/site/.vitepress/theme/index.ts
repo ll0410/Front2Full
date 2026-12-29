@@ -9,14 +9,13 @@ import 'vitepress/dist/client/theme-default/styles/icons.css'
 import 'vitepress/dist/client/theme-default/styles/utils.css'
 import Layout from 'vitepress/dist/client/theme-default/Layout.vue'
 import VPBadge from 'vitepress/dist/client/theme-default/components/VPBadge.vue'
-import type { Router } from 'vitepress'
+import { defineClientComponent, type Router } from 'vitepress'
 import { defineAsyncComponent, h } from 'vue'
 import NavGameEntry from './components/NavGameEntry.vue'
 import NavPerfEntry from './components/NavPerfEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
 import NavMenuToggle from './components/NavMenuToggle.vue'
 import NavBrandMark from './components/NavBrandMark.vue'
-import HomeScrollSnap from './components/HomeScrollSnap.vue'
 import SitePerfPanelHost from './components/SitePerfPanelHost.vue'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
@@ -36,6 +35,11 @@ const HeroTopicInfo = defineAsyncComponent(() => import('./components/HeroTopicI
 const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrollHint.vue'))
 const HomeStats = defineAsyncComponent(() => import('./components/HomeStats.vue'))
 const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
+// HomeScrollSnap 根模板为空：SSR 不输出任何节点（而 v-if=false 会输出 <!---->），
+// 客户端 hydration 仍按一个组件 vnode 消费节点，导致 layout-bottom 插槽片段错位并触发
+// 父级 div.Layout 的 hydration children / fragment anchor mismatch。改为挂载后客户端加载，
+// SSR 与 hydration 首帧都渲染 null（同一个注释占位），挂载后再启动吸附行为。
+const HomeScrollSnap = defineClientComponent(() => import('./components/HomeScrollSnap.vue'))
 const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
 const DocStyles = defineAsyncComponent(() => import('./components/DocStyles.vue'))
 const loadVcl = () => import('@vcl/components')
