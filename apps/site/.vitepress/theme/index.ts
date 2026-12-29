@@ -1,13 +1,14 @@
 import DefaultTheme from 'vitepress/theme-without-fonts'
+import type { Router } from 'vitepress'
 import { defineAsyncComponent, h } from 'vue'
 import NavGameEntry from './components/NavGameEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
 import NavMenuToggle from './components/NavMenuToggle.vue'
 import NavBrandMark from './components/NavBrandMark.vue'
-import ReadTracker from './components/ReadTracker.vue'
 import HomeScrollSnap from './components/HomeScrollSnap.vue'
 import { setupServiceWorker } from '../utils/serviceWorker'
 import { setupRoutePrefetch } from '../utils/prefetch'
+import { setupReadTracker } from '../utils/readTracker'
 import { setupHeroVersion } from '../utils/heroVersion'
 import './custom.css'
 
@@ -95,8 +96,8 @@ export default {
       'nav-bar-title-after': () => h(NavBrandMark),
       // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单
       'nav-bar-content-before': () => h(NavMenuToggle),
-      // 挂在布局末尾的纯行为组件：游戏入口、专题阅读停留计时、首页两屏滚动吸附
-      'layout-bottom': () => [h(NavGameEntry), h(ReadTracker), h(HomeScrollSnap)],
+      // 挂在布局末尾的纯行为组件：游戏入口、首页两屏滚动吸附
+      'layout-bottom': () => [h(NavGameEntry), h(HomeScrollSnap)],
       // 首页第一屏的背景动画层（仅首页渲染 VPHome）
       'home-hero-before': () => h(HeroBackground),
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）
@@ -106,7 +107,7 @@ export default {
       // 首页 hero 右侧的装饰性 3D 立方体（仅首页会渲染 VPHero）
       'home-hero-image': () => h(HeroCube)
     }),
-  enhanceApp({ app, router }: { app: import('vue').App; router?: Parameters<typeof setupRoutePrefetch>[0] }) {
+  enhanceApp({ app, router }: { app: import('vue').App; router?: Router }) {
     // GitHub Pages 子路径部署启用 hashed assets 的 Service Worker 缓存
     setupServiceWorker()
     // 主标题 hover 时右侧版本号逐位滚动（只在客户端生效）
@@ -116,6 +117,8 @@ export default {
     // 生产环境预取「下一篇」与悬停链接的页面 chunk，缩短站内切换等待
     if (router) {
       setupRoutePrefetch(router)
+      // 专题阅读停留时间：路由守卫按时间戳差结算，无计时器（客户端生效）
+      setupReadTracker(router)
       // 首页首帧隐藏标记（构建期写入 <html> 的 home-page）只属于首页：SPA 跳离首页时移除，
       // 避免其它页面导航被隐藏规则误伤；回到首页时重新加上（.home 规则同时生效）。
       const prevAfterRouteChange = router.onAfterRouteChange

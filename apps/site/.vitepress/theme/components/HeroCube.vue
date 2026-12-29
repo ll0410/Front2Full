@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, withBase } from 'vitepress'
-import { resolveHeroCellTopic, resolveHeroFaceTopic } from '../../data/heroCubeMap'
+import { assignReadTopicsToFaces, resolveHeroFaceTopic } from '../../data/heroCubeMap'
 import { useHeroPreview } from '../composables/useHeroPreview'
 import { isScrolling } from '../composables/useScrollActivity'
 import { scheduleIdleTask } from '../composables/scheduleIdleTask'
@@ -234,16 +234,13 @@ function startScan(duration = HERO_SCAN_CLEANUP_MS, after?: () => void) {
   }, duration)
 }
 
-// 已读专题对应的方块：扫描经过后保持点亮，直到记录过期或被清理
-const { readTopics, loadReadTopics } = useReadTopics()
-const readCellIds = computed(() => {
-  const ids = new Set<string>()
-  for (const cell of cells.value) {
-    const topic = resolveHeroCellTopic(cell.id)
-    if (topic && readTopics.value.has(topic.key)) ids.add(cell.id)
-  }
-  return ids
-})
+// 已读专题对应的面（每个已读专题点亮一个代表面，容量 162，超限顶替最早点亮面）
+const { readRecords, loadReadTopics } = useReadTopics()
+const readFaceKeys = computed(() => assignReadTopicsToFaces(readRecords.value))
+// 含已读面的小方块：扫描阶段这些格保持 is-scan-lit 到扫描结束，由面级 is-read 常驻样式接管
+const readCellIds = computed(
+  () => new Set([...readFaceKeys.value].map((faceKey) => faceKey.split('#')[0]))
+)
 
 // 自转与上下浮动整体由 JS 每帧推进角度（参考 Dribbble 悬浮立方体：绕体对角线匀速自转 + 正弦上下浮动）：
 // 1. 旋转轴取立方体的一条体对角线（局部 (1,1,1) 方向），并让这条对角线竖直对齐画布 Y 轴：
@@ -910,7 +907,7 @@ onBeforeUnmount(() => {
             v-for="cell in cells"
             :key="cell.id"
             class="hero-cube__cell"
-            :class="{ 'is-read': readCellIds.has(cell.id), 'is-scan-lit': scanLitCells.has(cell.id) }"
+            :class="{ 'is-scan-lit': scanLitCells.has(cell.id) }"
             aria-hidden="true"
             :style="{
               '--x': cell.x,
@@ -927,7 +924,10 @@ onBeforeUnmount(() => {
                 v-for="face in cell.faces"
                 :key="`visual-${face.key}`"
                 class="hero-cube__cube hero-cube__cube--visual"
-                :class="[`hero-cube__cube--${face.orient}`, { 'is-hot': active?.cell === cell.id }]"
+                :class="[
+                  `hero-cube__cube--${face.orient}`,
+                  { 'is-hot': active?.cell === cell.id, 'is-read': readFaceKeys.has(face.key) }
+                ]"
                 :style="face.style"
                 :data-key="face.key"
                 aria-hidden="true"

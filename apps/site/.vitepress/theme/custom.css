@@ -1344,16 +1344,16 @@ html.nav-revealed #app .VPNavBar.home {
   box-shadow: 0 0 6px var(--f2f-cube-hot-glow);
 }
 
-/* 已读方块不参与 background / border-color / box-shadow 过渡：扫描结束由 ::after 切换到常驻 is-read 样式时
+/* 已读面不参与 background / border-color / box-shadow 过渡：扫描结束由 ::after 切换到常驻 is-read 样式时
    必须瞬时衔接，否则 0.3s 过渡会让点亮态先暗一下再亮回来（闪烁）；hover 的同色高亮不受影响 */
-.hero-cube__cell.is-read .hero-cube__cube--visual {
+.hero-cube__cube--visual.is-read {
   transition: none;
 }
 
-/* 已读方块常驻高亮：直接复用 hover 的青柠玻璃样式，保证点亮态与悬停态完全一致。
-   只在非扫描态生效：扫描期间由 HeroCube 给所在格挂 is-scan-lit，::after 按波前延迟亮起并保持，
+/* 已读面常驻高亮：直接复用 hover 的青柠玻璃样式，保证点亮态与悬停态完全一致。
+   只在非扫描态生效：扫描期间由 HeroCube 给所在格挂 is-scan-lit，已读面 ::after 按波前延迟亮起并保持，
    避免把 opacity 动画直接挂在 3D 真面上 */
-.hero-cube:not(.is-scanning) .hero-cube__cell.is-read .hero-cube__cube--visual {
+.hero-cube:not(.is-scanning) .hero-cube__cube--visual.is-read {
   background: linear-gradient(180deg, var(--f2f-cube-hot-face-hi), var(--f2f-cube-hot-face-lo));
   border-color: var(--f2f-cube-hot-line);
   box-shadow: 0 0 6px var(--f2f-cube-hot-glow);
@@ -1390,7 +1390,7 @@ html.nav-revealed #app .VPNavBar.home {
       0 0 6px var(--f2f-cube-hot-glow);
   }
 
-  .hero-cube:not(.is-scanning) .hero-cube__cell.is-read .hero-cube__cube--visual {
+  .hero-cube:not(.is-scanning) .hero-cube__cube--visual.is-read {
     box-shadow:
       inset 0 0 0 0.5px var(--f2f-cube-hot-line),
       0 0 6px var(--f2f-cube-hot-glow);
@@ -1407,9 +1407,9 @@ html.nav-revealed #app .VPNavBar.home {
 /* 初始扫描点亮：与初始化自转加速同时开始，斜切波前沿网格本地 (1,1,1) 方向推进，
    各格依次亮成青柠玻璃，只用点亮波前表达扫描，不再叠加可见光束元素。
    HeroCube 按格子的曼哈顿距离延迟给 .hero-cube__cell 挂 is-scan-lit，只有波前窗口内的
-   6×N 个面带伪元素并播放 0.3s opacity 动画；未读格脉冲结束即摘类（伪元素回到 display:none），
-   已读格保持到扫描结束，由常驻 is-read 样式无缝接管 */
-.hero-cube__cell.is-scan-lit:not(.is-read) .hero-cube__cube--visual::after {
+   面带伪元素并播放 0.3s opacity 动画；未读面脉冲结束即熄灭，含已读面的格子保持到扫描结束，
+   已读面由 ::after 淡入并保持，扫描结束后由常驻 is-read 样式无缝接管 */
+.hero-cube__cell.is-scan-lit .hero-cube__cube--visual:not(.is-read)::after {
   display: block;
   animation: hero-cube-scan-light 0.3s ease-out both;
 }
@@ -1429,11 +1429,11 @@ html.nav-revealed #app .VPNavBar.home {
   }
 }
 
-/* 已读专题对应的方块：扫描波前经过时同样按格亮起（峰值与 hover 一致），
+/* 已读专题对应的面：扫描波前经过时同样按格亮起（峰值与 hover 一致），
    之后不回落到 0。淡入走 ::after 叠层（与 hover 同色的青柠玻璃、终态 opacity 1 保持点亮），
    不对 3D 真面做 opacity 动画；扫描结束后 is-scan-lit 移除，::after 回到 display:none，
-   由上方 .hero-cube:not(.is-scanning) .hero-cube__cell.is-read 常驻样式无缝接管 */
-.hero-cube__cell.is-scan-lit.is-read .hero-cube__cube--visual::after {
+   由上方 .hero-cube:not(.is-scanning) .hero-cube__cube--visual.is-read 常驻样式无缝接管 */
+.hero-cube__cell.is-scan-lit .hero-cube__cube--visual.is-read::after {
   display: block;
   border-color: var(--f2f-cube-hot-line);
   background: linear-gradient(180deg, var(--f2f-cube-hot-face-hi), var(--f2f-cube-hot-face-lo));
@@ -1441,9 +1441,9 @@ html.nav-revealed #app .VPNavBar.home {
   animation: hero-cube-scan-read 0.3s ease-out both;
 }
 
-/* 2x 屏已读格扫描叠层同样用 hover 的 0.5px inset 细描边 + 柔光，与扫描后的常驻 is-read 样式无缝衔接 */
+/* 2x 屏已读面扫描叠层同样用 hover 的 0.5px inset 细描边 + 柔光，与扫描后的常驻 is-read 样式无缝衔接 */
 @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 2dppx) {
-  .hero-cube__cell.is-scan-lit.is-read .hero-cube__cube--visual::after {
+  .hero-cube__cell.is-scan-lit .hero-cube__cube--visual.is-read::after {
     box-shadow:
       inset 0 0 0 0.5px var(--f2f-cube-hot-line),
       0 0 6px var(--f2f-cube-hot-glow);
@@ -1466,12 +1466,12 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* 减弱动态：未读格不做脉冲；已读格直接静态点亮，等扫描结束由 is-read 接管 */
-  .hero-cube__cell.is-scan-lit:not(.is-read) .hero-cube__cube--visual::after {
+  /* 减弱动态：未读面不做脉冲；已读面直接静态点亮，等扫描结束由 is-read 接管 */
+  .hero-cube__cell.is-scan-lit .hero-cube__cube--visual:not(.is-read)::after {
     display: none;
   }
 
-  .hero-cube__cell.is-scan-lit.is-read .hero-cube__cube--visual::after {
+  .hero-cube__cell.is-scan-lit .hero-cube__cube--visual.is-read::after {
     animation: none;
     opacity: 1;
   }
