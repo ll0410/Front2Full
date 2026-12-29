@@ -2,6 +2,7 @@ import DefaultTheme from 'vitepress/theme-without-fonts'
 import type { Router } from 'vitepress'
 import { defineAsyncComponent, h } from 'vue'
 import NavGameEntry from './components/NavGameEntry.vue'
+import NavPerfEntry from './components/NavPerfEntry.vue'
 import NavSubmenu from './components/NavSubmenu.vue'
 import NavMenuToggle from './components/NavMenuToggle.vue'
 import NavBrandMark from './components/NavBrandMark.vue'
@@ -22,6 +23,7 @@ const HeroCube = defineAsyncComponent(() => import('./components/HeroCube.vue'))
 const HeroTopicInfo = defineAsyncComponent(() => import('./components/HeroTopicInfo.vue'))
 const HeroScrollHint = defineAsyncComponent(() => import('./components/HeroScrollHint.vue'))
 const HomeColumns = defineAsyncComponent(() => import('./components/HomeColumns.vue'))
+const SitePerfPanel = defineAsyncComponent(() => import('./components/SitePerfPanel.vue'))
 const TopicGrid = defineAsyncComponent(() => import('./components/TopicGrid.vue'))
 const loadVcl = () => import('@vcl/components')
 const Button = defineAsyncComponent(() => loadVcl().then((m) => m.Button))
@@ -96,8 +98,10 @@ export default {
       'nav-bar-title-after': () => h(NavBrandMark),
       // 顶部导航专栏入口：折叠按钮 + 悬停 / 第二屏向右展开菜单
       'nav-bar-content-before': () => h(NavMenuToggle),
-      // 挂在布局末尾的纯行为组件：游戏入口、首页两屏滚动吸附
-      'layout-bottom': () => [h(NavGameEntry), h(HomeScrollSnap)],
+      // 导航栏右侧操作区：游戏入口、性能指标入口（与搜索框同级并排，顺序/间距见 custom.css）
+      'nav-bar-content-after': () => [h(NavGameEntry), h(NavPerfEntry)],
+      // 挂在布局末尾的纯行为组件：首页两屏滚动吸附、全局性能指标浮层面板
+      'layout-bottom': () => [h(HomeScrollSnap), h(SitePerfPanel)],
       // 首页第一屏的背景动画层（仅首页渲染 VPHome）
       'home-hero-before': () => h(HeroBackground),
       // 首页 hero 左侧文案：默认 Hero 文案 / hover 立方体面时的专题信息（仅首页渲染 VPHero）

@@ -1,56 +1,15 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 // 弹窗首次打开时才下载并初始化游戏
 const HeroGame = defineAsyncComponent(() => import('./HeroGame.vue'))
 
 /**
- * 搜索框旁的游戏手柄入口：
- * 图标悬浮在搜索按钮左边缘外侧，默认被裁在搜索框内不可见；
- * 鼠标悬停（或键盘聚焦）搜索框时图标从右往左滑出，点击后在页面上方打开游戏覆盖层。
+ * 顶部导航栏游戏入口（挂在 nav-bar-content-after 插槽，与搜索框、性能指标入口同级并排）：
+ * 默认常驻显示在性能指标入口左侧，点击后在页面上方打开游戏覆盖层。
  */
 
-// 隐藏态与搜索框交接的容错时间，避免鼠标从搜索框移到图标途中图标提前收起
-const HIDE_DELAY = 160
-
 const open = ref(false)
-const revealed = ref(false)
-// 定位同步完成前保持隐藏：SSR 初始位置在 (0, 0)，移动端若提前可见会产生 CLS
-const positioned = ref(false)
-// 图标相对视口的定位，跟随搜索按钮的位置
-const pos = ref({ left: 0, top: 0, height: 40 })
-
-const searchButton = () =>
-  document.querySelector<HTMLElement>('#local-search .DocSearch-Button')
-
-// 图标紧贴搜索按钮左边缘：搜索框位于导航栏右侧，图标向左侧空白处滑出
-const syncPosition = () => {
-  const button = searchButton()
-  if (!button) return
-  const rect = button.getBoundingClientRect()
-  const left = rect.left - 40
-  // 位置未变化时不赋值，避免无意义的响应式更新与样式 patch
-  if (pos.value.left !== left || pos.value.top !== rect.top || pos.value.height !== rect.height) {
-    pos.value = { left, top: rect.top, height: rect.height }
-  }
-  positioned.value = true
-}
-
-let hideTimer = 0
-
-const show = () => {
-  window.clearTimeout(hideTimer)
-  // 导航栏是 fixed 布局，按钮位置不随页面滚动变化，只在悬停 / resize / 首次挂载时同步
-  syncPosition()
-  revealed.value = true
-}
-
-const hide = () => {
-  window.clearTimeout(hideTimer)
-  hideTimer = window.setTimeout(() => {
-    revealed.value = false
-  }, HIDE_DELAY)
-}
 
 const close = () => {
   open.value = false
@@ -74,73 +33,47 @@ watch(open, (value) => {
   }
 })
 
-let button: HTMLElement | null = null
-
-onMounted(async () => {
-  await nextTick()
-  syncPosition()
-  button = searchButton()
-  button?.addEventListener('pointerenter', show)
-  button?.addEventListener('pointerleave', hide)
-  button?.addEventListener('focusin', show)
-  button?.addEventListener('focusout', hide)
+onMounted(() => {
   window.addEventListener('keydown', onKeydown)
-  window.addEventListener('resize', syncPosition)
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(hideTimer)
-  button?.removeEventListener('pointerenter', show)
-  button?.removeEventListener('pointerleave', hide)
-  button?.removeEventListener('focusin', show)
-  button?.removeEventListener('focusout', hide)
   window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('resize', syncPosition)
   document.body.style.overflow = prevOverflow
 })
 </script>
 
 <template>
-  <div
-    class="nav-game-reveal"
-    :class="{ 'is-shown': revealed, 'is-ready': positioned }"
-    :style="{ left: `${pos.left}px`, top: `${pos.top}px`, height: `${pos.height}px` }"
-    @pointerenter="show"
-    @pointerleave="hide"
-    @focusin="show"
-    @focusout="hide"
+  <button
+    class="nav-game-entry"
+    type="button"
+    title="高达小游戏"
+    aria-label="打开高达小游戏"
+    :aria-expanded="open"
+    @click="open = true"
   >
-    <button
-      class="nav-game-entry"
-      type="button"
-      title="高达小游戏"
-      aria-label="打开高达小游戏"
-      :aria-expanded="open"
-      @click="open = true"
-    >
-      <svg class="nav-game-entry__icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258l-.017-.151A4 4 0 0 0 17.32 5Z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linejoin="round"
-        />
-        <path
-          d="M8 8.4v3.2M6.4 10h3.2"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-        />
-        <path
-          d="M15.2 9.4h.01M17.6 11.8h.01"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linecap="round"
-        />
-      </svg>
-    </button>
-  </div>
+    <svg class="nav-game-entry__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258l-.017-.151A4 4 0 0 0 17.32 5Z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M8 8.4v3.2M6.4 10h3.2"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+      <path
+        d="M15.2 9.4h.01M17.6 11.8h.01"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+      />
+    </svg>
+  </button>
 
   <Teleport to="body">
     <Transition name="nav-game">

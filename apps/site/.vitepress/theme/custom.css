@@ -804,6 +804,57 @@ html.nav-revealed #app .VPNavBar.home {
   display: none;
 }
 
+/* ---------- 导航栏右侧操作区：游戏入口 / 性能指标入口 / 搜索框同级并排 ----------
+   游戏入口（NavGameEntry）与性能指标入口（NavPerfEntry）通过 nav-bar-content-after
+   插槽渲染为 .content-body 的直接 flex 子项，与搜索框同级，不再固定定位叠加在搜索框上。
+   用 order 排成「游戏 → 指标 → 搜索（→ 汉堡）」，三个组件之间统一 8px 间距。
+   收起态专栏菜单（opacity: 0 的占位）允许收缩到 min-width: 0，避免窄桌面下被挤溢出。 */
+.VPNavBar .content {
+  min-width: 0;
+}
+
+.VPNavBar .content-body {
+  column-gap: 0;
+}
+
+.VPNavBar .content-body > .VPNavBarMenu {
+  min-width: 0;
+}
+
+.VPNavBar .content-body > .nav-game-entry {
+  order: 1;
+  margin-right: 8px;
+}
+
+.VPNavBar .content-body > .site-perf-entry {
+  order: 2;
+  margin-right: 8px;
+}
+
+.VPNavBar .content-body > .VPNavBarSearch {
+  order: 3;
+  flex-grow: 0;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.VPNavBar .content-body > .VPNavBarHamburger {
+  order: 4;
+  margin-left: 8px;
+}
+
+/* 搜索框大小与游戏 / 指标 / 专栏菜单按钮统一为 36px（桌面端只改高度，宽度随内容自适应） */
+.VPNavBar #local-search .DocSearch-Button {
+  height: 36px;
+}
+
+@media (max-width: 767px) {
+  .VPNavBar #local-search .DocSearch-Button {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 /* ---------- 导航栏：滚动时透明毛玻璃 ---------- */
 /* VitePress 用 .VPNavBar 上的 .top class 标记「页面在顶部」：滚动后失去 .top，
    并把导航栏背景设为不透明 --vp-nav-bg-color。这里改为半透明画布色 + backdrop-filter 模糊。
@@ -875,45 +926,21 @@ html.nav-revealed #app .VPNavBar.home {
   letter-spacing: -0.01em;
 }
 
-/* ---------- 搜索框旁的游戏手柄入口 ---------- */
-
-/* 图标悬浮在搜索按钮左边缘外侧；容器裁掉默认位置，收起时完全藏在搜索框内 */
-.nav-game-reveal {
-  position: fixed;
-  z-index: 35;
-  width: 40px;
-  overflow: hidden;
-  visibility: hidden;
-  /* 收起时等图标滑回搜索框内再隐藏，避免动画被瞬间打断 */
-  transition: visibility 0s linear 0.26s;
-}
-
-.nav-game-reveal.is-shown {
-  visibility: visible;
-  transition-delay: 0s;
-}
+/* ---------- 导航栏游戏手柄入口（与搜索框、性能指标入口同级并排） ---------- */
 
 .nav-game-entry {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 100%;
+  width: 36px;
+  height: 36px;
+  flex: none;
   padding: 0;
   border: none;
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
-  /* 默认移到容器右侧之外（被容器裁掉，藏在搜索框下方），悬停时滑到 0 位露出 */
-  transform: translateX(100%);
-  transition:
-    transform 0.26s var(--f2f-hover-ease),
-    background-color var(--f2f-hover-duration) var(--f2f-hover-ease);
-}
-
-.nav-game-reveal.is-shown .nav-game-entry {
-  transform: translateX(0);
+  transition: background-color var(--f2f-hover-duration) var(--f2f-hover-ease);
 }
 
 /* hover 与首页专题卡片同一套反转逻辑：底色换成品牌实心青柠，图标用墨绿 */
@@ -921,11 +948,16 @@ html.nav-revealed #app .VPNavBar.home {
   background-color: var(--vp-c-brand-3);
 }
 
-/* 手柄图标为矢量描边，用非文字元素专用的亮青柠，hover 反转为墨绿 */
+.nav-game-entry:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+/* 手柄图标默认颜色与专栏一级菜单按钮保持一致（次要文字色），hover 反转为墨绿 */
 .nav-game-entry__icon {
   width: 24px;
   height: 24px;
-  color: var(--f2f-brand-vivid);
+  color: var(--vp-c-text-2);
   transition:
     transform 0.25s var(--f2f-hover-ease),
     color var(--f2f-hover-duration) var(--f2f-hover-ease);
@@ -934,29 +966,6 @@ html.nav-revealed #app .VPNavBar.home {
 .nav-game-entry:hover .nav-game-entry__icon {
   transform: scale(1.08);
   color: #17210d;
-}
-
-/* 小屏搜索图标与汉堡按钮相邻、没有滑出空间：定位同步完成（.is-ready）后常驻显示在搜索图标左侧 */
-@media (max-width: 767px) {
-  .nav-game-reveal.is-ready {
-    visibility: visible;
-    transition: none;
-  }
-
-  .nav-game-reveal.is-ready .nav-game-entry {
-    transform: none;
-  }
-}
-
-/* 触屏设备没有 hover，同样在定位同步完成后常驻显示在搜索框左侧 */
-@media (hover: none) and (min-width: 768px) {
-  .nav-game-reveal.is-ready {
-    visibility: visible;
-  }
-
-  .nav-game-reveal.is-ready .nav-game-entry {
-    transform: translateX(0);
-  }
 }
 
 /* ---------- 游戏覆盖层 ---------- */
