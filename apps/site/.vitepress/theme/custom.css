@@ -2604,8 +2604,8 @@ html.nav-revealed #app .VPNavBar.home {
 
 /* 光标光晕（复刻 docus.dev 首页卡片，即 Nuxt UI PageCard 的 spotlight）：
    ::before 是中心跟随鼠标的径向渐变；::after 用 90% 卡片底色遮住内部，只留 10% 微光。
-   透明卡片（默认卡，与画布同色、无可见边框）::before 不外扩，只在卡片内发光；
-   有底色的反色卡片才外扩 1px 盖住边框，让光标附近的边框透出品牌色。
+   透明卡片（默认卡，与画布同色）::before 外扩 1px 盖住边框，hover 时光标附近透出品牌色边框；
+   深色底色的反色卡片不外扩，只在卡片内发光，不画边框。
    坐标 --f2f-spotlight-x/y 由 composables/useCardSpotlight.ts 在 rAF 内写入。
    z-index 分层：卡片底色 < ::before 光晕 < ::after 遮罩 < 内容（见下方 __index / __body） */
 .topic-card::before,
@@ -2617,7 +2617,7 @@ html.nav-revealed #app .VPNavBar.home {
 }
 
 .topic-card::before {
-  inset: 0;
+  inset: -1px;
   background: radial-gradient(
     400px 400px at var(--f2f-spotlight-x, 0px) var(--f2f-spotlight-y, 0px),
     var(--vp-c-brand-1),
@@ -2730,8 +2730,9 @@ html.nav-revealed #app .VPNavBar.home {
   background: var(--vp-c-bg-soft);
 }
 
+/* 深色背景卡片（反色卡片）hover 时无边框：光晕只铺在卡片内，不外扩覆盖边框 */
 .topic-card--inverted::before {
-  inset: -1px;
+  inset: 0;
 }
 
 .topic-card--inverted::after {
