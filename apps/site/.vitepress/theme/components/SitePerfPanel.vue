@@ -682,11 +682,11 @@ onBeforeUnmount(() => {
             <span class="site-perf__net-label">类型</span>
             <span class="site-perf__net-value">{{ netTypeText }}</span>
           </div>
-          <div class="site-perf__net-item">
+          <div class="site-perf__net-item site-perf__net-item--center">
             <span class="site-perf__net-label">下行</span>
             <span class="site-perf__net-value">{{ downlinkText }}</span>
           </div>
-          <div class="site-perf__net-item">
+          <div class="site-perf__net-item site-perf__net-item--end">
             <span class="site-perf__net-label">往返时延</span>
             <span class="site-perf__net-value">{{ rttText }}</span>
           </div>
@@ -953,6 +953,18 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+}
+
+/* 中间列（下行）居中对齐 */
+.site-perf__net-item--center {
+  align-items: center;
+  text-align: center;
+}
+
+/* 末列（往返时延）靠右对齐面板右边缘 */
+.site-perf__net-item--end {
+  align-items: flex-end;
+  text-align: right;
 }
 
 .site-perf__net-label {
