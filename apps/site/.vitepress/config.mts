@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitepress'
+import { defineConfig, type HeadConfig } from 'vitepress'
 import mathjax3 from 'markdown-it-mathjax3'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,6 +15,13 @@ import { injectSplitCssLinks } from './utils/splitCssLinks'
 // - Cloudflare Pages（主站，根域名 *.pages.dev）不设该变量 → '/'
 // - GitHub Pages（项目页镜像，ll0410.github.io/Front2Full/）在 workflow 注入 SITE_BASE=/Front2Full/
 const base = process.env.SITE_BASE ?? '/'
+
+// 可选 RUM 上报端点：由部署环境变量 RUM_ENDPOINT 注入（仓库变量未配置时为空字符串）。
+// 仅非空时输出 meta，前端 rum.ts 读到空端点直接返回，默认构建对首屏零开销。
+const rumEndpoint = (process.env.RUM_ENDPOINT ?? '').trim()
+const rumHead: HeadConfig[] = rumEndpoint
+  ? [['meta', { name: 'f2f-rum-endpoint', content: rumEndpoint }]]
+  : []
 
 // 站点固定深色主题（appearance: 'force-dark'），不再支持浅色主题与主题切换；
 // 首帧保护只负责在样式生效前给 <html> 一个深色画布底色，避免刷新时白闪。
@@ -239,7 +246,9 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#111214' }],
     ['link', { rel: 'manifest', href: `${base}manifest.webmanifest` }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}logo.svg` }],
-    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: `${base}apple-touch-icon.png` }]
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: `${base}apple-touch-icon.png` }],
+    // 未配置 RUM_ENDPOINT 时为空数组，不改变默认 head 输出
+    ...rumHead
   ],
   // vp-icons.css 由 VitePress 在全部页面渲染后才写出，只能在这里判断是否为空
   async buildEnd(siteConfig) {

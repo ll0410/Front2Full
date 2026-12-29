@@ -55,6 +55,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
           # GitHub Pages 项目页部署在子路径 /Front2Full/；Cloudflare Pages 不设此变量，默认 '/'
           SITE_BASE: /Front2Full/
+          # 可选 RUM 上报端点（仓库 Variables 未配置时为空字符串 → 前端默认关闭）
+          RUM_ENDPOINT: ${{ vars.RUM_ENDPOINT }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
