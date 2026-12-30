@@ -94,6 +94,24 @@ function lineCells(cell: string, face: number) {
   return indices
 }
 
+// 悬停格与整条推入线的缓存：只在 active 对象变化时重新解析 cell / 生成数组，
+// 避免 updateInteraction 在自转的 60fps 帧循环里每帧 split + map 分配
+let hoverSource: { cell: string; face: number } | null | undefined
+let hoverCellIndex = -1
+let hoverLineCells: number[] = []
+
+function syncHoverCache(current: { cell: string; face: number } | null) {
+  if (current === hoverSource) return
+  hoverSource = current
+  if (!current) {
+    hoverCellIndex = -1
+    hoverLineCells = []
+    return
+  }
+  hoverCellIndex = cellIndexFromId(current.cell)
+  hoverLineCells = lineCells(current.cell, current.face)
+}
+
 // 最近悬停的「面」：指针仍在立方体范围内就一直保持，取最近一次命中
 const active = ref<{ cell: string; face: number } | null>(null)
 
@@ -352,6 +370,13 @@ function isInsideCube(event: PointerEvent) {
  * 矩阵链与渲染器 / 原 CSS 完全对应：tilt（origin 右下角）→ intro（origin 50% 50% -w/2）→ nudge 平移
  * → 网格中心对齐平移 (w/2, w/2, -w/2)。
  */
+// 复用的 slab 参数数组，避免每次指针移动在 27 个 cell 循环里创建上百个临时数组
+const pickAxes = [
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0]
+]
+
 function pickAt(clientX: number, clientY: number): { cell: string; face: number } | null {
   const rect = rootRect
   if (!rect) return null
@@ -371,34 +396,38 @@ function pickAt(clientX: number, clientY: number): { cell: string; face: number 
     nz = dir[2] * w * 0.25
   }
 
+  // 单链原地矩阵（*Self 修改自身）替代链式不可变 DOMMatrix（原来每次 move 创建 13 个矩阵）
   const matrix = new DOMMatrix()
-    .translate(w, w, 0)
-    .rotateAxisAngle(1, 0, 0, tiltX)
-    .rotateAxisAngle(0, 1, 0, tiltY)
-    .translate(-w, -w, 0)
-    .translate(w / 2, w / 2, -w / 2)
-    .translate(0, floatY, 0)
-    .rotateAxisAngle(0, 1, 0, spinAngle)
-    .rotateAxisAngle(1, 0, 0, SPIN_DIAG_X_DEG)
-    .rotateAxisAngle(0, 0, 1, SPIN_DIAG_Z_DEG)
-    .translate(-w / 2, -w / 2, w / 2)
-    .translate(nx, ny, nz)
-    .translate(w / 2, w / 2, -w / 2)
-
-  const inverse = matrix.inverse()
+  matrix
+    .translateSelf(w, w, 0)
+    .rotateAxisAngleSelf(1, 0, 0, tiltX)
+    .rotateAxisAngleSelf(0, 1, 0, tiltY)
+    .translateSelf(-w, -w, 0)
+    .translateSelf(w / 2, w / 2, -w / 2)
+    .translateSelf(0, floatY, 0)
+    .rotateAxisAngleSelf(0, 1, 0, spinAngle)
+    .rotateAxisAngleSelf(1, 0, 0, SPIN_DIAG_X_DEG)
+    .rotateAxisAngleSelf(0, 0, 1, SPIN_DIAG_Z_DEG)
+    .translateSelf(-w / 2, -w / 2, w / 2)
+    .translateSelf(nx, ny, nz)
+    .translateSelf(w / 2, w / 2, -w / 2)
+  matrix.invertSelf()
   // 透视相机在 (w/2, w/2, d)：指针在 z=0 平面上的点为 (px, py, 0)
-  const origin = inverse.transformPoint(new DOMPoint(w / 2, w / 2, d, 1))
-  const dir = inverse.transformPoint(new DOMPoint(px - w / 2, py - w / 2, -d, 0))
-  const ox = origin.x
-  const oy = origin.y
-  const oz = origin.z
-  const dx = dir.x
-  const dy = dir.y
-  const dz = dir.z
+  const ox = matrix.m11 * (w / 2) + matrix.m21 * (w / 2) + matrix.m31 * d + matrix.m41
+  const oy = matrix.m12 * (w / 2) + matrix.m22 * (w / 2) + matrix.m32 * d + matrix.m42
+  const oz = matrix.m13 * (w / 2) + matrix.m23 * (w / 2) + matrix.m33 * d + matrix.m43
+  const pdx = px - w / 2
+  const pdy = py - w / 2
+  const pdz = -d
+  const dx = matrix.m11 * pdx + matrix.m21 * pdy + matrix.m31 * pdz
+  const dy = matrix.m12 * pdx + matrix.m22 * pdy + matrix.m32 * pdz
+  const dz = matrix.m13 * pdx + matrix.m23 * pdy + matrix.m33 * pdz
   const h = w / 2
 
   let bestT = Infinity
-  let bestCell = ''
+  let bestX = 0
+  let bestY = 0
+  let bestZ = 0
   let bestFace = -1
 
   for (let x = -1; x <= 1; x += 1) {
@@ -412,15 +441,26 @@ function pickAt(clientX: number, clientY: number): { cell: string; face: number 
         let hitAxis = -1
         let hitSign = 0
 
-        // 轴对齐包围盒 slab 求交；记录入射轴与入射面方向
-        const axes: Array<[number, number, number, number]> = [
-          [ox, dx, cx - h, cx + h],
-          [oy, dy, cy - h, cy + h],
-          [oz, dz, cz - h, cz + h]
-        ]
+        // 轴对齐包围盒 slab 求交；记录入射轴与入射面方向（复用 pickAxes，无临时数组）
+        pickAxes[0][0] = ox
+        pickAxes[0][1] = dx
+        pickAxes[0][2] = cx - h
+        pickAxes[0][3] = cx + h
+        pickAxes[1][0] = oy
+        pickAxes[1][1] = dy
+        pickAxes[1][2] = cy - h
+        pickAxes[1][3] = cy + h
+        pickAxes[2][0] = oz
+        pickAxes[2][1] = dz
+        pickAxes[2][2] = cz - h
+        pickAxes[2][3] = cz + h
         let miss = false
         for (let a = 0; a < 3; a += 1) {
-          const [o, v, min, max] = axes[a]
+          const axis = pickAxes[a]
+          const o = axis[0]
+          const v = axis[1]
+          const min = axis[2]
+          const max = axis[3]
           if (Math.abs(v) < 1e-9) {
             if (o < min || o > max) {
               miss = true
@@ -449,7 +489,9 @@ function pickAt(clientX: number, clientY: number): { cell: string; face: number 
         if (miss || hitAxis < 0 || tmin <= 0 || tmin >= bestT) continue
 
         bestT = tmin
-        bestCell = `${x},${y},${z}`
+        bestX = x
+        bestY = y
+        bestZ = z
         // 本地轴与 FACES 的对应：+Z 前 / -Z 后、+Y 下 / -Y 上、+X 右 / -X 左
         if (hitAxis === 2) bestFace = hitSign > 0 ? 0 : 1
         else if (hitAxis === 1) bestFace = hitSign > 0 ? 2 : 3
@@ -458,7 +500,7 @@ function pickAt(clientX: number, clientY: number): { cell: string; face: number 
     }
   }
 
-  return bestFace >= 0 ? { cell: bestCell, face: bestFace } : null
+  return bestFace >= 0 ? { cell: `${bestX},${bestY},${bestZ}`, face: bestFace } : null
 }
 
 // 磁吸倾斜：指针一进入视口，整体角度就朝指针方向偏转
@@ -571,6 +613,15 @@ function releasePress() {
   requestFrame()
 }
 
+// 光标的指针样式只在命中状态变化时写一次，避免每次 pointermove 都写内联 style
+let lastCursor = ''
+function syncCursor(hit: boolean) {
+  const next = hit ? 'pointer' : 'default'
+  if (next === lastCursor || !hitEl.value) return
+  lastCursor = next
+  hitEl.value.style.cursor = next
+}
+
 // 用 pointermove 而非 mouseover：自转与推入会让面片从静止指针下滑过，mouseover 会连环触发推入
 function onPointerMove(event: PointerEvent) {
   // 扫描动画（初始或点击后重播）未结束前立方体不可交互：不响应悬停推入 / 高亮 / 音效 / 文案联动
@@ -582,8 +633,12 @@ function onPointerMove(event: PointerEvent) {
   // 立方体在窄屏也会显示并自转，但触屏没有真实 hover：悬停推入与文案联动仍只在桌面视口生效
   if (!desktopMql?.matches) return
   const hit = pickAt(event.clientX, event.clientY)
-  if (hitEl.value) hitEl.value.style.cursor = hit ? 'pointer' : 'default'
-  if (!hit) return
+  syncCursor(Boolean(hit))
+  if (!hit) {
+    // 未命中且已离开立方体范围时清空悬停态（不再依赖 window 兜底重复拾取）
+    if (active.value && !isInsideCube(event)) active.value = null
+    return
+  }
   const key = `${hit.cell}#${hit.face}`
   if (key === activeKey.value) return
 
@@ -607,6 +662,10 @@ function onWindowPointerMove(event: PointerEvent) {
   syncHoverPause(event.clientX, event.clientY)
   // 扫描动画期间不跟随鼠标做磁吸倾斜
   if (!scanning.value) trackTilt(event)
+  // 命中区内的 pointermove 已由根节点 onPointerMove 做过数学拾取：这里只处理命中区外的兜底复位
+  if (event.target === hitEl.value || event.target === rootEl.value || event.target === canvasEl.value) {
+    return
+  }
   if (!active.value || isInsideCube(event)) return
   if (pickAt(event.clientX, event.clientY)) return
   active.value = null
@@ -793,7 +852,8 @@ function frame(now: number) {
 // 推进推入 / 回弹 / 高亮 / 轻推的过渡；返回是否仍有过渡在跑
 function updateInteraction(now: number): boolean {
   const current = active.value
-  const activeCell = current ? cellIndexFromId(current.cell) : -1
+  syncHoverCache(current)
+  const activeCell = hoverCellIndex
   const pressedNow = pressed.value && !!current
 
   // 推入目标：悬停线整条推 1 个身位，按压再推 0.5 个身位；已贴边（lineCells 为空）时只高亮不推
@@ -801,7 +861,7 @@ function updateInteraction(now: number): boolean {
   pushTargetFace.fill(-1)
   if (current) {
     const amount = pressedNow ? 1.5 : 1
-    for (const ci of lineCells(current.cell, current.face)) {
+    for (const ci of hoverLineCells) {
       pushTarget[ci] = amount
       pushTargetFace[ci] = current.face
     }
@@ -930,7 +990,8 @@ function syncRenderer() {
   const el = rootEl.value
   if (!r || !el) return
   if (!r.setup()) return
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  // 与背景层一致：低端设备（≤4 核 / ≤4GB / saveData）DPR 封顶 1，降低全屏级 canvas 的填充压力
+  const dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? LOW_END_DPR_CAP : DPR_CAP)
   const key = `${cubeW}|${cubeG}|${cubeD}|${dpr}`
   if (key === rendererMetricsKey) return
   rendererMetricsKey = key
@@ -951,6 +1012,19 @@ function setupRenderer() {
   syncRenderer()
 }
 
+const DPR_CAP = 2
+const LOW_END_DPR_CAP = 1
+let lowEnd = false
+
+function detectLowEndDevice() {
+  const nav = navigator as Navigator & {
+    deviceMemory?: number
+    connection?: { saveData?: boolean }
+  }
+  if (nav.connection?.saveData) return true
+  return (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 4
+}
+
 let cancelIdleStart: (() => void) | null = null
 let resizeRaf = 0
 
@@ -964,6 +1038,7 @@ function onResize() {
 
 function initCube() {
   cubeActive = true
+  lowEnd = detectLowEndDevice()
   loadReadTopics()
   syncReadFlags()
   ready.value = true

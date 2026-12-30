@@ -165,7 +165,7 @@ export function prefetchMusicNow() {
   audio.preload = 'none'
   audio.src = url
   loadedUrl = url
-  audio.load()
+  // 不要调用 audio.load()：Chrome 即使 preload='none' 也会因显式 load() 发起 Range 请求并预缓冲 ~2s 音频
 }
 
 /*
@@ -210,6 +210,9 @@ function playSource(url: string) {
     if (loadedUrl !== url) {
       audio.src = url
       loadedUrl = url
+    } else if (audio.readyState === 0) {
+      // 悬停预热只绑定了 src（未 load）：首次点击时补一次 load，已有缓冲/正在暂停时不要重置播放进度
+      audio.load()
     }
     audio.play().then(() => finish(true), onReject)
   })

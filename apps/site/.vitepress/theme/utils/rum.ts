@@ -39,10 +39,13 @@ const CLS_SESSION_GAP = 1000
 const CLS_SESSION_MAX = 5000
 /** 空闲注册的兜底超时：页面繁忙时也让 observer 在合理时间内就位 */
 const IDLE_TIMEOUT = 2000
+/** INP 只保留最慢的 10 次交互（web-vitals 口径），避免长会话 Map 无界增长与全量排序 */
+const MAX_INTERACTIONS = 10
 
 const state: RumState = { fcp: null, lcp: null, cls: null, inp: null, tbt: null }
-/** INP：interactionId → 该次交互中最长的事件耗时（ms） */
+/** INP：interactionId → 该次交互中最长的事件耗时（ms），最多保留 MAX_INTERACTIONS 条 */
 const interactions = new Map<number, number>()
+const observers: PerformanceObserver[] = []
 let clsSessionStart = 0
 let clsSessionLast = 0
 let clsSessionValue = 0
@@ -68,6 +71,7 @@ const observe = (
   try {
     const observer = new PerformanceObserver((list) => handle(list.getEntries()))
     observer.observe({ type, buffered: true, ...options } as PerformanceObserverInit)
+    observers.push(observer)
     return true
   } catch {
     // 不支持该 entry 类型时静默跳过，对应指标保持 null
@@ -116,10 +120,24 @@ const onEventEntries = (entries: PerformanceEntry[]) => {
     if (event.duration > prev) interactions.set(event.interactionId, event.duration)
   }
   if (!interactions.size) return
-  // 交互 ≤ 50 次取最慢一次，超过则取 98 分位（web-vitals 口径）
-  const latencies = [...interactions.values()].sort((a, b) => a - b)
-  const index = latencies.length <= 50 ? latencies.length - 1 : Math.floor(latencies.length * 0.98)
-  state.inp = latencies[Math.min(index, latencies.length - 1)]
+  // 只保留最慢的 10 次交互，删掉最慢集合里耗时最小的一条，避免长会话无界增长
+  while (interactions.size > MAX_INTERACTIONS) {
+    let slowestId = 0
+    let slowest = Infinity
+    for (const [id, duration] of interactions) {
+      if (duration < slowest) {
+        slowest = duration
+        slowestId = id
+      }
+    }
+    interactions.delete(slowestId)
+  }
+  // 与 web-vitals 口径一致：交互 ≤ 50 次时 INP 取最慢一次；保留的 10 条已是全量最慢集合
+  let inp = 0
+  for (const duration of interactions.values()) {
+    if (duration > inp) inp = duration
+  }
+  state.inp = inp
 }
 
 const onLongTask = (entries: PerformanceEntry[]) => {
@@ -205,10 +223,20 @@ const buildPayload = () => {
   }
 }
 
+/** 上报后停止采集：断开全部 observer 并移除离页监听，避免切到后台后继续白跑 */
+const stopCollecting = () => {
+  observers.forEach((observer) => observer.disconnect())
+  observers.length = 0
+  interactions.clear()
+  window.removeEventListener('pagehide', send)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+}
+
 /** 一次性离页上报：页面隐藏 / 卸载时调用，sent 标记保证同一页面只发一条并断开 observer */
 const send = () => {
   if (sent) return
   sent = true
+  stopCollecting()
   try {
     const body = JSON.stringify(buildPayload())
     // text/plain 属于简单请求，不触发跨域预检；接收端按 JSON 解析

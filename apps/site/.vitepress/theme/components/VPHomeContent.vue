@@ -13,24 +13,36 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const vw = ref(0)
 let orientationQuery: MediaQueryList | null = null
+let resizeRaf = 0
 
 const measure = () => {
   const width = document.documentElement.clientWidth
   if (width > 0) vw.value = width
 }
 
-const onOrientationChange = () => measure()
+// resize 事件在一帧内可能触发多次：合并到下一帧只量一次，避免连续强制读取布局
+const scheduleMeasure = () => {
+  if (resizeRaf) return
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0
+    measure()
+  })
+}
+
+const onOrientationChange = () => scheduleMeasure()
 
 onMounted(() => {
   measure()
-  window.addEventListener('resize', measure, { passive: true })
+  window.addEventListener('resize', scheduleMeasure, { passive: true })
   // 与 useWindowSize 默认的 listenOrientation 行为对齐：横竖屏切换时重算
   orientationQuery = window.matchMedia('(orientation: portrait)')
   orientationQuery.addEventListener?.('change', onOrientationChange)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', measure)
+  if (resizeRaf) cancelAnimationFrame(resizeRaf)
+  resizeRaf = 0
+  window.removeEventListener('resize', scheduleMeasure)
   orientationQuery?.removeEventListener?.('change', onOrientationChange)
   orientationQuery = null
 })
