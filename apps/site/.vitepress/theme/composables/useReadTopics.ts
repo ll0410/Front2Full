@@ -1,8 +1,9 @@
 /**
- * 专题已读状态（本地持久化）：
+ * 专题已读状态与累计阅读时长（本地持久化）：
  * - 在同一个专题下连续停留超过 2 分钟记为已读，有效期 7 天；
  * - 有效期内再次满足停留条件会刷新到期时间（同时视为最新点亮）；
- * - 只存浏览器 localStorage，不上传服务端，SSR 阶段为空集合。
+ * - 累计阅读时长：仅把「达标停留」的整段时长累加进来，永久累计不过期；
+ * - 只存浏览器 localStorage，不上传服务端，SSR 阶段为空集合 / 0。
  */
 import { computed, ref } from 'vue'
 
@@ -10,6 +11,7 @@ export const READ_TOPIC_DWELL_MS = 2 * 60 * 1000
 export const READ_TOPIC_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 const STORAGE_KEY = 'f2f:read-topics:v1'
+const READING_TIME_STORAGE_KEY = 'f2f:reading-time:v1'
 
 type ReadTopicStore = Record<string, number>
 
@@ -89,6 +91,58 @@ export function markTopicRead(topicKey: string) {
   readRecords.value = store
 }
 
+// 累计总阅读时长（毫秒）；模块级单例，供首页数据条响应式读取
+export const totalReadingMs = ref(0)
+// localStorage 写入失败后改为仅内存累计，避免下一次读取被空存储覆盖
+let readingTimeMemoryOnly = false
+
+function readStoredReadingMs(): number {
+  if (typeof window === 'undefined') return 0
+  try {
+    const raw = window.localStorage.getItem(READING_TIME_STORAGE_KEY)
+    if (!raw) return 0
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0
+    const totalMs = (parsed as { totalMs?: unknown }).totalMs
+    return typeof totalMs === 'number' && Number.isFinite(totalMs) && totalMs > 0 ? totalMs : 0
+  } catch {
+    return 0
+  }
+}
+
+function writeStoredReadingMs(ms: number): boolean {
+  try {
+    window.localStorage.setItem(READING_TIME_STORAGE_KEY, JSON.stringify({ totalMs: ms }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 读取累计阅读时长（ms）：SSR 返回 0；仅内存兜底时直接返回当前值 */
+export function loadReadingTime(): number {
+  if (typeof window === 'undefined') return 0
+  if (readingTimeMemoryOnly) return totalReadingMs.value
+  totalReadingMs.value = readStoredReadingMs()
+  return totalReadingMs.value
+}
+
+/** 累加一段达标阅读时长（ms）：永久累计；写入失败时保留在本次会话内存中 */
+export function addReadingTime(ms: number) {
+  if (typeof window === 'undefined' || !Number.isFinite(ms) || ms <= 0) return
+  const base = readingTimeMemoryOnly ? totalReadingMs.value : readStoredReadingMs()
+  const next = base + ms
+  totalReadingMs.value = next
+  if (!writeStoredReadingMs(next)) readingTimeMemoryOnly = true
+}
+
 export function useReadTopics() {
-  return { readRecords, readTopics, loadReadTopics }
+  return {
+    readRecords,
+    readTopics,
+    loadReadTopics,
+    totalReadingMs,
+    loadReadingTime,
+    addReadingTime
+  }
 }
