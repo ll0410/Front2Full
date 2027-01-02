@@ -2172,6 +2172,23 @@ html.nav-revealed #app .VPNavBar.home {
   user-select: none;
 }
 
+/* Firefox 专用降级：Gecko 在滚动时遇到 backdrop-filter 会判定整页失效并逐帧重绘（页面存在
+   全屏 WebGL 背景 / 懒挂载卡片时首二屏切换明显掉帧），这里禁用毛玻璃并改用更不透明的纯色底
+   保留层次感；@supports (-moz-appearance: none) 只命中 Firefox，Chromium / Safari 保持毛玻璃。 */
+@supports (-moz-appearance: none) {
+  #app .VPNavBar:not(.top):not(.screen-open) {
+    background-color: rgba(17, 18, 20, 0.92);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .home-stats {
+    background: rgba(16, 18, 22, 0.55);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 .home-stats__item {
   display: flex;
   flex-direction: column;

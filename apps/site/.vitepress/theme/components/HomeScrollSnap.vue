@@ -40,12 +40,16 @@ const RAF_MIN_DURATION = 420
 const RAF_MAX_DURATION = 680
 
 // Safari（含 iOS WebKit）的原生 smooth scrollTo 会被后续用户滚轮 / 触摸输入打断并停在半路，
-// 且不支持 scrollend，容易卡在两屏之间直到兜底计时器才瞬间跳屏；因此 Safari 改用 rAF 驱动
-// 的缓动动画，全程由 JS 控制落点。Chromium / Firefox 继续使用原生 smooth（compositor 更顺滑）。
+// 且不支持 scrollend，容易卡在两屏之间直到兜底计时器才瞬间跳屏。
+// Firefox 同理：真实触控板滚动会产生连续的 wheel 事件，原生 smooth 动画会被后续输入直接取消
+// 并立刻触发 scrollend（实测滚动位置仍为 0），只能等安全计时器到点瞬间跳屏；因此两者都改用
+// rAF 驱动的缓动动画，全程由 JS 控制落点。Chromium 继续使用原生 smooth（compositor 更顺滑）。
 const isSafari =
   typeof navigator !== 'undefined' &&
   /safari/i.test(navigator.userAgent) &&
   !/chrome|chromium|crios|fxios|edg|android/i.test(navigator.userAgent)
+const isFirefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)
+const needsRafSnap = isSafari || isFirefox
 
 const { frontmatter, page } = useData()
 
@@ -333,7 +337,7 @@ const snapTo = (target: number, fromWheel = false) => {
   animating = true
   ignoreScrollUntil = 0
   syncWheelListener()
-  if (isSafari) {
+  if (needsRafSnap) {
     animKind = 'raf'
     startRafSnap(startY, target)
     return
